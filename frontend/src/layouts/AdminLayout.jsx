@@ -1,14 +1,26 @@
+import { Outlet } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 
-export default function AdminEmployeeLayout({ children }) {
+export default function AdminEmployeeLayout() {
   return (
-    <div className="flex">
-      <Sidebar />
+    <div className="flex h-screen overflow-hidden">
+      
+      {/* Sidebar - FIXED */}
+      <div className="w-64 fixed left-0 top-0 bottom-0 z-50">
+        <Sidebar />
+      </div>
 
-      <main className="flex-1 min-h-screen bg-slate-100">
+      {/* Main Content */}
+      <main className="flex-1 ml-64 flex flex-col bg-slate-100">
+        
         <Topbar />
-        <div className="p-6">{children}</div>
+
+        {/* Scrollable content area */}
+        <div className="flex-1 overflow-auto p-6">
+          <Outlet />
+        </div>
+
       </main>
     </div>
   );

@@ -34,7 +34,7 @@ export default function Login() {
 
   // Submit Handler
 const onSubmit = (data) => {
-  let role = "superadmin";
+  let role = "admin";
   if (data.mobile === "1111") role = "superadmin";
   if (data.mobile === "2222") role = "admin";
 
