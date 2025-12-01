@@ -1,0 +1,305 @@
+import { useAuth } from "../authentication/AuthContext";
+import { useState } from "react";
+import {
+  Menu,
+  ChevronRight,
+  ChevronLeft,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
+
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import {
+  Accordion,
+  AccordionItem,  
+  AccordionTrigger,
+  AccordionContent,
+} from "@/components/ui/accordion";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+import { adminMenu } from "./AdminMenu";
+import { NavLink } from "react-router-dom";
+
+export default function Sidebar({ isMobile = false, onToggle }) {
+  const { user, logout } = useAuth();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const handleToggle = () => {
+    const newCollapsed = !isCollapsed;
+    setIsCollapsed(newCollapsed);
+    if (onToggle) {
+      onToggle(newCollapsed);
+    }
+  };
+
+  const employeeMenu = [
+    { label: "Dashboard", link: "/employee-dashboard" },
+    { label: "My Customers", link: "/customers/my" },
+    { label: "Collections", link: "/collections" },
+  ];
+
+  const superadminMenu = [
+    { label: "Dashboard", link: "/superadmin-dashboard" },
+    { label: "Organizations", link: "/organizations" },
+    { label: "Admins", link: "/admins" },
+  ];
+
+  const menuData =
+    user.role === "superadmin"
+      ? superadminMenu
+      : user.role === "admin"
+      ? adminMenu
+      : employeeMenu;
+
+  // ------------------- DESKTOP -------------------
+  const DesktopSidebar = (
+    <aside className={`hidden md:flex flex-col h-screen bg-white border-r border-gray-200/60 shadow-xl transition-all duration-300 ease-in-out backdrop-blur-sm ${
+      isCollapsed ? 'w-16' : 'w-72'
+    }`}>
+
+      {/* Branding Header */}
+      <div className="flex-shrink-0 px-4 py-5 border-b border-gray-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+        <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
+          <div className="w-9 h-9 bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
+            <span className="text-white font-bold text-sm">L</span>
+          </div>
+          {!isCollapsed && (
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-gray-800">LMS Panel</h2>
+              <p className="text-gray-600 text-xs">Welcome, {user.name}</p>
+            </div>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleToggle}
+            className="h-8 w-8 p-0 hover:bg-white/50 text-gray-600 flex-shrink-0 rounded-lg transition-all duration-200"
+          >
+            {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </Button>
+        </div>
+      </div>
+
+      {/* Scrollable Menu Content - Fixed Height Calculation */}
+      <div className="flex-1 overflow-hidden" style={{ height: 'calc(100vh - 140px)' }}>
+        <ScrollArea className="h-full px-3 py-4">
+          {/* ADMIN ACCORDION */}
+          {user.role === "admin" ? (
+            <Accordion type="single" collapsible className="w-full space-y-1">
+              {menuData.map((group, index) => {
+                const IconComponent = group.icon;
+                return (
+                  <AccordionItem key={index} value={`group-${index}`} className="border-gray-100">
+
+                    <AccordionTrigger className={`px-3 py-3 font-medium flex items-center hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 rounded-xl transition-all duration-200 text-gray-700 hover:text-gray-900 border-none shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer ${
+                      isCollapsed ? 'justify-center px-2' : ''
+                    }`}>
+                      <span className={`flex items-center ${isCollapsed ? '' : 'gap-3'}`}>
+                        <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/50 group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
+                          <IconComponent size={17} className="text-blue-600" />
+                        </div>
+                        {!isCollapsed && (
+                          <span className="text-sm font-semibold truncate">{group.title}</span>
+                        )}
+                      </span>
+                    </AccordionTrigger>
+
+                    <AccordionContent className={`${isCollapsed ? 'px-1 pb-2' : 'px-3 pb-2'}`}>
+                      {!isCollapsed && (
+                        <div className="space-y-1 pt-2 pl-5">
+                          {group.items.map((item, i) => (
+                            <NavLink
+                              key={i}
+                              to={item.link}
+                              className={({ isActive }) =>
+                                `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
+                                  isActive
+                                    ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                                    : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
+                                }`
+                              }
+                            >
+                              <div className="w-1.5 h-1.5 bg-gray-400 rounded-full flex-shrink-0 group-hover:bg-blue-400 transition-colors duration-200"></div>
+                              <span className="text-sm font-medium truncate">{item.label}</span>
+                            </NavLink>
+                          ))}
+                        </div>
+                      )}
+                    </AccordionContent>
+
+                  </AccordionItem>
+                );
+              })}
+            </Accordion>
+          ) : (
+            /* EMPLOYEE + SUPERADMIN */
+            <div className="space-y-1">
+              {menuData.map((item, i) => (
+                <NavLink
+                  key={i}
+                  to={item.link}
+                  className={({ isActive }) =>
+                    `flex items-center px-3 py-3 rounded-xl transition-all duration-200 ${
+                      isActive
+                        ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                        : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
+                    } ${isCollapsed ? 'justify-center px-2' : 'gap-3'}`
+                  }
+                  title={isCollapsed ? item.label : ''}
+                >
+                  <div className="w-9 h-9 bg-gradient-to-br from-gray-100 to-gray-200 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/50">
+                    <ChevronRight size={17} className="text-gray-500" />
+                  </div>
+                  {!isCollapsed && (
+                    <span className="text-sm font-semibold truncate">{item.label}</span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </ScrollArea>
+      </div>
+
+      {/* Fixed Logout Footer */}
+      <div className="flex-shrink-0 px-4 py-3 border-t border-gray-100 bg-gray-50">
+        <Button
+          onClick={logout}
+          className={`w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white transition-all duration-200 hover:shadow-lg ${
+            isCollapsed ? 'px-2 py-2' : 'px-4 py-2.5'
+          } rounded-lg`}
+          title={isCollapsed ? 'Logout' : ''}
+        >
+          <LogOut size={16} />
+          {!isCollapsed && (
+            <span className="font-medium ml-2">Logout</span>
+          )}
+        </Button>
+      </div>
+    </aside>
+  );
+
+  // ------------------- MOBILE -------------------
+  const MobileSidebar = (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="ghost" className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200">
+          <Menu size={24} />
+        </Button>
+      </SheetTrigger>
+
+      <SheetContent side="left" className="w-80 bg-white text-gray-800 p-0 flex flex-col border-r border-gray-200">
+
+        {/* Header */}
+        <div className="flex-shrink-0 px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+              <span className="text-white font-bold text-sm">L</span>
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-800">LMS Panel</h2>
+              <p className="text-gray-600 text-sm">Welcome, {user.name}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Scrollable Menu Content - Fixed Height */}
+        <div className="flex-1 overflow-hidden" style={{ height: 'calc(100vh - 140px)' }}>
+          <ScrollArea className="h-full px-3 py-4">
+            {user.role === "admin" ? (
+              <Accordion type="single" collapsible className="w-full space-y-1">
+                {menuData.map((group, i) => {
+                  const IconComponent = group.icon;
+                  return (
+                    <AccordionItem key={i} value={`m-group-${i}`} className="border-gray-100">
+                      <AccordionTrigger className="px-4 py-3 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 rounded-xl text-left transition-all duration-200 text-gray-700 hover:text-gray-900 [&[data-state=open]]:bg-gradient-to-r [&[data-state=open]]:from-blue-50 [&[data-state=open]]:to-indigo-50 shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer">
+                        <span className="flex items-center gap-3">
+                          <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center shadow-sm border border-white/50 group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
+                            <IconComponent size={17} className="text-blue-600" />
+                          </div>
+                          <span className="font-semibold">{group.title}</span>
+                        </span>
+                      </AccordionTrigger>
+
+                      <AccordionContent className="pb-2">
+                        <div className="space-y-1 ml-12">
+                          {group.items.map((item, j) => (
+                            <NavLink
+                              key={j}
+                              to={item.link}
+                              className={({ isActive }) =>
+                                `flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${
+                                  isActive
+                                    ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                                    : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
+                                }`
+                              }
+                            >
+                              <div className="w-1.5 h-1.5 bg-gray-400 rounded-full flex-shrink-0"></div>
+                              <span className="text-sm font-medium">{item.label}</span>
+                            </NavLink>
+                          ))}
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  );
+                })}
+              </Accordion>
+            ) : (
+              <div className="space-y-2">
+                {menuData.map((item, i) => (
+                <NavLink
+                  key={i}
+                  to={item.link}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                      isActive
+                        ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                        : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
+                    }`
+                  }
+                >
+                  <ChevronRight size={17} className="text-gray-400" />
+                  <span className="font-semibold">{item.label}</span>
+                </NavLink>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+
+        {/* Fixed Logout Footer */}
+        <div className="flex-shrink-0 p-4 border-t border-gray-100 bg-gray-50">
+          <Button
+            onClick={logout}
+            className="w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white flex items-center justify-center gap-2 py-3 rounded-lg shadow-md transition-all duration-200 hover:shadow-lg"
+          >
+            <LogOut size={18} />
+            <span className="font-semibold">Logout</span>
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          [data-radix-collection-item] {
+            text-decoration: none !important;
+            border-bottom: none !important;
+          }
+          [data-radix-collection-item]:hover,
+          [data-radix-collection-item]:focus,
+          [data-radix-collection-item]:active {
+            text-decoration: none !important;
+            border-bottom: none !important;
+          }
+        `
+      }} />
+      {isMobile ? MobileSidebar : DesktopSidebar}
+    </>
+  );
+}
