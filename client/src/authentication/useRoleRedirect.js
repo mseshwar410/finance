@@ -5,7 +5,7 @@ export const useRoleRedirect = () => {
 
   const redirectByRole = (role) => {
     if (role === "superadmin") navigate("/superadmin");
-    else if (role === "admin") navigate("/admin");
+    else if (role === "admin") navigate("/add-address");
     else navigate("/employee");
   };
 

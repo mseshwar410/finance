@@ -67,8 +67,8 @@ export default function Sidebar({ isMobile = false, onToggle }) {
           </div>
           {!isCollapsed && (
             <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-800">LMS Panel</h2>
-              <p className="text-gray-600 text-xs">Welcome, {user.name}</p>
+              <h2 className="text-lg font-bold text-gray-800">{user.name} Panel</h2>
+              <p className="text-gray-600 text-xs">Welcome, {user.companyName}</p>
             </div>
           )}
           <Button
@@ -198,8 +198,8 @@ export default function Sidebar({ isMobile = false, onToggle }) {
               <span className="text-white font-bold text-sm">L</span>
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-800">LMS Panel</h2>
-              <p className="text-gray-600 text-sm">Welcome, {user.name}</p>
+              <h2 className="text-xl font-bold text-gray-800">{user.name} Panel</h2>
+              <p className="text-gray-600 text-sm">Welcome, {user.companyName}</p>
             </div>
           </div>
         </div>
@@ -285,20 +285,6 @@ export default function Sidebar({ isMobile = false, onToggle }) {
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{
-        __html: `
-          [data-radix-collection-item] {
-            text-decoration: none !important;
-            border-bottom: none !important;
-          }
-          [data-radix-collection-item]:hover,
-          [data-radix-collection-item]:focus,
-          [data-radix-collection-item]:active {
-            text-decoration: none !important;
-            border-bottom: none !important;
-          }
-        `
-      }} />
       {isMobile ? MobileSidebar : DesktopSidebar}
     </>
   );

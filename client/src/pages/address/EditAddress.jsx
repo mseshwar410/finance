@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, MapPin, Phone, CreditCard, Building2, FileText, Save, Edit, CheckCircle2 } from 'lucide-react';
+import { User, MapPin, Phone, CreditCard, Building2, FileText, Save, ArrowLeft, Edit, CheckCircle2 } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '../../components/forms';
 import { addressSchema } from '../../schemas/addressSchema';
@@ -7,6 +7,10 @@ import { addressSchema } from '../../schemas/addressSchema';
 const handleSubmit = (data, methods) => {
   console.log('Form updated:', data);
   alert('Address updated successfully!');
+  navigate('/address/list');
+};
+
+const handleBack = () => {
   navigate('/address/list');
 };
 
@@ -82,15 +86,95 @@ export default function EditAddress() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
-        {/* Header - Clean Title Only */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-4 sm:p-6 mb-4 sm:mb-6 border border-slate-200 text-center">
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <div className="bg-orange-500 p-2.5 sm:p-3 rounded-xl">
-              <Edit className="text-white" size={24} />
+        {/* Header */}
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 sm:p-4 md:p-6 mb-4 sm:mb-6 border border-slate-200">
+          {/* Mobile Layout (sm and below) */}
+          <div className="block sm:hidden">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="bg-orange-500 p-2.5 rounded-xl flex-shrink-0">
+                <Edit className="text-white" size={20} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-lg font-bold text-slate-800 truncate">Edit Address</h1>
+                <p className="text-slate-600 text-xs">Update customer information</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-800">Edit Address</h1>
-              <p className="text-slate-600 text-sm mt-1">Update customer address information</p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="submit"
+                form="edit-address-form"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30 text-sm w-full"
+              >
+                <Save size={16} />
+                Update Address
+              </button>
+              <button
+                onClick={handleBack}
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm w-full"
+              >
+                <ArrowLeft size={16} />
+                Back
+              </button>
+            </div>
+          </div>
+
+          {/* Tablet Layout (sm to md) */}
+          <div className="hidden sm:flex md:hidden items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-orange-500 p-2.5 rounded-xl flex-shrink-0">
+                <Edit className="text-white" size={24} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-xl font-bold text-slate-800 truncate">Edit Address</h1>
+                <p className="text-slate-600 text-sm">Update customer information</p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleBack}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm"
+              >
+                <ArrowLeft size={16} />
+                Back
+              </button>
+              <button
+                type="submit"
+                form="edit-address-form"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30 text-sm"
+              >
+                <Save size={16} />
+                Update
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop Layout (md and above) */}
+          <div className="hidden md:flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="bg-orange-500 p-3 rounded-xl">
+                <Edit className="text-white" size={28} />
+              </div>
+              <div>
+                <h1 className="text-2xl lg:text-3xl font-bold text-slate-800">Edit Address</h1>
+                <p className="text-slate-600 mt-1">Update customer address information</p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={handleBack}
+                className="flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm"
+              >
+                <ArrowLeft size={18} />
+                Back
+              </button>
+              <button
+                type="submit"
+                form="edit-address-form"
+                className="flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30"
+              >
+                <Save size={18} />
+                Update Address
+              </button>
             </div>
           </div>
         </div>
@@ -378,20 +462,6 @@ export default function EditAddress() {
                 <div className="text-xs text-slate-500">Complete</div>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Action Buttons - At Form End */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-4 sm:p-6 mt-4 sm:mt-6 border border-slate-200">
-          <div className="flex justify-center">
-            <button
-              type="submit"
-              form="edit-address-form"
-              className="flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30 min-w-[200px]"
-            >
-              <Save size={18} />
-              Update Address
-            </button>
           </div>
         </div>
 
