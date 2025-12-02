@@ -235,19 +235,7 @@ return (
       </form>
 
       {/* Demo Credentials Info */}
-      <div className="mt-8 p-4 bg-white/5 border border-white/10 rounded-xl backdrop-blur-sm">
-        <h4 className="text-slate-300 font-semibold text-sm mb-3">Demo Credentials:</h4>
-        <div className="space-y-2 text-xs text-slate-400">
-          <div className="flex justify-between">
-            <span>Super Admin:</span>
-            <span className="text-slate-300">9999999999 / password</span>
-          </div>
-          <div className="flex justify-between">
-            <span>Admin:</span>
-            <span className="text-slate-300">8888888888 / password</span>
-          </div>
-        </div>
-      </div>
+     
 
       {/* Footer */}
       <div className="text-center mt-8 pt-6 border-t border-white/10">
