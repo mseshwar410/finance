@@ -1,28 +1,147 @@
+import { useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import { useAuth } from "../authentication/AuthContext";
+import { useLanguage } from "../contexts/LanguageContext";
+import { useTheme } from "../contexts/ThemeContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { User, Settings, LogOut, ChevronDown, Bell, Sun, Moon, Languages } from "lucide-react";
 
 export default function Topbar() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const { language, toggleLanguage, t } = useLanguage();
+  const { isDarkMode, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+
+  const handleProfileClick = () => {
+    navigate('/profile');
+  };
+
+  const handleSettingsClick = () => {
+    // For now, just navigate to profile - can add separate settings page later
+    navigate('/profile');
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  const getRoleDisplayName = (role) => {
+    switch (role) {
+      case 'superadmin': return 'Super Admin';
+      case 'admin': return 'Admin';
+      default: return 'User';
+    }
+  };
 
   return (
-    <header className="w-full bg-white shadow-sm flex items-center justify-between px-3 sm:px-4 md:px-6 py-3 md:py-4">
-      {/* Mobile Menu */}
-      <Sidebar isMobile={true} />
+    <header className={`w-full border-b px-4 py-2 sticky top-0 z-50 ${
+      isDarkMode
+        ? 'bg-gray-900 border-gray-700'
+        : 'bg-white border-gray-200'
+    }`}>
+      <div className="flex items-center justify-between">
+        {/* Left Section - Mobile Menu */}
+        <div className="flex items-center gap-2">
+          <Sidebar isMobile={true} />
+          <h1 className={`text-lg font-semibold hidden sm:block ${
+            isDarkMode ? 'text-gray-100' : 'text-gray-800'
+          }`}>
+            {t('loan-manager')}
+          </h1>
+        </div>
 
-      {/* Mobile: Hidden welcome message, Tablet/Desktop: Show welcome message */}
-      <div className="hidden sm:block flex-1 text-center">
-        <h1 className="text-sm sm:text-base md:text-lg font-semibold text-slate-800 truncate">
-        Welcome, {user.name}
-      </h1>
-      </div>
+        {/* Right Section - Actions & User Menu */}
+        <div className="flex items-center gap-2">
+          {/* Notifications */}
+          <button className={`p-2 rounded-lg transition-colors relative ${
+            isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+          }`}>
+            <Bell className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+            <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+          </button>
 
-      {/* Mobile: Show only avatar, Tablet/Desktop: Show avatar with space */}
-      <div className="flex items-center">
-        <Avatar className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10">
-        <AvatarImage src={`https://api.dicebear.com/7.x/thumbs/svg?seed=${user.name}`} />
-          <AvatarFallback className="text-xs sm:text-sm">{user.name[0]}</AvatarFallback>
-      </Avatar>
+          {/* Language Toggle */}
+          <button
+            onClick={toggleLanguage}
+            className={`p-2 rounded-lg transition-colors ${
+              isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+            }`}
+            title={language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}
+          >
+            <span className={`text-sm font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+              {language === 'en' ? 'தமிழ்' : 'EN'}
+            </span>
+          </button>
+
+          {/* Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className={`p-2 rounded-lg transition-colors ${
+              isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+            }`}
+            title={isDarkMode ? t('switch-to-light') : t('switch-to-dark')}
+          >
+            {isDarkMode ? (
+              <Sun className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+            ) : (
+              <Moon className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+            )}
+          </button>
+
+          {/* User Menu Dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className={`flex items-center gap-2 p-2 rounded-lg transition-colors ${
+                isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+              }`}>
+                <Avatar className="w-8 h-8">
+                  <AvatarImage src={`https://api.dicebear.com/7.x/thumbs/svg?seed=${user.name}`} />
+                  <AvatarFallback className="text-sm font-medium text-white bg-gray-600">
+                    {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <span className={`text-sm font-medium hidden md:block ${
+                  isDarkMode ? 'text-gray-200' : 'text-gray-700'
+                }`}>{user.name}</span>
+                <ChevronDown className={`w-4 h-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+              </button>
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent align="end" className={`w-56 ${
+              isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
+            }`}>
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm font-medium leading-none">{user.name}</p>
+                  <p className="text-xs leading-none text-muted-foreground">{getRoleDisplayName(user.role)}</p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer">
+                <User className="mr-2 h-4 w-4" />
+                <span>{t('profile')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleSettingsClick} className="cursor-pointer">
+                <Settings className="mr-2 h-4 w-4" />
+                <span>{t('settings')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600">
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>{t('logout')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
     </header>
   );

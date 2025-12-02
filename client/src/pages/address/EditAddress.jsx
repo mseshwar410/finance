@@ -99,18 +99,10 @@ export default function EditAddress() {
                 <p className="text-slate-600 text-xs">Update customer information</p>
               </div>
             </div>
-            <div className="flex flex-col gap-2">
-              <button
-                type="submit"
-                form="edit-address-form"
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30 text-sm w-full"
-              >
-                <Save size={16} />
-                Update Address
-              </button>
+            <div className="flex justify-start">
               <button
                 onClick={handleBack}
-                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm w-full"
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm"
               >
                 <ArrowLeft size={16} />
                 Back
@@ -129,21 +121,13 @@ export default function EditAddress() {
                 <p className="text-slate-600 text-sm">Update customer information</p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex justify-start">
               <button
                 onClick={handleBack}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm"
               >
                 <ArrowLeft size={16} />
                 Back
-              </button>
-              <button
-                type="submit"
-                form="edit-address-form"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30 text-sm"
-              >
-                <Save size={16} />
-                Update
               </button>
             </div>
           </div>
@@ -159,21 +143,13 @@ export default function EditAddress() {
                 <p className="text-slate-600 mt-1">Update customer address information</p>
               </div>
             </div>
-            <div className="flex gap-3">
+            <div className="flex justify-start">
               <button
                 onClick={handleBack}
                 className="flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm"
               >
                 <ArrowLeft size={18} />
                 Back
-              </button>
-              <button
-                type="submit"
-                form="edit-address-form"
-                className="flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30"
-              >
-                <Save size={18} />
-                Update Address
               </button>
             </div>
           </div>
@@ -381,91 +357,22 @@ export default function EditAddress() {
           </div>
         </FormSection>
 
-        {/* Form Status */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 sm:p-4 md:p-6 border border-slate-200">
-          {/* Mobile Layout (sm and below) */}
-          <div className="block sm:hidden">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="bg-gradient-to-r from-orange-500 to-orange-600 p-2 rounded-xl">
-                <Edit className="text-white" size={16} />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-800">Edit Status</h3>
-                <p className="text-slate-600 text-xs">Track changes</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="text-center bg-slate-50 rounded-lg p-2">
-                <div className="text-base font-bold text-green-600">0</div>
-                <div className="text-xs text-slate-500">Filled</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg p-2">
-                <div className="text-base font-bold text-red-600">0</div>
-                <div className="text-xs text-slate-500">Errors</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg p-2">
-                <div className="text-base font-bold text-blue-600">0%</div>
-                <div className="text-xs text-slate-500">Complete</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Tablet Layout (sm to md) */}
-          <div className="hidden sm:flex md:hidden items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-r from-orange-500 to-orange-600 p-2.5 rounded-xl">
-                <Edit className="text-white" size={18} />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-800">Edit Status</h3>
-                <p className="text-slate-600 text-xs">Track your changes</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="text-center bg-slate-50 rounded-lg px-3 py-2">
-                <div className="text-lg font-bold text-green-600">0</div>
-                <div className="text-xs text-slate-500">Filled</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg px-3 py-2">
-                <div className="text-lg font-bold text-red-600">0</div>
-                <div className="text-xs text-slate-500">Errors</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg px-3 py-2">
-                <div className="text-lg font-bold text-blue-600">0%</div>
-                <div className="text-xs text-slate-500">Complete</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Desktop Layout (md and above) */}
-          <div className="hidden md:flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-r from-orange-500 to-orange-600 p-3 rounded-xl">
-                <Edit className="text-white" size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-slate-800">Edit Status</h3>
-                <p className="text-slate-600 text-sm">Track your changes</p>
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <div className="text-center">
-                <div className="text-xl font-bold text-green-600">0</div>
-                <div className="text-xs text-slate-500">Fields Filled</div>
-              </div>
-              <div className="text-center">
-                <div className="text-xl font-bold text-red-600">0</div>
-                <div className="text-xs text-slate-500">Errors</div>
-              </div>
-              <div className="text-center">
-                <div className="text-xl font-bold text-blue-600">0%</div>
-                <div className="text-xs text-slate-500">Complete</div>
-              </div>
-            </div>
-          </div>
-        </div>
 
         </FormContainer>
+
+        {/* Action Buttons - Bottom of Form */}
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              form="edit-address-form"
+              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 transition-all duration-200 shadow-lg shadow-orange-500/30"
+            >
+              <Save size={18} />
+              Update Address
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

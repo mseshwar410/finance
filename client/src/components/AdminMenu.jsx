@@ -14,10 +14,19 @@ import {
   UserCheck,
   Settings
 } from "lucide-react";
+import { useLanguage } from "../contexts/LanguageContext";
 
-export const adminMenu = [
+export const useAdminMenu = () => {
+  const { t } = useLanguage();
+
+  return [
   {
-    title: "Address",
+    title: t("dashboard"),
+    icon: Home,
+    link: "/",
+  },
+  {
+    title: t("address"),
     icon: MapPin,
     items: [
       { label: "Add Address", link: "/add-address" },
@@ -26,7 +35,7 @@ export const adminMenu = [
     ],
   },
   {
-    title: "Account",
+    title: t("account"),
     icon: CreditCard,
     items: [
       { label: "Account Open", link: "/account/open" },
@@ -42,12 +51,12 @@ export const adminMenu = [
     ],
   },
   {
-    title: "Authorization",
+    title: t("authorization"),
     icon: Shield,
     items: [{ label: "Approve / Reapprove", link: "/authorization" }],
   },
   {
-    title: "Chit Fund",
+    title: t("chit-fund"),
     icon: PiggyBank,
     items: [
       { label: "Chit Master", link: "/chit/master" },
@@ -55,7 +64,7 @@ export const adminMenu = [
     ],
   },
   {
-    title: "Expense",
+    title: t("expense"),
     icon: Receipt,
     items: [
       { label: "Expense Master", link: "/expense/master" },
@@ -64,12 +73,12 @@ export const adminMenu = [
     ],
   },
   {
-    title: "Thittam",
+    title: t("thittam"),
     icon: BookOpen,
     items: [{ label: "Add Thittam", link: "/thittam/add" }],
   },
   {
-    title: "Report",
+    title: t("report"),
     icon: BarChart3,
     items: [
       { label: "View Thittam", link: "/report/view-thittam" },
@@ -82,7 +91,7 @@ export const adminMenu = [
     ],
   },
   {
-    title: "Line",
+    title: t("line"),
     icon: GitBranch,
     items: [
       { label: "Line Status", link: "/line/status" },
@@ -93,7 +102,7 @@ export const adminMenu = [
     ],
   },
   {
-    title: "Group",
+    title: t("group"),
     icon: UserCheck,
     items: [
       { label: "Group Creation", link: "/group/create" },
@@ -101,7 +110,7 @@ export const adminMenu = [
     ],
   },
   {
-    title: "Users",
+    title: t("users"),
     icon: Settings,
     items: [
       { label: "Add Users", link: "/users/add" },
@@ -109,4 +118,5 @@ export const adminMenu = [
       { label: "Role Control", link: "/users/roles" },
     ],
   },
-];
+  ];
+};

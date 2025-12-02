@@ -17,6 +17,9 @@ import AddAddress from "@/pages/address/AddAddress";
 import EditAddress from "../pages/address/EditAddress";
 import AddressList from "../pages/address/AddressList";
 
+// Profile Page
+import Profile from "../pages/profile/Profile";
+
 // Account Pages
 import AccountOpen from "../pages/account/Open";
 import AccountEdit from "../pages/account/Edit";
@@ -98,6 +101,9 @@ export const appRoutes = (
       }
     >
       <Route index element={<AdminDashboard />} />
+
+      {/* Profile Route */}
+      <Route path="profile" element={<Profile />} />
 
       {/* Address Routes */}
       <Route path="add-address" element={<AddAddress />} />

@@ -19,12 +19,13 @@ import {
 } from "@/components/ui/accordion";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-import { adminMenu } from "./AdminMenu";
+import { useAdminMenu } from "./AdminMenu";
 import { NavLink } from "react-router-dom";
 
 export default function Sidebar({ isMobile = false, onToggle }) {
   const { user, logout } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const menuData = useAdminMenu();
 
   const handleToggle = () => {
     const newCollapsed = !isCollapsed;
@@ -46,12 +47,11 @@ export default function Sidebar({ isMobile = false, onToggle }) {
     { label: "Admins", link: "/admins" },
   ];
 
-  const menuData =
-    user.role === "superadmin"
-      ? superadminMenu
-      : user.role === "admin"
-      ? adminMenu
-      : employeeMenu;
+  const getMenuData = () => {
+    if (user.role === "superadmin") return superadminMenu;
+    if (user.role === "admin") return menuData;
+    return employeeMenu;
+  };
 
   // ------------------- DESKTOP -------------------
   const DesktopSidebar = (
@@ -87,52 +87,78 @@ export default function Sidebar({ isMobile = false, onToggle }) {
         <ScrollArea className="h-full px-3 py-4">
           {/* ADMIN ACCORDION */}
           {user.role === "admin" ? (
-            <Accordion type="single" collapsible className="w-full space-y-1">
-              {menuData.map((group, index) => {
+            <div className="w-full space-y-1">
+              {getMenuData().map((group, index) => {
                 const IconComponent = group.icon;
-                return (
-                  <AccordionItem key={index} value={`group-${index}`} className="border-gray-100">
 
-                    <AccordionTrigger className={`px-3 py-3 font-medium flex items-center hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 rounded-xl transition-all duration-200 text-gray-700 hover:text-gray-900 border-none shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer ${
-                      isCollapsed ? 'justify-center px-2' : ''
-                    }`}>
-                      <span className={`flex items-center ${isCollapsed ? '' : 'gap-3'}`}>
-                        <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/50 group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
-                          <IconComponent size={17} className="text-blue-600" />
-                        </div>
-                        {!isCollapsed && (
-                          <span className="text-sm font-semibold truncate">{group.title}</span>
-                        )}
-                      </span>
-                    </AccordionTrigger>
-
-                    <AccordionContent className={`${isCollapsed ? 'px-1 pb-2' : 'px-3 pb-2'}`}>
+                // If group has a direct link, render as NavLink instead of Accordion
+                if (group.link) {
+                  return (
+                    <NavLink
+                      key={index}
+                      to={group.link}
+                      className={({ isActive }) =>
+                        `flex items-center px-3 py-3 font-medium rounded-xl transition-all duration-200 ${
+                          isActive
+                            ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                            : "text-gray-700 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-md"
+                        } ${isCollapsed ? 'justify-center px-2' : 'gap-3'}`
+                      }
+                    >
+                      <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/50">
+                        <IconComponent size={17} className="text-blue-600" />
+                      </div>
                       {!isCollapsed && (
-                        <div className="space-y-1 pt-2 pl-5">
-                          {group.items.map((item, i) => (
-                            <NavLink
-                              key={i}
-                              to={item.link}
-                              className={({ isActive }) =>
-                                `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
-                                  isActive
-                                    ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                                    : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
-                                }`
-                              }
-                            >
-                              <div className="w-1.5 h-1.5 bg-gray-400 rounded-full flex-shrink-0 group-hover:bg-blue-400 transition-colors duration-200"></div>
-                              <span className="text-sm font-medium truncate">{item.label}</span>
-                            </NavLink>
-                          ))}
-                        </div>
+                        <span className="text-sm font-semibold truncate">{group.title}</span>
                       )}
-                    </AccordionContent>
+                    </NavLink>
+                  );
+                }
 
-                  </AccordionItem>
+                // Otherwise render as Accordion with sub-items
+                return (
+                  <Accordion key={index} type="single" collapsible className="w-full">
+                    <AccordionItem value={`group-${index}`} className="border-gray-100">
+                      <AccordionTrigger className={`px-3 py-3 font-medium flex items-center hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 rounded-xl transition-all duration-200 text-gray-700 hover:text-gray-900 border-none shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer ${
+                        isCollapsed ? 'justify-center px-2' : ''
+                      }`}>
+                        <span className={`flex items-center ${isCollapsed ? '' : 'gap-3'}`}>
+                          <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/50 group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
+                            <IconComponent size={17} className="text-blue-600" />
+                          </div>
+                          {!isCollapsed && (
+                            <span className="text-sm font-semibold truncate">{group.title}</span>
+                          )}
+                        </span>
+                      </AccordionTrigger>
+
+                      <AccordionContent className={`${isCollapsed ? 'px-1 pb-2' : 'px-3 pb-2'}`}>
+                        {!isCollapsed && (
+                          <div className="space-y-1 pt-2 pl-5">
+                            {group.items.map((item, i) => (
+                              <NavLink
+                                key={i}
+                                to={item.link}
+                                className={({ isActive }) =>
+                                  `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
+                                    isActive
+                                      ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                                      : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
+                                  }`
+                                }
+                              >
+                                <div className="w-1.5 h-1.5 bg-gray-400 rounded-full flex-shrink-0 group-hover:bg-blue-400 transition-colors duration-200"></div>
+                                <span className="text-sm font-medium truncate">{item.label}</span>
+                              </NavLink>
+                            ))}
+                          </div>
+                        )}
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
                 );
               })}
-            </Accordion>
+            </div>
           ) : (
             /* EMPLOYEE + SUPERADMIN */
             <div className="space-y-1">
@@ -208,44 +234,70 @@ export default function Sidebar({ isMobile = false, onToggle }) {
         <div className="flex-1 overflow-hidden" style={{ height: 'calc(100vh - 140px)' }}>
           <ScrollArea className="h-full px-3 py-4">
             {user.role === "admin" ? (
-              <Accordion type="single" collapsible className="w-full space-y-1">
-                {menuData.map((group, i) => {
+              <div className="w-full space-y-1">
+                {getMenuData().map((group, i) => {
                   const IconComponent = group.icon;
-                  return (
-                    <AccordionItem key={i} value={`m-group-${i}`} className="border-gray-100">
-                      <AccordionTrigger className="px-4 py-3 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 rounded-xl text-left transition-all duration-200 text-gray-700 hover:text-gray-900 [&[data-state=open]]:bg-gradient-to-r [&[data-state=open]]:from-blue-50 [&[data-state=open]]:to-indigo-50 shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer">
-                        <span className="flex items-center gap-3">
-                          <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center shadow-sm border border-white/50 group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
-                            <IconComponent size={17} className="text-blue-600" />
-                          </div>
-                          <span className="font-semibold">{group.title}</span>
-                        </span>
-                      </AccordionTrigger>
 
-                      <AccordionContent className="pb-2">
-                        <div className="space-y-1 ml-12">
-                          {group.items.map((item, j) => (
-                            <NavLink
-                              key={j}
-                              to={item.link}
-                              className={({ isActive }) =>
-                                `flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${
-                                  isActive
-                                    ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                                    : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
-                                }`
-                              }
-                            >
-                              <div className="w-1.5 h-1.5 bg-gray-400 rounded-full flex-shrink-0"></div>
-                              <span className="text-sm font-medium">{item.label}</span>
-                            </NavLink>
-                          ))}
+                  // If group has a direct link, render as NavLink instead of Accordion
+                  if (group.link) {
+                    return (
+                      <NavLink
+                        key={i}
+                        to={group.link}
+                        className={({ isActive }) =>
+                          `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                            isActive
+                              ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                              : "text-gray-700 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-md"
+                          }`
+                        }
+                      >
+                        <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center shadow-sm border border-white/50">
+                          <IconComponent size={17} className="text-blue-600" />
                         </div>
-                      </AccordionContent>
-                    </AccordionItem>
+                        <span className="font-semibold">{group.title}</span>
+                      </NavLink>
+                    );
+                  }
+
+                  // Otherwise render as Accordion with sub-items
+                  return (
+                    <Accordion key={i} type="single" collapsible className="w-full">
+                      <AccordionItem value={`m-group-${i}`} className="border-gray-100">
+                        <AccordionTrigger className="px-4 py-3 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 rounded-xl text-left transition-all duration-200 text-gray-700 hover:text-gray-900 [&[data-state=open]]:bg-gradient-to-r [&[data-state=open]]:from-blue-50 [&[data-state=open]]:to-indigo-50 shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer">
+                          <span className="flex items-center gap-3">
+                            <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 rounded-xl flex items-center justify-center shadow-sm border border-white/50 group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
+                              <IconComponent size={17} className="text-blue-600" />
+                            </div>
+                            <span className="font-semibold">{group.title}</span>
+                          </span>
+                        </AccordionTrigger>
+
+                        <AccordionContent className="pb-2">
+                          <div className="space-y-1 ml-12">
+                            {group.items.map((item, j) => (
+                              <NavLink
+                                key={j}
+                                to={item.link}
+                                className={({ isActive }) =>
+                                  `flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${
+                                    isActive
+                                      ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                                      : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
+                                  }`
+                                }
+                              >
+                                <div className="w-1.5 h-1.5 bg-gray-400 rounded-full flex-shrink-0"></div>
+                                <span className="text-sm font-medium">{item.label}</span>
+                              </NavLink>
+                            ))}
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    </Accordion>
                   );
                 })}
-              </Accordion>
+              </div>
             ) : (
               <div className="space-y-2">
                 {menuData.map((item, i) => (

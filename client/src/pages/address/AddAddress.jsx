@@ -70,18 +70,10 @@ export default function AddAddress() {
                 <p className="text-slate-600 text-xs">Complete the form below</p>
               </div>
             </div>
-            <div className="flex flex-col gap-2">
-              <button
-                type="submit"
-                form="address-form"
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg shadow-blue-500/30 text-sm w-full"
-              >
-                <Save size={16} />
-                Save Address
-              </button>
+            <div className="flex justify-start">
               <button
                 onClick={handleBack}
-                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm w-full"
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm"
               >
                 <ArrowLeft size={16} />
                 Back
@@ -100,21 +92,13 @@ export default function AddAddress() {
                 <p className="text-slate-600 text-sm">Complete the form below</p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex justify-start">
               <button
                 onClick={handleBack}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm"
               >
                 <ArrowLeft size={16} />
                 Back
-              </button>
-              <button
-                type="submit"
-                form="address-form"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg shadow-blue-500/30 text-sm"
-              >
-                <Save size={16} />
-                Save
               </button>
             </div>
           </div>
@@ -130,21 +114,13 @@ export default function AddAddress() {
                 <p className="text-slate-600 mt-1">Complete the form below to add a new customer address</p>
               </div>
             </div>
-            <div className="flex gap-3">
+            <div className="flex justify-start">
               <button
                 onClick={handleBack}
                 className="flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm"
               >
                 <ArrowLeft size={18} />
                 Back
-              </button>
-              <button
-                type="submit"
-                form="address-form"
-                className="flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg shadow-blue-500/30"
-              >
-                <Save size={18} />
-                Save Address
               </button>
             </div>
           </div>
@@ -352,91 +328,22 @@ export default function AddAddress() {
           </div>
         </FormSection>
 
-        {/* Form Status */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 sm:p-4 md:p-6 border border-slate-200">
-          {/* Mobile Layout (sm and below) */}
-          <div className="block sm:hidden">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="bg-gradient-to-r from-blue-500 to-blue-600 p-2 rounded-xl">
-                <CheckCircle2 className="text-white" size={16} />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-800">Form Status</h3>
-                <p className="text-slate-600 text-xs">Track progress</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="text-center bg-slate-50 rounded-lg p-2">
-                <div className="text-base font-bold text-green-600">0</div>
-                <div className="text-xs text-slate-500">Filled</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg p-2">
-                <div className="text-base font-bold text-red-600">0</div>
-                <div className="text-xs text-slate-500">Errors</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg p-2">
-                <div className="text-base font-bold text-blue-600">0%</div>
-                <div className="text-xs text-slate-500">Complete</div>
-              </div>
-            </div>
-          </div>
+    
+        </FormContainer>
 
-          {/* Tablet Layout (sm to md) */}
-          <div className="hidden sm:flex md:hidden items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-r from-blue-500 to-blue-600 p-2.5 rounded-xl">
-                <CheckCircle2 className="text-white" size={18} />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-800">Form Status</h3>
-                <p className="text-slate-600 text-xs">Track your progress</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="text-center bg-slate-50 rounded-lg px-3 py-2">
-                <div className="text-lg font-bold text-green-600">0</div>
-                <div className="text-xs text-slate-500">Filled</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg px-3 py-2">
-                <div className="text-lg font-bold text-red-600">0</div>
-                <div className="text-xs text-slate-500">Errors</div>
-              </div>
-              <div className="text-center bg-slate-50 rounded-lg px-3 py-2">
-                <div className="text-lg font-bold text-blue-600">0%</div>
-                <div className="text-xs text-slate-500">Complete</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Desktop Layout (md and above) */}
-          <div className="hidden md:flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-r from-blue-500 to-blue-600 p-3 rounded-xl">
-                <CheckCircle2 className="text-white" size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-slate-800">Form Status</h3>
-                <p className="text-slate-600 text-sm">Track your progress</p>
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <div className="text-center">
-                <div className="text-xl font-bold text-green-600">0</div>
-                <div className="text-xs text-slate-500">Fields Filled</div>
-              </div>
-              <div className="text-center">
-                <div className="text-xl font-bold text-red-600">0</div>
-                <div className="text-xs text-slate-500">Errors</div>
-              </div>
-              <div className="text-center">
-                <div className="text-xl font-bold text-blue-600">0%</div>
-                <div className="text-xs text-slate-500">Complete</div>
-              </div>
-            </div>
+        {/* Action Buttons - Bottom of Form */}
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              form="address-form"
+              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg shadow-blue-500/30"
+            >
+              <Save size={18} />
+              Save Address
+            </button>
           </div>
         </div>
-
-        </FormContainer>
       </div>
     </div>
   );
