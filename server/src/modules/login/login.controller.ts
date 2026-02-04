@@ -1,6 +1,5 @@
 import { LoginService } from './login.service';
-import { Controller, HttpCode, Post, Request } from '@nestjs/common';
-import { RequestX, Sanitize } from '~/common';
+import { Controller, HttpCode, Post, Body } from '@nestjs/common';
 import { LoginDto } from './dto/login.dto';
 
 @Controller('login')
@@ -9,8 +8,9 @@ export class LoginController {
 
     @HttpCode(200)
     @Post('check')
-    @Sanitize(LoginDto)
-    async checkLogin(@Request() req: RequestX) {
-        return this.loginService.checkLogin(req.payload);
+    async checkLogin(@Body() body: any) {
+        // Validate the input using Zod
+        const validatedData = LoginDto.parse(body);
+        return this.loginService.checkLogin();
     }
 }

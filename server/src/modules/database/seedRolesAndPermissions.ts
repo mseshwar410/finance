@@ -18,7 +18,9 @@ export async function seedRolesAndPermissions() {
             const roleData = Object.values(standardRoles).map(role => ({
                 id: role.id,
                 name: role.name,
-                description: role.description
+                code: role.code,
+                description: role.description,
+                isSystemRole: role.isSystemRole
             }));
 
             await Promise.all([
@@ -42,7 +44,9 @@ export async function seedRolesAndPermissions() {
                             where: { id: role.id },
                             update: {
                                 name: role.name,
-                                description: role.description
+                                code: role.code,
+                                description: role.description,
+                                isSystemRole: role.isSystemRole
                             },
                             create: role
                         })

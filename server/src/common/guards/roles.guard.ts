@@ -35,8 +35,14 @@ export class RolesGuard implements CanActivate {
         );
 
         if (permissionMeta?.permissions?.length) {
-            const hasPerms = this.match(user.permissions || [], permissionMeta.permissions, permissionMeta.matchAll);
-            if (!hasPerms) throw new ForbiddenException('Insufficient permissions to access this resource');
+            // Check if user is super admin (they have all permissions)
+            const userPermissions = (user as any).permissions || [];
+            const isSuperAdmin = (user as any).role === 'super_admin';
+
+            if (!isSuperAdmin) {
+                const hasPerms = this.match(userPermissions, permissionMeta.permissions, permissionMeta.matchAll);
+                if (!hasPerms) throw new ForbiddenException('Insufficient permissions to access this resource');
+            }
         }
 
         return true;

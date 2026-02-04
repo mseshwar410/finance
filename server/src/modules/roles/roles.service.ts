@@ -5,7 +5,7 @@ import { CreateRoleDto, DeleteRolesDto, ListRolesDto, UpdateRoleDto, ViewRoleDto
 
 @Injectable()
 export class RoleService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService) { }
 
     async getRoleById(dto: ViewRoleDto) {
         const { roleId, includePermissions = false } = dto;
@@ -54,17 +54,22 @@ export class RoleService {
     }
 
     async createRole(dto: CreateRoleDto) {
-        const { name, description, permissions: permissionNames } = dto;
+        const { name, code, description, permissions: permissionNames } = dto;
 
-        // Check for duplicate role name
-        const existingRole = await this.prisma.role.findFirst({ where: { name } });
+        // Check for duplicate role name or code
+        const existingRole = await this.prisma.role.findFirst({
+            where: { OR: [{ name }, { code }] }
+        });
         if (existingRole) {
-            throw new BadRequestException('Role with this name already exists');
+            if (existingRole.name === name) {
+                throw new BadRequestException('Role with this name already exists');
+            }
+            throw new BadRequestException('Role with this code already exists');
         }
 
         // Create the role
         const newRole = await this.prisma.role.create({
-            data: { name, description }
+            data: { name, code, description, isSystemRole: false }
         });
 
         // Attach permissions by name (lookup IDs)
@@ -88,6 +93,7 @@ export class RoleService {
         return {
             id: newRole.id,
             name: newRole.name,
+            code: newRole.code,
             description: newRole.description,
             permissions: permissionNames
         };

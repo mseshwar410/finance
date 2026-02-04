@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
     provider = "mysql"
-    url      = env("DATABASE_URL")
+    url      = "mysql://root:Pass@123@localhost:3306/ak_dev"
 }
 
 // *******************************************************************************************
@@ -26,18 +26,24 @@ model User {
 }
 
 model Role {
-    id          String   @id @default(cuid())
-    name        String   @unique(map: "uk_role_name") @db.VarChar(100)
-    description String?  @db.VarChar(255)
-    createdAt   DateTime @default(now())
-    updatedAt   DateTime @updatedAt
+    id           String   @id @default(cuid())
+    name         String   @unique(map: "uk_role_name") @db.VarChar(100)
+    code         String   @unique(map: "uk_role_code") @db.VarChar(50)
+    description  String?  @db.VarChar(255)
+    isSystemRole Boolean  @default(false) @map("is_system_role")
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
 
     users           User[]
+    superAdmins     SuperAdmin[]
+    clients         Client[]
     rolePermissions RolePermission[]
 
+    @@index([code], map: "idx_role_code")
     @@index([name], map: "idx_role_name")
     @@map("roles")
 }
+
 
 model Permission {
     id          String   @id @default(cuid())
@@ -63,4 +69,114 @@ model RolePermission {
     @@id([roleId, permissionId])
     @@index([createdAt], map: "idx_rperm_created")
     @@map("role_permissions")
+}
+
+model SuperAdmin {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  phone     String?  @unique
+  password  String
+  roleId    String?
+
+  role      Role?    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  clients   Client[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+model Client {
+  id          Int        @id @default(autoincrement())
+  superAdminId Int
+  superAdmin  SuperAdmin @relation(fields: [superAdminId], references: [id])
+  roleId      String?
+  role        Role?      @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  name        String
+  email       String @unique
+  phone       String?
+
+  uniqueCode  String @unique // Example: RVE
+  status      Status @default(ACTIVE)
+
+  customers   Customer[]
+  subscription Subscription?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+
+model Customer {
+  id             Int       @id @default(autoincrement())
+  customerCode   String    @unique // RVE0001, RVE0002
+
+  clientId       Int
+  client         Client    @relation(fields: [clientId], references: [id])
+
+  name           String
+  email          String?
+  phone          String?
+
+  aadhaar        String?   @unique
+  pan            String?   @unique
+
+  creditLimit    Float?
+  creditScore    Int?      // optional score
+
+  area           String?
+  line           String?
+  address        String?
+  pincode        String?
+  upi            String?
+
+  status         Status     @default(ACTIVE)
+
+  documents      Document[] // Add missing relation
+
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+
+model Document {
+  id           Int      @id @default(autoincrement())
+  customerId   Int
+  customer     Customer @relation(fields: [customerId], references: [id])
+
+  docName      String   // Example: Ration Card, Driving License, Voter ID
+  docNumber    String?  // Document number
+  docUrl       String?  // File upload URL
+
+  uploadedAt   DateTime @default(now())
+}
+
+model Subscription {
+  id            Int        @id @default(autoincrement())
+
+  clientId      Int        @unique
+  client        Client     @relation(fields: [clientId], references: [id])
+
+  planName      String     // Basic, Pro, Enterprise
+  amount        Float
+  startDate     DateTime
+  endDate       DateTime?
+  status        SubStatus  @default(ACTIVE)
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+enum SubStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+  TRIAL
 }

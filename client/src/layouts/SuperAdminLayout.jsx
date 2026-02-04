@@ -1,8 +1,9 @@
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { useState } from "react";
+import { Outlet } from "react-router-dom";
 
-export default function SuperAdminLayout({ children }) {
+export default function SuperAdminLayout() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   return (
@@ -20,7 +21,7 @@ export default function SuperAdminLayout({ children }) {
         <Topbar />
         {/* Scrollable content area */}
         <div className="flex-1 overflow-auto">
-          {children}
+          <Outlet />
         </div>
       </main>
     </div>

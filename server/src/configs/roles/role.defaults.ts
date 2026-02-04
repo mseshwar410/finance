@@ -9,11 +9,23 @@ export enum LeavePermissionKeys {
 }
 
 // Role Keys
-export enum LeaveRoleKeys {
+export enum RoleKeys {
     SUPER_ADMIN = 'Super Admin',
-    ORG_ADMIN = 'Org Admin',
+    ADMIN = 'Admin',
     MANAGER = 'Manager',
-    EMPLOYEE = 'Employee'
+    STAFF = 'Staff',
+    VIEWER = 'Viewer',
+    CUSTOMER = 'Customer'
+}
+
+// Role Codes
+export enum RoleCodes {
+    SUPER_ADMIN = 'SUPER_ADMIN',
+    ADMIN = 'ADMIN',
+    MANAGER = 'MANAGER',
+    STAFF = 'STAFF',
+    VIEWER = 'VIEWER',
+    CUSTOMER = 'CUSTOMER'
 }
 
 // Permissions Object
@@ -49,8 +61,10 @@ export const permissions = {
 export const standardRoles = {
     SUPER_ADMIN: {
         id: 'cmboy3wbr000507k0griygdsa',
-        name: LeaveRoleKeys.SUPER_ADMIN,
+        name: RoleKeys.SUPER_ADMIN,
+        code: RoleCodes.SUPER_ADMIN,
         description: 'System-wide administrator with full access',
+        isSystemRole: true,
         permissions: [
             permissions.SWITCH_ORGANIZATIONS,
             permissions.MANAGE_USERS,
@@ -59,10 +73,12 @@ export const standardRoles = {
             permissions.LEAVE_CONFIGS
         ]
     },
-    ORG_ADMIN: {
+    ADMIN: {
         id: 'cmboy4f39000707k045ithbpo',
-        name: LeaveRoleKeys.ORG_ADMIN,
-        description: 'Organization-level admin with full leave access',
+        name: RoleKeys.ADMIN,
+        code: RoleCodes.ADMIN,
+        description: 'Organization-level admin with management access',
+        isSystemRole: true,
         permissions: [
             permissions.MANAGE_USERS,
             permissions.LEAVE_REQUEST,
@@ -72,15 +88,35 @@ export const standardRoles = {
     },
     MANAGER: {
         id: 'cmboy4l0b000807k0cfbs7fbm',
-        name: LeaveRoleKeys.MANAGER,
-        description: 'Manager who approves leave requests',
+        name: RoleKeys.MANAGER,
+        code: RoleCodes.MANAGER,
+        description: 'Manager who approves requests and manages team',
+        isSystemRole: true,
         permissions: [permissions.LEAVE_REQUEST, permissions.LEAVE_APPROVAL]
     },
-    EMPLOYEE: {
+    STAFF: {
         id: 'cmboy4tkd000907k00jes1bye',
-        name: LeaveRoleKeys.EMPLOYEE,
-        description: 'Basic access for submitting and tracking leave',
+        name: RoleKeys.STAFF,
+        code: RoleCodes.STAFF,
+        description: 'Staff member with basic operational access',
+        isSystemRole: true,
         permissions: [permissions.LEAVE_REQUEST]
+    },
+    VIEWER: {
+        id: 'cmboy5abc001007k0viewer01',
+        name: RoleKeys.VIEWER,
+        code: RoleCodes.VIEWER,
+        description: 'Read-only access to view data',
+        isSystemRole: true,
+        permissions: []
+    },
+    CUSTOMER: {
+        id: 'cmboy5xyz001107k0customer',
+        name: RoleKeys.CUSTOMER,
+        code: RoleCodes.CUSTOMER,
+        description: 'Customer with limited self-service access',
+        isSystemRole: true,
+        permissions: []
     }
 };
 

@@ -1,13 +1,220 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../database/prisma.service';
+import * as bcrypt from 'bcrypt';
 import { appConfig } from '~/configs';
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
 
 @Injectable()
 export class AuthService {
-    constructor(@Inject(appConfig.auth.basicJWT.name) private readonly jwtService: JwtService) {}
+    constructor(
+        @Inject(appConfig.auth.basicJWT.name) private readonly jwtService: JwtService,
+        private readonly prisma: PrismaService
+    ) {}
 
-    async login() {
-        const expiresIn = 60 * 60; // 1 hour
-        const _token = this.jwtService.sign({ userId: 1, name: 'John' }, { expiresIn }); // Generate JWT token
+    async login(identifier: string, password: string): Promise<AuthTokens> {
+        // Find super admin by email or phone
+        const superAdmin = await this.prisma.superAdmin.findFirst({
+            where: {
+                OR: [
+                    { email: identifier },
+                    { phone: identifier }
+                ]
+            }
+        });
+
+        if (!superAdmin) {
+            throw new UnauthorizedException('Invalid credentials');
+        }
+
+        // Verify password
+        const isPasswordValid = await bcrypt.compare(password, superAdmin.password);
+        if (!isPasswordValid) {
+            throw new UnauthorizedException('Invalid credentials');
+        }
+
+        // Generate tokens
+        const payload = { sub: superAdmin.id, email: superAdmin.email, role: 'admin' };
+        const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
+        const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
+
+        return {
+            accessToken,
+            refreshToken
+        };
+    }
+
+    async register(name: string, email: string, phone: string, password: string, uniqueCode?: string) {
+        // Check if user already exists
+        const existingUser = await this.prisma.superAdmin.findFirst({
+            where: {
+                OR: [
+                    { email },
+                    { phone }
+                ]
+            }
+        });
+
+        if (existingUser) {
+            throw new UnauthorizedException('User already exists with this email or phone number');
+        }
+
+        // Validate unique code if provided
+        if (uniqueCode) {
+            if (!/^[A-Za-z]{3}$/.test(uniqueCode)) {
+                throw new UnauthorizedException('Unique code must be exactly 3 letters');
+            }
+            // Check if the provided unique code is already taken
+            const existingClient = await this.prisma.client.findUnique({
+                where: { uniqueCode: uniqueCode.toUpperCase() }
+            });
+            if (existingClient) {
+                throw new UnauthorizedException('Unique code is already taken. Please choose a different code.');
+            }
+        }
+
+        // Generate unique code if not provided
+        const finalUniqueCode = uniqueCode ? uniqueCode.toUpperCase() : await this.generateUniqueCode(name);
+
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Create user
+        const user = await this.prisma.superAdmin.create({
+            data: {
+                name,
+                email,
+                phone,
+                password: hashedPassword
+            }
+        });
+
+        // Create client record for the user
+        const client = await this.prisma.client.create({
+            data: {
+                superAdminId: user.id,
+                name: name,
+                email: email,
+                phone: phone,
+                uniqueCode: finalUniqueCode,
+                status: 'ACTIVE'
+            }
+        });
+
+        return {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            phone: user.phone,
+            uniqueCode: finalUniqueCode,
+            clientId: client.id,
+            createdAt: user.createdAt
+        };
+    }
+
+    private async generateUniqueCode(name: string): Promise<string> {
+        // Generate base code from name
+        const words = name.trim().split(/\s+/);
+        let baseCode: string;
+
+        if (words.length >= 2) {
+            // Use first letter of first name + first letter of last name
+            baseCode = (words[0][0] + words[words.length - 1][0]).toUpperCase();
+        } else if (words.length === 1 && words[0].length >= 2) {
+            // Use first two letters of single name
+            baseCode = words[0].substring(0, 2).toUpperCase();
+        } else {
+            // Fallback: use first 3 letters or pad with X
+            baseCode = (words[0] + 'XX').substring(0, 3).toUpperCase();
+        }
+
+        // Ensure uniqueness by checking database
+        let uniqueCode = baseCode;
+        let counter = 1;
+
+        while (await this.prisma.client.findUnique({ where: { uniqueCode } })) {
+            // If base code exists, append a number
+            uniqueCode = baseCode + counter;
+            counter++;
+
+            // If it gets too long, truncate and add number
+            if (uniqueCode.length > 10) {
+                uniqueCode = baseCode.substring(0, 2) + counter;
+            }
+        }
+
+        return uniqueCode;
+    }
+
+    async checkUniqueCodeAvailability(code: string): Promise<boolean> {
+        const existingClient = await this.prisma.client.findUnique({
+            where: { uniqueCode: code }
+        });
+        return !!existingClient;
+    }
+
+    async createSuperAdmin(name: string, email: string, phone: string, password: string) {
+        // Check if super admin already exists
+        const existingSuperAdmin = await this.prisma.superAdmin.findFirst({
+            where: {
+                OR: [
+                    { email },
+                    { phone }
+                ]
+            }
+        });
+
+        if (existingSuperAdmin) {
+            throw new UnauthorizedException('Super admin already exists');
+        }
+
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Create super admin
+        const superAdmin = await this.prisma.superAdmin.create({
+            data: {
+                name,
+                email,
+                phone,
+                password: hashedPassword
+            }
+        });
+
+        return {
+            id: superAdmin.id,
+            name: superAdmin.name,
+            email: superAdmin.email,
+            phone: superAdmin.phone,
+            createdAt: superAdmin.createdAt
+        };
+    }
+
+    async refreshToken(refreshToken: string): Promise<AuthTokens> {
+        try {
+            const payload = this.jwtService.verify(refreshToken);
+            const superAdmin = await this.prisma.superAdmin.findUnique({
+                where: { id: payload.sub }
+            });
+
+            if (!superAdmin) {
+                throw new UnauthorizedException('Invalid refresh token');
+            }
+
+            const newPayload = { sub: superAdmin.id, email: superAdmin.email, role: 'super_admin' };
+            const accessToken = this.jwtService.sign(newPayload, { expiresIn: '1h' });
+            const newRefreshToken = this.jwtService.sign(newPayload, { expiresIn: '7d' });
+
+            return {
+                accessToken,
+                refreshToken: newRefreshToken
+            };
+        } catch (error) {
+            throw new UnauthorizedException('Invalid refresh token');
+        }
     }
 }

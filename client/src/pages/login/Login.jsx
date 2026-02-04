@@ -3,6 +3,7 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import * as Yup from "yup";
 import { useState } from "react";
 import { LogIn, AlertCircle, CheckCircle2, Loader2, Smartphone, Lock, Eye, EyeOff } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import { useAuth } from "../../authentication/AuthContext";
 import { useRoleRedirect } from "../../authentication/useRoleRedirect";
@@ -22,9 +23,17 @@ export default function Login() {
 
   // Validation Schema
   const schema = Yup.object({
-    mobile: Yup.string()
-      .matches(/^\d{10}$/, "Mobile must be 10 digits")
-      .required("Mobile is required"),
+    identifier: Yup.string()
+      .required("Email or mobile number is required")
+      .test("email-or-mobile", "Must be a valid email or 10-digit mobile number", function(value) {
+        if (!value) return false;
+        // Check if it's a valid email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (emailRegex.test(value)) return true;
+        // Check if it's a 10-digit mobile number
+        const mobileRegex = /^\d{10}$/;
+        return mobileRegex.test(value);
+      }),
     password: Yup.string().required("Password is required"),
   });
 
@@ -38,59 +47,27 @@ export default function Login() {
     resolver: yupResolver(schema),
   });
 
-  // Simulate API call with proper error handling
-  const simulateApiCall = async (mobile, password) => {
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        // Valid credentials check
-        if (mobile === "9750781040" && password === "2468") {
-          resolve({
-            success: true,
-            user: { name: "Super Admin", role: "superadmin", mobile },
-            message: "Welcome back, Super Admin!"
-          });
-        } else if (mobile === "9916666385" && password === "5514") {
-          resolve({
-            success: true,
-            user: { name: "RVE", role: "admin", mobile ,companyName: "RV Enterprise"},
-            message: "Welcome back, RV Enterprise!"
-          });
-        } else {
-          reject({
-            success: false,
-            error: "Invalid credentials. Please check your mobile number and password.",
-            code: "INVALID_CREDENTIALS"
-          });
-        }
-      }, 1500); // Simulate network delay
-    });
-  };
-
-  // Submit Handler with API simulation
+  // Submit Handler with real API call
   const onSubmit = async (data) => {
     setIsLoading(true);
     setApiError("");
     setLoginSuccess(false);
 
     try {
-      const response = await simulateApiCall(data.mobile, data.password);
+      const response = await login(data.identifier, data.password);
 
       if (response.success) {
         setLoginSuccess(true);
-
-        // Save to localStorage
-        localStorage.setItem("user", JSON.stringify(response.user));
-
-        // Update auth context
-        login(response.user);
 
         // Small delay for success animation
         setTimeout(() => {
           redirectByRole(response.user.role);
         }, 1000);
+      } else {
+        setApiError(response.error || "Login failed. Please try again.");
       }
     } catch (error) {
-      setApiError(error.error || "An unexpected error occurred. Please try again.");
+      setApiError("Network error. Please check your connection and try again.");
       console.error("Login error:", error);
     } finally {
       setIsLoading(false);
@@ -150,17 +127,17 @@ return (
       {/* Form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
 
-        {/* Mobile Number */}
+        {/* Email or Mobile */}
         <div className="space-y-3">
           <label className="flex items-center gap-2 text-slate-200 font-semibold text-sm sm:text-base">
             <Smartphone className="w-4 h-4" />
-            Mobile Number
+            Email or Mobile Number
           </label>
           <div className="relative">
             <input
-              {...register("mobile")}
+              {...register("identifier")}
               type="text"
-              placeholder="Enter 10-digit mobile number"
+              placeholder="Enter your email or 10-digit mobile number"
               disabled={isLoading}
               className="w-full px-4 py-4 sm:py-5 rounded-xl bg-white/15 text-white placeholder:text-slate-300/70
                 border border-white/20 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-400
@@ -168,10 +145,10 @@ return (
                 disabled:opacity-50 disabled:cursor-not-allowed"
             />
           </div>
-          {errors.mobile && (
+          {errors.identifier && (
             <div className="flex items-center gap-2 text-red-300 text-sm">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              {errors.mobile.message}
+              {errors.identifier.message}
             </div>
           )}
         </div>
@@ -233,6 +210,16 @@ return (
           )}
         </button>
       </form>
+
+      {/* Register Link */}
+      <div className="text-center mt-6">
+        <p className="text-slate-300 text-sm">
+          Don't have an account?{" "}
+          <Link to="/register" className="text-blue-400 hover:text-blue-300 font-semibold transition-colors duration-200">
+            Create Account
+          </Link>
+        </p>
+      </div>
 
       {/* Demo Credentials Info */}
      

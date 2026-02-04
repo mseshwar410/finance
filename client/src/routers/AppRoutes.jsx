@@ -6,6 +6,7 @@ import AdminEmployeeLayout from "../layouts/AdminLayout";
 
 // Auth Pages
 import Login from "../pages/login";
+import Register from "../pages/login/Register";
 
 // Dashboard Pages
 import SuperAdminDashboard from "../pages/SuperAdminDashboard";
@@ -19,6 +20,15 @@ import AddressList from "../pages/address/AddressList";
 
 // Profile Page
 import Profile from "../pages/profile/Profile";
+
+// Admins Page
+import AdminsPage from "../pages/admins";
+
+// Organizations Page
+import OrganizationsPage from "../pages/organizations";
+
+// Create Client Page
+import CreateClient from "../pages/clients";
 
 // Account Pages
 import AccountOpen from "../pages/account/Open";
@@ -78,6 +88,7 @@ export const appRoutes = (
   <>
     {/* PUBLIC ROUTE */}
     <Route path="/login" element={<Login />} />
+    <Route path="/register" element={<Register />} />
     <Route path="/" element={<Login />} />
 
     {/* SUPERADMIN */}
@@ -90,6 +101,9 @@ export const appRoutes = (
       }
     >
       <Route index element={<SuperAdminDashboard />} />
+      <Route path="organizations" element={<OrganizationsPage />} />
+      <Route path="organizations/create" element={<CreateClient />} />
+      <Route path="admins" element={<AdminsPage />} />
     </Route>
 
     {/* ADMIN */}

@@ -6,6 +6,7 @@ const validPermissionKeys = Object.keys(permissions).map(key => key.toLowerCase(
 
 export const CreateRoleDto = z.object({
     name: z.string().min(1),
+    code: z.string().min(1).max(50).transform(val => val.toUpperCase()),
     description: z.string().max(255).optional().nullable(),
     permissions: z.array(z.enum(validPermissionKeys)).optional().default([])
 });

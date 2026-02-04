@@ -24,6 +24,7 @@ import { NavLink } from "react-router-dom";
 
 export default function Sidebar({ isMobile = false, onToggle }) {
   const { user, logout } = useAuth();
+  console.log(user)
   const [isCollapsed, setIsCollapsed] = useState(false);
   const menuData = useAdminMenu();
 
@@ -42,13 +43,13 @@ export default function Sidebar({ isMobile = false, onToggle }) {
   ];
 
   const superadminMenu = [
-    { label: "Dashboard", link: "/superadmin-dashboard" },
-    { label: "Organizations", link: "/organizations" },
-    { label: "Admins", link: "/admins" },
+    { label: "Dashboard", link: "/superadmin" },
+    { label: "Organizations", link: "/superadmin/organizations" },
+    { label: "Admins", link: "/superadmin/admins" },
   ];
 
   const getMenuData = () => {
-    if (user.role === "superadmin") return superadminMenu;
+    if (user.role === "superadmin" || user.role === "super_admin") return superadminMenu;
     if (user.role === "admin") return menuData;
     return employeeMenu;
   };
@@ -162,10 +163,11 @@ export default function Sidebar({ isMobile = false, onToggle }) {
           ) : (
             /* EMPLOYEE + SUPERADMIN */
             <div className="space-y-1">
-              {menuData.map((item, i) => (
+              {getMenuData().map((item, i) => (
                 <NavLink
                   key={i}
                   to={item.link}
+                  end={item.link === '/superadmin'} // Only exact match for dashboard
                   className={({ isActive }) =>
                     `flex items-center px-3 py-3 rounded-xl transition-all duration-200 ${
                       isActive
@@ -300,10 +302,11 @@ export default function Sidebar({ isMobile = false, onToggle }) {
               </div>
             ) : (
               <div className="space-y-2">
-                {menuData.map((item, i) => (
+                {getMenuData().map((item, i) => (
                 <NavLink
                   key={i}
                   to={item.link}
+                  end={item.link === '/superadmin'} // Only exact match for dashboard
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
                       isActive
