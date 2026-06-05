@@ -1,90 +1,77 @@
-import React, { useState, useEffect } from 'react';
-import { Building, Users, Phone, Calendar, Search, Filter, MapPin, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Building, Users, Phone, Calendar, Search, MapPin, Plus, LogIn, Power } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '~/authentication/AuthContext';
+import { useGetClientsQuery, useToggleClientStatusMutation, useImpersonateClientMutation } from '~services/apiSlice';
+import { toast } from "sonner";
 
 const OrganizationsPage = () => {
     const navigate = useNavigate();
-    const [organizations, setOrganizations] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const { impersonate } = useAuth();
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState('all');
 
-    useEffect(() => {
-        // Mock API call to get organization data
-        const fetchOrganizations = async () => {
-            setLoading(true);
-            // Simulate API call delay
-            await new Promise(resolve => setTimeout(resolve, 1000));
+    const { data: clientsResponse, isLoading: loading } = useGetClientsQuery();
+    const [toggleClientStatus] = useToggleClientStatusMutation();
+    const [impersonateClient] = useImpersonateClientMutation();
 
-            // Mock organization data - in real app, this would come from API
-            const mockOrganizations = [
-                {
-                    id: 1,
-                    name: 'RV Enterprise',
-                    adminName: 'RV Enterprise',
-                    mobile: '9916666385',
-                    location: 'Mumbai, Maharashtra',
-                    status: 'active',
-                    createdAt: '2024-02-20',
-                    totalUsers: 15,
-                    totalCollections: 125000.00
-                },
-                {
-                    id: 2,
-                    name: 'ABC Finance Ltd',
-                    adminName: 'ABC Finance',
-                    mobile: '9876543210',
-                    location: 'Delhi, NCR',
-                    status: 'active',
-                    createdAt: '2024-03-10',
-                    totalUsers: 8,
-                    totalCollections: 87500.00
-                },
-                {
-                    id: 3,
-                    name: 'XYZ Loans Pvt Ltd',
-                    adminName: 'XYZ Loans',
-                    mobile: '9123456789',
-                    location: 'Bangalore, Karnataka',
-                    status: 'inactive',
-                    createdAt: '2024-04-05',
-                    totalUsers: 5,
-                    totalCollections: 45000.00
-                },
-                {
-                    id: 4,
-                    name: 'Finance Solutions',
-                    adminName: 'Finance Solutions',
-                    mobile: '9988776655',
-                    location: 'Chennai, Tamil Nadu',
-                    status: 'active',
-                    createdAt: '2024-05-15',
-                    totalUsers: 12,
-                    totalCollections: 95000.00
-                }
-            ];
+    const organizations = clientsResponse?.data || clientsResponse || [];
 
-            setOrganizations(mockOrganizations);
-            setLoading(false);
-        };
+    const handleToggleStatus = async (orgId, currentStatus) => {
+        const newStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        try {
+            await toggleClientStatus({ id: orgId, status: newStatus }).unwrap();
+            toast.success(`Client status updated to ${newStatus}`);
+        } catch (err) {
+            console.error(err);
+            toast.error(err?.data?.message || err.message || 'Failed to update status');
+        }
+    };
 
-        fetchOrganizations();
-    }, []);
+    const handleImpersonate = async (orgId, orgName) => {
+        try {
+            const resData = await impersonateClient(orgId).unwrap();
+            const { accessToken } = resData.data || resData;
+
+            // Decoded JWT payload
+            const payload = JSON.parse(atob(accessToken.split('.')[1]));
+            const userInfo = {
+                id: payload.sub,
+                email: payload.email,
+                role: payload.role,
+                name: payload.email.split('@')[0],
+                clientName: payload.clientName || orgName,
+                isImpersonated: true,
+            };
+
+            impersonate({ accessToken }, userInfo);
+            toast.success(`Successfully logged in as ${payload.clientName || orgName}`);
+            navigate('/');
+        } catch (err) {
+            console.error(err);
+            toast.error(err?.data?.message || err.message || 'Impersonation failed');
+        }
+    };
 
     const filteredOrganizations = organizations.filter(org => {
-        const matchesSearch = org.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            org.adminName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            org.mobile.includes(searchTerm) ||
-                            org.location.toLowerCase().includes(searchTerm.toLowerCase());
+        const adminName = org.superAdmin?.name || '';
+        const orgName = org.name || '';
+        const orgPhone = org.phone || '';
+        const code = org.uniqueCode || '';
 
-        const matchesStatus = filterStatus === 'all' || org.status === filterStatus;
+        const matchesSearch = orgName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                            adminName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                            orgPhone.includes(searchTerm) ||
+                            code.toLowerCase().includes(searchTerm.toLowerCase());
+
+        const matchesStatus = filterStatus === 'all' || org.status?.toLowerCase() === filterStatus.toLowerCase();
 
         return matchesSearch && matchesStatus;
     });
 
     const getStatusBadge = (status) => {
-        return status === 'active'
+        return status?.toUpperCase() === 'ACTIVE'
             ? 'bg-green-100 text-green-800 border-green-200'
             : 'bg-red-100 text-red-800 border-red-200';
     };
@@ -120,10 +107,10 @@ const OrganizationsPage = () => {
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                             <input
                                 type="text"
-                                placeholder="Search by name, admin, mobile, or location..."
+                                placeholder="Search by name, admin, mobile, or unique code..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
                             />
                         </div>
                     </div>
@@ -131,7 +118,7 @@ const OrganizationsPage = () => {
                         <select
                             value={filterStatus}
                             onChange={(e) => setFilterStatus(e.target.value)}
-                            className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white"
                         >
                             <option value="all">All Status</option>
                             <option value="active">Active</option>
@@ -153,45 +140,62 @@ const OrganizationsPage = () => {
                         {/* Mobile Card View */}
                         <div className="block md:hidden">
                             <div className="divide-y divide-gray-200">
-                                {filteredOrganizations.map((org) => (
-                                    <div key={org.id} className="p-4 hover:bg-gray-50">
-                                        <div className="flex items-start space-x-3">
-                                            <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-medium text-sm flex-shrink-0">
-                                                {org.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <h3 className="text-sm font-medium text-gray-900 truncate">{org.name}</h3>
-                                                    <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full border ${getStatusBadge(org.status)}`}>
-                                                        {org.status.charAt(0).toUpperCase() + org.status.slice(1)}
-                                                    </span>
+                                {filteredOrganizations.length === 0 ? (
+                                    <p className="p-4 text-center text-gray-500">No organizations found.</p>
+                                ) : (
+                                    filteredOrganizations.map((org) => (
+                                        <div key={org.id} className="p-4 hover:bg-gray-50">
+                                            <div className="flex items-start space-x-3">
+                                                <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-medium text-sm flex-shrink-0">
+                                                    {org.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
                                                 </div>
-                                                <p className="text-xs text-gray-500 mb-2">Admin: {org.adminName}</p>
-                                                <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
-                                                    <div className="flex items-center">
-                                                        <Phone className="w-3 h-3 mr-1 text-gray-400" />
-                                                        {org.mobile}
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <h3 className="text-sm font-medium text-gray-900 truncate">{org.name}</h3>
+                                                        <button
+                                                            onClick={() => handleToggleStatus(org.id, org.status)}
+                                                            className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full border items-center gap-1 cursor-pointer transition-colors duration-150 ${getStatusBadge(org.status)}`}
+                                                            title="Toggle Status"
+                                                        >
+                                                            <Power className="w-3 h-3" />
+                                                            {org.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                                                        </button>
                                                     </div>
-                                                    <div className="flex items-center">
-                                                        <MapPin className="w-3 h-3 mr-1 text-gray-400" />
-                                                        <span className="truncate">{org.location}</span>
+                                                    <p className="text-xs text-gray-500 mb-2">Admin: {org.superAdmin?.name || 'N/A'}</p>
+                                                    <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 mb-3">
+                                                        <div className="flex items-center">
+                                                            <Phone className="w-3 h-3 mr-1 text-gray-400" />
+                                                            {org.phone || 'No phone'}
+                                                        </div>
+                                                        <div className="flex items-center">
+                                                            <Building className="w-3 h-3 mr-1 text-gray-400" />
+                                                            Code: <span className="font-bold ml-1">{org.uniqueCode}</span>
+                                                        </div>
+                                                        <div className="flex items-center">
+                                                            <Users className="w-3 h-3 mr-1 text-gray-400" />
+                                                            {org.totalUsers || 0} users
+                                                        </div>
                                                     </div>
-                                                    <div className="flex items-center">
-                                                        <Users className="w-3 h-3 mr-1 text-gray-400" />
-                                                        {org.totalUsers} users
+                                                    <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
+                                                        <div className="flex items-center text-xs text-gray-500">
+                                                            <Calendar className="w-3 h-3 mr-1 text-gray-400" />
+                                                            {new Date(org.createdAt).toLocaleDateString()}
+                                                        </div>
+                                                        <Button
+                                                            onClick={() => handleImpersonate(org.id, org.name)}
+                                                            size="xs"
+                                                            variant="outline"
+                                                            className="text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 h-7 text-[11px]"
+                                                        >
+                                                            <LogIn className="w-3 h-3" />
+                                                            Impersonate
+                                                        </Button>
                                                     </div>
-                                                    <div className="flex items-center">
-                                                        <span className="font-medium text-green-600">₹{org.totalCollections.toLocaleString()}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center mt-2 text-xs text-gray-500">
-                                                    <Calendar className="w-3 h-3 mr-1 text-gray-400" />
-                                                    Created {new Date(org.createdAt).toLocaleDateString()}
                                                 </div>
                                             </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    ))
+                                )}
                             </div>
                         </div>
 
@@ -207,7 +211,7 @@ const OrganizationsPage = () => {
                                             Admin Contact
                                         </th>
                                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                            Location
+                                            Unique Code
                                         </th>
                                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                             Status
@@ -216,65 +220,84 @@ const OrganizationsPage = () => {
                                             Users
                                         </th>
                                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                            Collections
-                                        </th>
-                                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                             Created
+                                        </th>
+                                        <th className="px-6 py-4 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            Actions
                                         </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-200">
-                                    {filteredOrganizations.map((org) => (
-                                        <tr key={org.id} className="hover:bg-gray-50">
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="flex items-center">
-                                                    <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-medium text-sm mr-3">
-                                                        {org.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
-                                                    </div>
-                                                    <div>
-                                                        <div className="text-sm font-medium text-gray-900">{org.name}</div>
-                                                        <div className="text-sm text-gray-500">Admin: {org.adminName}</div>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="text-sm text-gray-900">
-                                                    <div className="flex items-center">
-                                                        <Phone className="w-4 h-4 mr-2 text-gray-400" />
-                                                        {org.mobile}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="text-sm text-gray-900">
-                                                    <div className="flex items-center">
-                                                        <MapPin className="w-4 h-4 mr-2 text-gray-400" />
-                                                        {org.location}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full border ${getStatusBadge(org.status)}`}>
-                                                    {org.status.charAt(0).toUpperCase() + org.status.slice(1)}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="flex items-center">
-                                                    <Users className="w-4 h-4 mr-2 text-gray-400" />
-                                                    <span className="text-sm font-medium text-gray-900">{org.totalUsers}</span>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                                <span className="font-medium">₹{org.totalCollections.toLocaleString()}</span>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                <div className="flex items-center">
-                                                    <Calendar className="w-4 h-4 mr-2 text-gray-400" />
-                                                    {new Date(org.createdAt).toLocaleDateString()}
-                                                </div>
+                                    {filteredOrganizations.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="7" className="px-6 py-8 text-center text-gray-500">
+                                                No organizations found.
                                             </td>
                                         </tr>
-                                    ))}
+                                    ) : (
+                                        filteredOrganizations.map((org) => (
+                                            <tr key={org.id} className="hover:bg-gray-50">
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center">
+                                                        <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-medium text-sm mr-3">
+                                                            {org.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                                                        </div>
+                                                        <div>
+                                                            <div className="text-sm font-medium text-gray-900">{org.name}</div>
+                                                            <div className="text-xs text-gray-500">Admin: {org.superAdmin?.name || 'N/A'}</div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="text-sm text-gray-900">
+                                                        <div className="flex items-center">
+                                                            <Phone className="w-4 h-4 mr-2 text-gray-400" />
+                                                            {org.phone || 'N/A'}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <span className="text-sm font-bold text-gray-800 font-mono bg-gray-100 px-2 py-1 rounded">
+                                                        {org.uniqueCode}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <button
+                                                        onClick={() => handleToggleStatus(org.id, org.status)}
+                                                        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full border items-center gap-1 cursor-pointer transition-all hover:scale-105 active:scale-95 duration-150 ${getStatusBadge(org.status)}`}
+                                                        title="Toggle Active/Inactive Status"
+                                                    >
+                                                        <Power className="w-3.5 h-3.5" />
+                                                        {org.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                                                    </button>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center">
+                                                        <Users className="w-4 h-4 mr-2 text-gray-400" />
+                                                        <span className="text-sm font-medium text-gray-900">{org.totalUsers || 0}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                    <div className="flex items-center">
+                                                        <Calendar className="w-4 h-4 mr-2 text-gray-400" />
+                                                        {new Date(org.createdAt).toLocaleDateString()}
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                    <Button
+                                                        onClick={() => handleImpersonate(org.id, org.name)}
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 flex items-center gap-1.5 ml-auto"
+                                                        title="Login to this client's dashboard"
+                                                    >
+                                                        <LogIn className="w-4 h-4" />
+                                                        <span>Login as Client</span>
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
                                 </tbody>
                             </table>
                         </div>
@@ -283,7 +306,7 @@ const OrganizationsPage = () => {
             </div>
 
             {/* Summary Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-white rounded-xl shadow-lg border border-gray-100 p-6">
                     <div className="flex items-center">
                         <div className="p-3 bg-blue-100 rounded-lg">
@@ -302,7 +325,7 @@ const OrganizationsPage = () => {
                         </div>
                         <div className="ml-4">
                             <p className="text-sm font-medium text-gray-600">Active Organizations</p>
-                            <p className="text-2xl font-bold text-gray-900">{organizations.filter(o => o.status === 'active').length}</p>
+                            <p className="text-2xl font-bold text-gray-900">{organizations.filter(o => o.status === 'ACTIVE').length}</p>
                         </div>
                     </div>
                 </div>
@@ -312,19 +335,8 @@ const OrganizationsPage = () => {
                             <Users className="w-6 h-6 text-purple-600" />
                         </div>
                         <div className="ml-4">
-                            <p className="text-sm font-medium text-gray-600">Total Users</p>
-                            <p className="text-2xl font-bold text-gray-900">{organizations.reduce((sum, org) => sum + org.totalUsers, 0)}</p>
-                        </div>
-                    </div>
-                </div>
-                <div className="bg-white rounded-xl shadow-lg border border-gray-100 p-6">
-                    <div className="flex items-center">
-                        <div className="p-3 bg-orange-100 rounded-lg">
-                            <span className="text-orange-600 font-bold text-lg">₹</span>
-                        </div>
-                        <div className="ml-4">
-                            <p className="text-sm font-medium text-gray-600">Total Collections</p>
-                            <p className="text-2xl font-bold text-gray-900">₹{organizations.reduce((sum, org) => sum + org.totalCollections, 0).toLocaleString()}</p>
+                            <p className="text-sm font-medium text-gray-600">Total Client Users</p>
+                            <p className="text-2xl font-bold text-gray-900">{organizations.reduce((sum, org) => sum + (org.totalUsers || 0), 0)}</p>
                         </div>
                     </div>
                 </div>

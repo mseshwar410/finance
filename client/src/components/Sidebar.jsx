@@ -24,7 +24,6 @@ import { NavLink } from "react-router-dom";
 
 export default function Sidebar({ isMobile = false, onToggle }) {
   const { user, logout } = useAuth();
-  console.log(user)
   const [isCollapsed, setIsCollapsed] = useState(false);
   const menuData = useAdminMenu();
 

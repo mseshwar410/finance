@@ -1,12 +1,12 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { PrismaService } from '../database/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { appConfig } from '~/configs';
+import { PrismaService } from '../database/prisma.service';
 
 export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
+    accessToken: string;
+    refreshToken: string;
 }
 
 @Injectable()
@@ -20,10 +20,11 @@ export class AuthService {
         // Find super admin by email or phone
         const superAdmin = await this.prisma.superAdmin.findFirst({
             where: {
-                OR: [
-                    { email: identifier },
-                    { phone: identifier }
-                ]
+                OR: [{ email: identifier }, { phone: identifier }]
+            },
+            include: {
+                role: true,
+                clients: true
             }
         });
 
@@ -37,8 +38,25 @@ export class AuthService {
             throw new UnauthorizedException('Invalid credentials');
         }
 
+        // Determine role and check client status
+        const isDbSuperAdmin = superAdmin.role?.code === 'SUPER_ADMIN';
+        let role = isDbSuperAdmin ? 'super_admin' : (superAdmin.role?.code.toLowerCase() || 'admin');
+        if (superAdmin.clients.length > 0) {
+            const client = superAdmin.clients[0];
+            if (client.status === 'INACTIVE') {
+                throw new UnauthorizedException(
+                    'Your client account is inactive. Please contact system administrator.'
+                );
+            }
+            if (!isDbSuperAdmin) {
+                role = 'admin';
+            }
+        } else if (!superAdmin.role && superAdmin.clients.length === 0) {
+            role = 'super_admin';
+        }
+
         // Generate tokens
-        const payload = { sub: superAdmin.id, email: superAdmin.email, role: 'admin' };
+        const payload = { sub: superAdmin.id, email: superAdmin.email, role };
         const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
         const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
 
@@ -52,10 +70,7 @@ export class AuthService {
         // Check if user already exists
         const existingUser = await this.prisma.superAdmin.findFirst({
             where: {
-                OR: [
-                    { email },
-                    { phone }
-                ]
+                OR: [{ email }, { phone }]
             }
         });
 
@@ -83,13 +98,19 @@ export class AuthService {
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
+        // Find standard ADMIN role
+        const adminRole = await this.prisma.role.findUnique({
+            where: { code: 'ADMIN' }
+        });
+
         // Create user
         const user = await this.prisma.superAdmin.create({
             data: {
                 name,
                 email,
                 phone,
-                password: hashedPassword
+                password: hashedPassword,
+                roleId: adminRole?.id || null
             }
         });
 
@@ -161,10 +182,7 @@ export class AuthService {
         // Check if super admin already exists
         const existingSuperAdmin = await this.prisma.superAdmin.findFirst({
             where: {
-                OR: [
-                    { email },
-                    { phone }
-                ]
+                OR: [{ email }, { phone }]
             }
         });
 
@@ -175,13 +193,19 @@ export class AuthService {
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
+        // Find standard SUPER_ADMIN role
+        const superAdminRole = await this.prisma.role.findUnique({
+            where: { code: 'SUPER_ADMIN' }
+        });
+
         // Create super admin
         const superAdmin = await this.prisma.superAdmin.create({
             data: {
                 name,
                 email,
                 phone,
-                password: hashedPassword
+                password: hashedPassword,
+                roleId: superAdminRole?.id || null
             }
         });
 
@@ -198,14 +222,35 @@ export class AuthService {
         try {
             const payload = this.jwtService.verify(refreshToken);
             const superAdmin = await this.prisma.superAdmin.findUnique({
-                where: { id: payload.sub }
+                where: { id: payload.sub },
+                include: {
+                    role: true,
+                    clients: true
+                }
             });
 
             if (!superAdmin) {
                 throw new UnauthorizedException('Invalid refresh token');
             }
 
-            const newPayload = { sub: superAdmin.id, email: superAdmin.email, role: 'super_admin' };
+            // Determine role and check client status
+            const isDbSuperAdmin = superAdmin.role?.code === 'SUPER_ADMIN';
+            let role = isDbSuperAdmin ? 'super_admin' : (superAdmin.role?.code.toLowerCase() || 'admin');
+            if (superAdmin.clients.length > 0) {
+                const client = superAdmin.clients[0];
+                if (client.status === 'INACTIVE') {
+                    throw new UnauthorizedException(
+                        'Your client account is inactive. Please contact system administrator.'
+                    );
+                }
+                if (!isDbSuperAdmin) {
+                    role = 'admin';
+                }
+            } else if (!superAdmin.role && superAdmin.clients.length === 0) {
+                role = 'super_admin';
+            }
+
+            const newPayload = { sub: superAdmin.id, email: superAdmin.email, role };
             const accessToken = this.jwtService.sign(newPayload, { expiresIn: '1h' });
             const newRefreshToken = this.jwtService.sign(newPayload, { expiresIn: '7d' });
 

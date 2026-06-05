@@ -7,28 +7,31 @@ export const addressSchema = yup.object().shape({
     .string()
     .required('Middle name is required')
     .min(2, 'Must be at least 2 characters'),
-  surname: yup
-    .string()
-    .required('Surname is required')
-    .min(2, 'Must be at least 2 characters'),
+  surname: yup.string().nullable().optional(),
   fatherTitle: yup.string(),
-  dob: yup.date(),
+  dob: yup
+    .date()
+    .nullable()
+    .optional()
+    .transform((curr, orig) => (orig === '' || orig === null) ? null : curr),
   aadhaar: yup
     .string()
-    .matches(/^\d{12}$/, 'Enter valid 12-digit Aadhaar number')
-    .nullable(),
+    .nullable()
+    .optional()
+    .transform((value) => (value === '' ? null : value))
+    .test('len', 'Enter valid 12-digit Aadhaar number', (val) => !val || /^\d{12}$/.test(val)),
 
   // Address Details
-  address: yup.string(),
-  area: yup.string(),
+  address: yup.string().required('Address is required'),
+  area: yup.string().required('Area is required'),
   district: yup.string(),
   state: yup.string(),
   city: yup.string(),
   taluk: yup.string(),
   pincode: yup
     .string()
-    .matches(/^\d{6}$/, 'Enter valid 6-digit PIN code')
-    .nullable(),
+    .required('PIN code is required')
+    .matches(/^\d{6}$/, 'Enter valid 6-digit PIN code'),
 
   // Contact Information
   mobileNumber: yup
@@ -50,11 +53,9 @@ export const addressSchema = yup.object().shape({
   custId: yup.string(),
   creditLimit: yup
     .number()
-    .positive('Must be a positive number')
-    .nullable()
-    .transform((value, originalValue) => {
-      return originalValue === '' ? null : value;
-    }),
+    .typeError('Credit limit must be a number')
+    .required('Credit limit is required')
+    .positive('Must be a positive number'),
   intByCustomer: yup.string(),
   intByEmployee: yup.string()
 });

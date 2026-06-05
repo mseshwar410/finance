@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as Yup from "yup";
 import { useNavigate } from 'react-router-dom';
+import { useCreateClientMutation } from '~services/apiSlice';
 import {
   Building,
   Mail,
@@ -39,7 +40,7 @@ const clientSchema = Yup.object({
 
 const CreateClient = () => {
   const navigate = useNavigate();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createClient, { isLoading: isSubmitting }] = useCreateClientMutation();
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [apiError, setApiError] = useState("");
 
@@ -71,28 +72,10 @@ const CreateClient = () => {
   };
 
   const onSubmit = async (data) => {
-    setIsSubmitting(true);
     setApiError("");
 
     try {
-      // API call to create client
-      const response = await fetch('/api/v1/clients', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...data,
-          superAdminId: 1, // TODO: Get from auth context when authentication is implemented
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to create client');
-      }
-
-      await response.json();
+      await createClient(data).unwrap();
 
       setSubmitSuccess(true);
       reset();
@@ -103,9 +86,7 @@ const CreateClient = () => {
       }, 2000);
 
     } catch (error) {
-      setApiError(error.message || 'An unexpected error occurred');
-    } finally {
-      setIsSubmitting(false);
+      setApiError(error?.data?.message || error?.message || 'An unexpected error occurred');
     }
   };
 

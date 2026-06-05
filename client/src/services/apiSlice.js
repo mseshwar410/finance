@@ -1,0 +1,180 @@
+import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+
+// Custom base query that handles auth token insertion, expiration checks, and token refreshes
+const customBaseQuery = async (args, api, extraOptions) => {
+  let savedTokens = localStorage.getItem("tokens");
+  let token = null;
+
+  if (savedTokens) {
+    try {
+      const parsed = JSON.parse(savedTokens);
+      token = parsed.accessToken;
+
+      if (token) {
+        // Parse token expiration
+        const parts = token.split('.');
+        if (parts.length === 3) {
+          const payload = JSON.parse(atob(parts[1]));
+          const isExpired = payload.exp * 1000 <= Date.now();
+          if (isExpired) {
+            // Token is expired, try to refresh
+            const refreshResponse = await fetch(
+              `${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}/auth/refresh`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+              }
+            );
+            const refreshData = await refreshResponse.json();
+            if (refreshResponse.ok && refreshData.statusCode === 200) {
+              const newTokens = refreshData.data;
+              localStorage.setItem("tokens", JSON.stringify(newTokens));
+              token = newTokens.accessToken;
+            } else {
+              // Refresh failed, clean up storage and redirect to login
+              localStorage.removeItem("tokens");
+              localStorage.removeItem("user");
+              localStorage.removeItem("originalTokens");
+              localStorage.removeItem("originalUser");
+              window.location.href = '/login';
+              return { error: { status: 401, data: { message: 'Session expired' } } };
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Error verifying token in RTK Query:', e);
+    }
+  }
+
+  const baseUrl = `${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}`;
+  const rawBaseQuery = fetchBaseQuery({
+    baseUrl,
+    prepareHeaders: (headers) => {
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      return headers;
+    },
+  });
+
+  return rawBaseQuery(args, api, extraOptions);
+};
+
+export const apiSlice = createApi({
+  reducerPath: 'api',
+  baseQuery: customBaseQuery,
+  tagTypes: ['Address', 'Line', 'Client', 'ClientStats'],
+  endpoints: (builder) => ({
+    // Auth endpoints
+    login: builder.mutation({
+      query: (credentials) => ({
+        url: '/auth/login',
+        method: 'POST',
+        body: credentials,
+      }),
+    }),
+    registerUser: builder.mutation({
+      query: (userData) => ({
+        url: '/auth/register',
+        method: 'POST',
+        body: userData,
+      }),
+    }),
+
+    // Address endpoints
+    getAddresses: builder.query({
+      query: () => '/addresses',
+      providesTags: ['Address'],
+    }),
+    getAddressById: builder.query({
+      query: (id) => `/addresses/${id}`,
+      providesTags: (result, error, id) => [{ type: 'Address', id }],
+    }),
+    createAddress: builder.mutation({
+      query: (body) => ({
+        url: '/addresses',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Address'],
+    }),
+    updateAddress: builder.mutation({
+      query: ({ id, body }) => ({
+        url: `/addresses/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => ['Address', { type: 'Address', id }],
+    }),
+
+    // Line endpoints
+    getLines: builder.query({
+      query: () => '/lines',
+      providesTags: ['Line'],
+    }),
+    getNextLineNumber: builder.query({
+      query: () => '/lines/next-number',
+      keepUnusedDataFor: 0,
+    }),
+    createLine: builder.mutation({
+      query: (body) => ({
+        url: '/lines',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Line'],
+    }),
+
+    // Client / Organizations endpoints
+    getClients: builder.query({
+      query: () => '/clients',
+      providesTags: ['Client'],
+    }),
+    getClientStats: builder.query({
+      query: () => '/clients/stats',
+      providesTags: ['ClientStats'],
+    }),
+    createClient: builder.mutation({
+      query: (body) => ({
+        url: '/clients',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Client', 'ClientStats'],
+    }),
+    toggleClientStatus: builder.mutation({
+      query: ({ id, status }) => ({
+        url: `/clients/${id}/status`,
+        method: 'PATCH',
+        body: { status },
+      }),
+      invalidatesTags: ['Client', 'ClientStats'],
+    }),
+    impersonateClient: builder.mutation({
+      query: (id) => ({
+        url: `/clients/${id}/impersonate`,
+        method: 'POST',
+      }),
+    }),
+  }),
+});
+
+export const {
+  useLoginMutation,
+  useRegisterUserMutation,
+  useGetAddressesQuery,
+  useGetAddressByIdQuery,
+  useCreateAddressMutation,
+  useUpdateAddressMutation,
+  useGetLinesQuery,
+  useGetNextLineNumberQuery,
+  useLazyGetNextLineNumberQuery,
+  useCreateLineMutation,
+  useGetClientsQuery,
+  useGetClientStatsQuery,
+  useCreateClientMutation,
+  useToggleClientStatusMutation,
+  useImpersonateClientMutation,
+} = apiSlice;

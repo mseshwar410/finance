@@ -8,5 +8,4 @@ export class LoginService {
         // Implement login check logic here
         return { message: 'Login successful' };
     }
-    }
-    
+}

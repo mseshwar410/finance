@@ -1,7 +1,12 @@
-import React from 'react';
-import { User, MapPin, Phone, CreditCard, Building2, FileText, Save, ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '../../components/forms';
-import { addressSchema } from '../../schemas/addressSchema';
+import React, { useState, useEffect } from 'react';
+import { User, MapPin, Phone, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useFormContext } from 'react-hook-form';
+import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '~components/forms';
+import { addressSchema } from '~src/schemas/addressSchema';
+import { useGetPincodeDetailsQuery } from '~services/pincodeApi';
+import { useCreateAddressMutation } from '~services/apiSlice';
+import { toast } from 'sonner';
 
 const defaultValues = {
   title: '',
@@ -32,99 +37,355 @@ const defaultValues = {
   intByEmployee: ''
 };
 
-const handleSubmit = (data, methods) => {
-  console.log('Form submitted:', data);
-  alert('Address saved successfully!');
-};
-
 const handleBack = () => {
   window.history.back();
 };
 
-export default function AddAddress() {
-  const titleOptions = [
-    { value: 'Mr', label: 'Mr' },
-    { value: 'Mrs', label: 'Mrs' },
-    { value: 'Ms', label: 'Ms' },
-    { value: 'Dr', label: 'Dr' }
+const titleOptions = [
+  { value: 'Mr', label: 'Mr' },
+  { value: 'Mrs', label: 'Mrs' },
+  { value: 'Ms', label: 'Ms' },
+  { value: 'Dr', label: 'Dr' }
+];
+
+const fatherTitleOptions = [
+  { value: 'Mr', label: 'Mr' },
+  { value: 'Late', label: 'Late' }
+];
+
+// Inner component to access React Hook Form context
+function AddressFormFields({ isSubmitting }) {
+  const { formState: { errors }, watch, setValue, getValues } = useFormContext();
+  const [activeTab, setActiveTab] = useState('personal');
+  const [areaOptions, setAreaOptions] = useState([{ value: '', label: 'Select Area' }]);
+  const [isLoadingAreas, setIsLoadingAreas] = useState(false);
+
+  const pincode = watch('pincode');
+
+  const { data: pincodeData, isFetching: isFetchingPincode, error: pincodeError } = useGetPincodeDetailsQuery(pincode, {
+    skip: !pincode || !/^\d{6}$/.test(pincode),
+  });
+
+  useEffect(() => {
+    const isValid = pincode && /^\d{6}$/.test(pincode);
+    if (!isValid) {
+      setAreaOptions([{ value: '', label: 'Select Area' }]);
+      setIsLoadingAreas(false);
+      return;
+    }
+
+    if (isFetchingPincode) {
+      setIsLoadingAreas(true);
+      setAreaOptions([{ value: '', label: 'Loading areas...' }]);
+      return;
+    }
+
+    setIsLoadingAreas(false);
+
+    if (pincodeError) {
+      console.error('Failed to fetch pincode details:', pincodeError);
+      setAreaOptions([{ value: '', label: 'Error loading areas' }]);
+      return;
+    }
+
+    if (pincodeData && pincodeData[0] && pincodeData[0].Status === 'Success' && pincodeData[0].PostOffice) {
+      const postOffices = pincodeData[0].PostOffice;
+      const areas = postOffices.map(po => po.Name);
+      const options = areas.map(a => ({ value: a, label: a }));
+      setAreaOptions(options);
+
+      const currentArea = getValues('area');
+      if (!areas.includes(currentArea)) {
+        setValue('area', areas[0], { shouldValidate: true });
+      }
+
+      // Auto-fill other address details
+      const firstPO = postOffices[0];
+      if (firstPO.District) {
+        setValue('district', firstPO.District, { shouldValidate: true });
+      }
+      if (firstPO.State) {
+        setValue('state', firstPO.State, { shouldValidate: true });
+      }
+      if (firstPO.Block) {
+        setValue('taluk', firstPO.Block, { shouldValidate: true });
+        setValue('city', firstPO.Block, { shouldValidate: true });
+      }
+    } else {
+      setAreaOptions([{ value: '', label: 'No areas found' }]);
+    }
+  }, [pincode, pincodeData, isFetchingPincode, pincodeError, setValue, getValues]);
+
+  const tabs = [
+    { id: 'personal', label: 'Personal Info', icon: User, color: 'blue' },
+    { id: 'other_personal', label: 'Other Personal', icon: User, color: 'blue' },
+    { id: 'other_address', label: 'Other Address', icon: MapPin, color: 'green' },
+    { id: 'contact_docs', label: 'Contact & Docs', icon: FileText, color: 'orange' },
+    { id: 'business', label: 'Business Info', icon: Building2, color: 'cyan' },
   ];
 
-  const fatherTitleOptions = [
-    { value: 'Mr', label: 'Mr' },
-    { value: 'Late', label: 'Late' }
-  ];
+  const tabOrder = ['personal', 'other_personal', 'other_address', 'contact_docs', 'business'];
+
+  const handleNext = (e) => {
+    e.preventDefault();
+    const currentIndex = tabOrder.indexOf(activeTab);
+    if (currentIndex < tabOrder.length - 1) {
+      setActiveTab(tabOrder[currentIndex + 1]);
+    }
+  };
+
+  const handlePrev = (e) => {
+    e.preventDefault();
+    const currentIndex = tabOrder.indexOf(activeTab);
+    if (currentIndex > 0) {
+      setActiveTab(tabOrder[currentIndex - 1]);
+    }
+  };
+
+  const hasTabErrors = (tabId) => {
+    switch (tabId) {
+      case 'personal':
+        return !!(errors.title || errors.middleName || errors.surname || errors.mobileNumber || errors.pincode || errors.area || errors.creditLimit || errors.address);
+      case 'other_personal':
+        return !!(errors.fatherTitle || errors.dob || errors.aadhaar);
+      case 'other_address':
+        return !!(errors.district || errors.state || errors.city || errors.taluk);
+      case 'contact_docs':
+        return !!(errors.phoneNumber || errors.faxNumber || errors.idProof1 || errors.idProof2 || errors.addressProof1 || errors.addressProof2);
+      case 'business':
+        return !!(errors.shopType || errors.shopName || errors.custId || errors.intByCustomer || errors.intByEmployee);
+      default:
+        return false;
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 md:p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col min-h-[460px] md:min-h-[500px]">
+      {/* Tabs Navigation */}
+      <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 sm:px-4">
+        <div className="flex flex-wrap gap-1 sm:gap-2">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            const hasError = hasTabErrors(tab.id);
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                    : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-800'
+                }`}
+              >
+                <Icon size={14} className="sm:w-4 sm:h-4" />
+                <span>{tab.label}</span>
+                {hasError && (
+                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tab Panels */}
+      <div className="p-4 sm:p-6 flex-1">
+        {/* Personal Information Tab (Required Fields) */}
+        <div className={activeTab === 'personal' ? 'block' : 'hidden'}>
+          <FormSection
+            title="Personal & Required Info"
+            icon={User}
+            iconColor="blue"
+            className="mb-0"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <SelectField name="title" label="Title" options={titleOptions} />
+              <InputField name="middleName" label="First Name" placeholder="First name" required />
+              <InputField name="surname" label="Surname" placeholder="Surname" />
+              <InputField name="mobileNumber" label="Mobile Number" type="tel" placeholder="10-digit mobile" required />
+              <InputField name="pincode" label="PIN Code" placeholder="6-digit PIN" required />
+              <SelectField name="area" label="Area" options={areaOptions} required />
+              <InputField name="creditLimit" label="Credit Limit" placeholder="0.00" icon={CreditCard} required />
+            </div>
+            <div className="mt-3 sm:mt-4">
+              <TextAreaField name="address" label="Full Address" placeholder="Enter complete address" rows={2} required />
+            </div>
+          </FormSection>
+        </div>
+
+        {/* Other Personal Info Tab */}
+        <div className={activeTab === 'other_personal' ? 'block' : 'hidden'}>
+          <FormSection
+            title="Other Personal Details"
+            icon={User}
+            iconColor="blue"
+            className="mb-0"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <SelectField name="fatherTitle" label="Father's Title" options={fatherTitleOptions} />
+              <InputField name="dob" label="Date of Birth" type="date" />
+              <InputField name="aadhaar" label="Aadhaar Number" placeholder="12-digit Aadhaar" />
+            </div>
+          </FormSection>
+        </div>
+
+        {/* Other Address Details Tab */}
+        <div className={activeTab === 'other_address' ? 'block' : 'hidden'}>
+          <FormSection
+            title="Other Address Details"
+            icon={MapPin}
+            iconColor="green"
+            className="mb-0"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <InputField name="district" label="District" placeholder="District" />
+              <InputField name="state" label="State" placeholder="State" />
+              <InputField name="city" label="City" placeholder="City" />
+              <InputField name="taluk" label="Taluk" placeholder="Taluk" />
+            </div>
+          </FormSection>
+        </div>
+
+        {/* Contact & Docs Tab */}
+        <div className={activeTab === 'contact_docs' ? 'block' : 'hidden'}>
+          <FormSection
+            title="Contact & Verification Documents"
+            icon={FileText}
+            iconColor="orange"
+            className="mb-0"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <InputField name="phoneNumber" label="Phone Number" type="tel" placeholder="Landline number" />
+              <InputField name="faxNumber" label="Fax Number" type="tel" placeholder="Fax number" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-3 sm:mt-4">
+              <InputField name="idProof1" label="ID Proof 1" placeholder="e.g. PAN card" />
+              <InputField name="idProof2" label="ID Proof 2" placeholder="e.g. Voter ID" />
+              <InputField name="addressProof1" label="Address Proof 1" placeholder="e.g. Utility bill" />
+              <InputField name="addressProof2" label="Address Proof 2" placeholder="e.g. Rent agreement" />
+            </div>
+          </FormSection>
+        </div>
+
+        {/* Business Information Tab */}
+        <div className={activeTab === 'business' ? 'block' : 'hidden'}>
+          <FormSection
+            title="Business Information"
+            icon={Building2}
+            iconColor="cyan"
+            className="mb-0"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <InputField name="shopType" label="Shop Type" placeholder="e.g. Retail" />
+              <InputField name="shopName" label="Shop Name" placeholder="Shop name" />
+              <InputField name="custId" label="Customer ID" placeholder="Customer ID" />
+              <InputField name="intByCustomer" label="Interest by Customer" placeholder="Interest rate" />
+              <InputField name="intByEmployee" label="Interest by Employee" placeholder="Interest rate" />
+            </div>
+          </FormSection>
+        </div>
+      </div>
+
+      {/* Footer Navigation Buttons */}
+      <div className="bg-slate-50 border-t border-slate-200 px-4 py-3 sm:px-6 flex justify-between items-center">
+        <div>
+          {activeTab !== 'personal' && (
+            <button
+              type="button"
+              onClick={handlePrev}
+              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200/70 rounded-xl transition-all duration-200 border border-slate-300 shadow-sm"
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {activeTab !== 'business' && (
+            <button
+              type="button"
+              onClick={handleNext}
+              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200/70 rounded-xl transition-all duration-200 border border-slate-300 shadow-sm"
+            >
+              Next
+              <ChevronRight size={16} />
+            </button>
+          )}
+
+          <button
+            type="submit"
+            form="address-form"
+            disabled={isSubmitting}
+            className="flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 rounded-xl transition-all duration-200 shadow-lg shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Save size={16} />
+            {isSubmitting ? 'Saving...' : 'Save Address'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AddAddress() {
+  const navigate = useNavigate();
+  const [createAddress, { isLoading: isSubmitting }] = useCreateAddressMutation();
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSubmit = async (data, methods) => {
+    setErrorMsg('');
+    try {
+      await createAddress(data).unwrap();
+      toast.success('Address saved successfully!');
+      navigate('/address/list');
+    } catch (err) {
+      console.error(err);
+      const msg = err?.data?.message || err.message || 'An error occurred while saving the address.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-2 sm:p-4">
+      <div className="max-w-7xl mx-auto flex flex-col gap-3">
         {/* Header */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 sm:p-4 md:p-6 mb-4 sm:mb-6 border border-slate-200">
-          {/* Mobile Layout (sm and below) */}
-          <div className="block sm:hidden">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="bg-blue-500 p-2.5 rounded-xl flex-shrink-0">
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 border border-slate-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-blue-500 p-2 rounded-xl flex-shrink-0">
                 <User className="text-white" size={20} />
               </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-lg font-bold text-slate-800 truncate">Add New Address</h1>
-                <p className="text-slate-600 text-xs">Complete the form below</p>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Add New Address</h1>
+                <p className="text-slate-500 text-[11px] sm:text-xs">Complete the customer address form below</p>
               </div>
             </div>
-            <div className="flex justify-start">
+            <div>
               <button
                 onClick={handleBack}
-                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-xs sm:text-sm"
               >
-                <ArrowLeft size={16} />
-                Back
-              </button>
-            </div>
-          </div>
-
-          {/* Tablet Layout (sm to md) */}
-          <div className="hidden sm:flex md:hidden items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-blue-500 p-2.5 rounded-xl flex-shrink-0">
-                <User className="text-white" size={24} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-xl font-bold text-slate-800 truncate">Add New Address</h1>
-                <p className="text-slate-600 text-sm">Complete the form below</p>
-              </div>
-            </div>
-            <div className="flex justify-start">
-              <button
-                onClick={handleBack}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-sm"
-              >
-                <ArrowLeft size={16} />
-                Back
-              </button>
-            </div>
-          </div>
-
-          {/* Desktop Layout (md and above) */}
-          <div className="hidden md:flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="bg-blue-500 p-3 rounded-xl">
-                <User className="text-white" size={28} />
-              </div>
-              <div>
-                <h1 className="text-2xl lg:text-3xl font-bold text-slate-800">Add New Address</h1>
-                <p className="text-slate-600 mt-1">Complete the form below to add a new customer address</p>
-              </div>
-            </div>
-            <div className="flex justify-start">
-              <button
-                onClick={handleBack}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm"
-              >
-                <ArrowLeft size={18} />
+                <ArrowLeft size={14} className="sm:w-4 sm:h-4" />
                 Back
               </button>
             </div>
           </div>
         </div>
+
+        {/* Error Message */}
+        {errorMsg && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-600 text-xs sm:text-sm font-semibold flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+            {errorMsg}
+          </div>
+        )}
 
         <FormContainer
           id="address-form"
@@ -132,218 +393,8 @@ export default function AddAddress() {
           defaultValues={defaultValues}
           onSubmit={handleSubmit}
         >
-
-        {/* Personal Information */}
-        <FormSection
-          title="Personal Information"
-          icon={User}
-          iconColor="blue"
-          className="mb-4 sm:mb-6"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            <SelectField
-              name="title"
-              label="Title"
-              options={titleOptions}
-            />
-            <InputField
-              name="middleName"
-              label="Middle Name"
-              placeholder="Enter middle name"
-              required
-            />
-            <InputField
-              name="surname"
-              label="Surname"
-              placeholder="Enter surname"
-              required
-            />
-            <SelectField
-              name="fatherTitle"
-              label="Father's Title"
-              options={fatherTitleOptions}
-            />
-            <InputField
-              name="dob"
-              label="Date of Birth"
-              type="date"
-            />
-            <InputField
-              name="aadhaar"
-              label="Aadhaar Number"
-              placeholder="Enter Aadhaar number"
-            />
-          </div>
-        </FormSection>
-
-        {/* Address Details */}
-        <FormSection
-          title="Address Details"
-          icon={MapPin}
-          iconColor="green"
-          className="mb-4 sm:mb-6"
-        >
-          <div className="mb-4 sm:mb-6">
-            <TextAreaField
-              name="address"
-              label="Full Address"
-              placeholder="Enter complete address"
-              rows={3}
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            <SelectField
-              name="area"
-              label="Area"
-              options={[{ value: '', label: 'Select Area' }]}
-            />
-            <InputField
-              name="district"
-              label="District"
-              placeholder="Enter district"
-            />
-            <InputField
-              name="state"
-              label="State"
-              placeholder="Enter state"
-            />
-            <InputField
-              name="city"
-              label="City"
-              placeholder="Enter city"
-            />
-            <InputField
-              name="taluk"
-              label="Taluk"
-              placeholder="Enter taluk"
-            />
-            <InputField
-              name="pincode"
-              label="PIN Code"
-              placeholder="Enter PIN code"
-            />
-          </div>
-        </FormSection>
-
-        {/* Contact Information */}
-        <FormSection
-          title="Contact Information"
-          icon={Phone}
-          iconColor="purple"
-          className="mb-4 sm:mb-6"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            <InputField
-              name="mobileNumber"
-              label="Mobile Number"
-              type="tel"
-              placeholder="Enter mobile number"
-              required
-            />
-            <InputField
-              name="phoneNumber"
-              label="Phone Number"
-              type="tel"
-              placeholder="Enter phone number"
-            />
-            <InputField
-              name="faxNumber"
-              label="Fax Number"
-              type="tel"
-              placeholder="Enter fax number"
-            />
-          </div>
-        </FormSection>
-
-        {/* Verification Documents */}
-        <FormSection
-          title="Verification Documents"
-          icon={FileText}
-          iconColor="orange"
-          className="mb-4 sm:mb-6"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-            <InputField
-              name="idProof1"
-              label="ID Proof 1"
-              placeholder="Enter ID proof 1"
-            />
-            <InputField
-              name="idProof2"
-              label="ID Proof 2"
-              placeholder="Enter ID proof 2"
-            />
-            <InputField
-              name="addressProof1"
-              label="Address Proof 1"
-              placeholder="Enter address proof 1"
-            />
-            <InputField
-              name="addressProof2"
-              label="Address Proof 2"
-              placeholder="Enter address proof 2"
-            />
-          </div>
-        </FormSection>
-
-        {/* Business Information */}
-        <FormSection
-          title="Business Information"
-          icon={Building2}
-          iconColor="cyan"
-          className="mb-4 sm:mb-6"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            <InputField
-              name="shopType"
-              label="Shop Type"
-              placeholder="Enter shop type"
-            />
-            <InputField
-              name="shopName"
-              label="Shop Name"
-              placeholder="Enter shop name"
-            />
-            <InputField
-              name="custId"
-              label="Customer ID"
-              placeholder="Enter customer ID"
-            />
-            <InputField
-              name="creditLimit"
-              label="Credit Limit"
-              placeholder="0.00"
-              icon={CreditCard}
-            />
-            <InputField
-              name="intByCustomer"
-              label="Interest by Customer"
-              placeholder="Enter interest"
-            />
-            <InputField
-              name="intByEmployee"
-              label="Interest by Employee"
-              placeholder="Enter interest"
-            />
-          </div>
-        </FormSection>
-
-    
+          <AddressFormFields isSubmitting={isSubmitting} errorMsg={errorMsg} />
         </FormContainer>
-
-        {/* Action Buttons - Bottom of Form */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              form="address-form"
-              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg shadow-blue-500/30"
-            >
-              <Save size={18} />
-              Save Address
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

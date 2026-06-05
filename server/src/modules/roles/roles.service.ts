@@ -5,7 +5,7 @@ import { CreateRoleDto, DeleteRolesDto, ListRolesDto, UpdateRoleDto, ViewRoleDto
 
 @Injectable()
 export class RoleService {
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(private readonly prisma: PrismaService) {}
 
     async getRoleById(dto: ViewRoleDto) {
         const { roleId, includePermissions = false } = dto;
@@ -163,18 +163,19 @@ export class RoleService {
             // Fetch the role to validate
             const role = await tx.role.findUnique({
                 where: { id: roleId },
-                include: { users: true } // Include associated users
+                include: { superAdmins: true, clients: true } // Include associated superAdmins and clients
             });
 
             if (!role) {
                 throw new NotFoundException('Role not found');
             }
 
-            // Check if there are any users associated with the role
-            const userCount = role.users.length;
-            if (userCount > 0) {
+            // Check if there are any superAdmins or clients associated with the role
+            const adminCount = role.superAdmins.length;
+            const clientCount = role.clients.length;
+            if (adminCount > 0 || clientCount > 0) {
                 throw new BadRequestException(
-                    `Cannot delete role. ${userCount} user(s) are associated with this role.`
+                    `Cannot delete role. Role is associated with ${adminCount} admin(s) and/or ${clientCount} client(s).`
                 );
             }
 

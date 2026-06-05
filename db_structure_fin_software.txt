@@ -1,0 +1,11 @@
+db structure => fin software 
+
+table
+client_register_details
+client_subscription
+client_role
+admin
+
+
+
+

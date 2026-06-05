@@ -16,6 +16,7 @@ import EmployeeDashboard from "../pages/EmployeeDashboard";
 // Address Pages
 import AddAddress from "@/pages/address/AddAddress";
 import EditAddress from "../pages/address/EditAddress";
+import ViewAddress from "../pages/address/ViewAddress";
 import AddressList from "../pages/address/AddressList";
 
 // Profile Page
@@ -122,6 +123,7 @@ export const appRoutes = (
       {/* Address Routes */}
       <Route path="add-address" element={<AddAddress />} />
       <Route path="address/edit/:id" element={<EditAddress />} />
+      <Route path="address/view/:id" element={<ViewAddress />} />
       <Route path="address/list" element={<AddressList />} />
 
       {/* Account Routes */}

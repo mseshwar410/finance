@@ -43,7 +43,7 @@ const SelectField = ({
           {...field}
           {...props}
           disabled={disabled}
-          className={`w-full px-4 py-3 pr-10 rounded-xl border transition-all duration-200 appearance-none ${
+          className={`w-full px-4 py-3 pr-10 rounded-xl border text-slate-800 transition-all duration-200 appearance-none ${
             hasError
               ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500 focus:border-red-500'
               : hasSuccess
@@ -51,9 +51,9 @@ const SelectField = ({
               : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
           } ${disabled ? 'bg-gray-100 cursor-not-allowed' : ''}`}
         >
-          <option value="">{placeholder}</option>
+          <option value="" className='text-slate-800 '>{placeholder}</option>
           {options.map((option, index) => (
-            <option key={index} value={option.value || option}>
+            <option className='text-slate-800 ' key={index} value={option.value || option}>
               {option.label || option}
             </option>
           ))}

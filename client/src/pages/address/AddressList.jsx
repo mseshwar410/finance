@@ -4,7 +4,6 @@ import {
   Plus,
   Search,
   Edit,
-  Trash2,
   Eye,
   ChevronLeft,
   ChevronRight,
@@ -16,187 +15,47 @@ import {
   MoreHorizontal,
   Filter
 } from 'lucide-react';
+import { useGetAddressesQuery } from '~services/apiSlice';
 
 export default function AddressList() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'customerId', direction: 'asc' });
 
-  // Mock data - in real app this would come from API
-  const mockData = [
-    {
-      id: 1,
-      name: 'John Doe',
-      mobile: '9876543210',
-      address: '123 Main Street, Apartment 4B, Mumbai, Maharashtra',
-      area: 'Downtown',
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      pincode: '400001',
-      customerId: 'CUST001',
-      status: 'Active',
-      createdDate: '2024-01-15'
-    },
-    {
-      id: 2,
-      name: 'Jane Smith',
-      mobile: '9876543211',
-      address: '456 Park Avenue, Building C, Delhi',
-      area: 'Connaught Place',
-      city: 'Delhi',
-      state: 'Delhi',
-      pincode: '110001',
-      customerId: 'CUST002',
-      status: 'Active',
-      createdDate: '2024-01-14'
-    },
-    {
-      id: 3,
-      name: 'Robert Johnson',
-      mobile: '9876543212',
-      address: '789 Gandhi Road, Chennai, Tamil Nadu',
-      area: 'T. Nagar',
-      city: 'Chennai',
-      state: 'Tamil Nadu',
-      pincode: '600017',
-      customerId: 'CUST003',
-      status: 'Inactive',
-      createdDate: '2024-01-13'
-    },
-    {
-      id: 4,
-      name: 'Maria Garcia',
-      mobile: '9876543213',
-      address: '321 Brigade Road, Bangalore, Karnataka',
-      area: 'Brigade Road',
-      city: 'Bangalore',
-      state: 'Karnataka',
-      pincode: '560025',
-      customerId: 'CUST004',
-      status: 'Active',
-      createdDate: '2024-01-12'
-    },
-    {
-      id: 5,
-      name: 'David Wilson',
-      mobile: '9876543214',
-      address: '654 MG Road, Pune, Maharashtra',
-      area: 'MG Road',
-      city: 'Pune',
-      state: 'Maharashtra',
-      pincode: '411001',
-      customerId: 'CUST005',
-      status: 'Active',
-      createdDate: '2024-01-11'
-    },
-    {
-      id: 6,
-      name: 'Sarah Brown',
-      mobile: '9876543215',
-      address: '987 Lajpat Nagar, Delhi',
-      area: 'Lajpat Nagar',
-      city: 'Delhi',
-      state: 'Delhi',
-      pincode: '110024',
-      customerId: 'CUST006',
-      status: 'Active',
-      createdDate: '2024-01-10'
-    },
-    {
-      id: 7,
-      name: 'Michael Davis',
-      mobile: '9876543216',
-      address: '147 Anna Nagar, Chennai, Tamil Nadu',
-      area: 'Anna Nagar',
-      city: 'Chennai',
-      state: 'Tamil Nadu',
-      pincode: '600040',
-      customerId: 'CUST007',
-      status: 'Inactive',
-      createdDate: '2024-01-09'
-    },
-    {
-      id: 8,
-      name: 'Lisa Anderson',
-      mobile: '9876543217',
-      address: '258 Koramangala, Bangalore, Karnataka',
-      area: 'Koramangala',
-      city: 'Bangalore',
-      state: 'Karnataka',
-      pincode: '560034',
-      customerId: 'CUST008',
-      status: 'Active',
-      createdDate: '2024-01-08'
-    },
-    {
-      id: 9,
-      name: 'James Miller',
-      mobile: '9876543218',
-      address: '369 FC Road, Pune, Maharashtra',
-      area: 'FC Road',
-      city: 'Pune',
-      state: 'Maharashtra',
-      pincode: '411004',
-      customerId: 'CUST009',
-      status: 'Active',
-      createdDate: '2024-01-07'
-    },
-    {
-      id: 10,
-      name: 'Emily White',
-      mobile: '9876543219',
-      address: '741 Bandra West, Mumbai, Maharashtra',
-      area: 'Bandra',
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      pincode: '400050',
-      customerId: 'CUST010',
-      status: 'Active',
-      createdDate: '2024-01-06'
-    },
-    {
-      id: 11,
-      name: 'Christopher Lee',
-      mobile: '9876543220',
-      address: '852 South Extension, Delhi',
-      area: 'South Extension',
-      city: 'Delhi',
-      state: 'Delhi',
-      pincode: '110049',
-      customerId: 'CUST011',
-      status: 'Active',
-      createdDate: '2024-01-05'
-    },
-    {
-      id: 12,
-      name: 'Amanda Taylor',
-      mobile: '9876543221',
-      address: '963 Teynampet, Chennai, Tamil Nadu',
-      area: 'Teynampet',
-      city: 'Chennai',
-      state: 'Tamil Nadu',
-      pincode: '600018',
-      customerId: 'CUST012',
-      status: 'Inactive',
-      createdDate: '2024-01-04'
-    }
-  ];
+  const { data: addressesResponse, isLoading, error } = useGetAddressesQuery();
+  const addresses = addressesResponse?.data || addressesResponse || [];
+
+  const formattedData = useMemo(() => {
+    return addresses.map(item => ({
+      id: item.id,
+      name: `${item.title ? item.title + ' ' : ''}${item.middleName} ${item.surname}`,
+      mobile: item.mobileNumber,
+      address: item.address,
+      area: item.area,
+      city: item.city,
+      state: item.state,
+      pincode: item.pincode,
+      customerId: item.custId || item.id,
+      status: item.status || 'Active',
+      createdDate: item.createdAt ? new Date(item.createdAt).toISOString().split('T')[0] : ''
+    }));
+  }, [addresses]);
 
   // Filter and sort data
   const filteredData = useMemo(() => {
-    let filtered = mockData.filter(item =>
-      item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.mobile.includes(searchTerm) ||
-      item.city.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.customerId.toLowerCase().includes(searchTerm.toLowerCase())
+    let filtered = formattedData.filter(item =>
+      (item.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.mobile || '').includes(searchTerm) ||
+      (item.city || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.customerId || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     // Sort data
     filtered.sort((a, b) => {
-      const aValue = a[sortConfig.key];
-      const bValue = b[sortConfig.key];
+      const aValue = a[sortConfig.key] || '';
+      const bValue = b[sortConfig.key] || '';
 
       if (sortConfig.direction === 'asc') {
         return aValue > bValue ? 1 : -1;
@@ -205,7 +64,7 @@ export default function AddressList() {
     });
 
     return filtered;
-  }, [searchTerm, sortConfig]);
+  }, [searchTerm, sortConfig, formattedData]);
 
   // Pagination
   const totalPages = Math.ceil(filteredData.length / itemsPerPage);
@@ -228,119 +87,72 @@ export default function AddressList() {
   };
 
   const handleView = (id) => {
-    // Implement view functionality
-    console.log('View address:', id);
+    navigate(`/address/view/${id}`);
   };
 
-  const handleDelete = (id) => {
-    // Implement delete functionality
-    if (window.confirm('Are you sure you want to delete this address?')) {
-      console.log('Delete address:', id);
-    }
-  };
+  if (isLoading) {
+    return (
+      <div className="p-3 sm:p-4 md:p-6 text-center">
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading addresses...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-3 sm:p-4 md:p-6 text-center">
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200">
+          <div className="text-red-500 text-lg mb-2">Error: {error?.data?.message || error?.message || 'Failed to load addresses'}</div>
+          <button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors">Retry</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-3 sm:p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 sm:p-4 md:p-6 mb-4 sm:mb-6 border border-slate-200">
-          {/* Mobile Layout (sm and below) */}
-          <div className="block sm:hidden">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="bg-green-500 p-2.5 rounded-xl flex-shrink-0">
-                <MapPin className="text-white" size={20} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-lg font-bold text-slate-800 truncate">Address List</h1>
-                <p className="text-slate-600 text-xs">Manage customer addresses</p>
-              </div>
+        {/* Header and Search Actions */}
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-4 sm:p-5 border border-slate-200 mb-4 sm:mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {/* Title Info */}
+          <div className="flex items-center gap-3">
+            <div className="bg-green-500 p-2 rounded-xl flex-shrink-0">
+              <MapPin className="text-white" size={20} />
             </div>
-            <button
-              onClick={() => navigate('/add-address')}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-200 shadow-lg shadow-green-500/30 text-sm w-full"
-            >
-              <Plus size={16} />
-              Add New
-            </button>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Address List</h1>
+              <p className="text-slate-500 text-[11px] sm:text-xs">Manage customer addresses</p>
+            </div>
           </div>
 
-          {/* Tablet Layout (sm to md) */}
-          <div className="hidden sm:flex md:hidden items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-green-500 p-2.5 rounded-xl flex-shrink-0">
-                <MapPin className="text-white" size={24} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-xl font-bold text-slate-800 truncate">Address List</h1>
-                <p className="text-slate-600 text-sm">Manage customer addresses</p>
-              </div>
-            </div>
-            <button
-              onClick={() => navigate('/add-address')}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-200 shadow-lg shadow-green-500/30 text-sm"
-            >
-              <Plus size={16} />
-              Add New
-            </button>
-          </div>
-
-          {/* Desktop Layout (md and above) */}
-          <div className="hidden md:flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="bg-green-500 p-3 rounded-xl">
-                <MapPin className="text-white" size={28} />
-              </div>
-              <div>
-                <h1 className="text-2xl lg:text-3xl font-bold text-slate-800">Address List</h1>
-                <p className="text-slate-600 mt-1">Manage customer addresses</p>
-              </div>
-            </div>
-            <button
-              onClick={() => navigate('/add-address')}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-200 shadow-lg shadow-green-500/30"
-            >
-              <Plus size={18} />
-              Add New Address
-            </button>
-          </div>
-        </div>
-
-        {/* Search and Filter */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 sm:p-4 md:p-6 mb-4 sm:mb-6 border border-slate-200">
-          {/* Mobile Layout (sm and below) */}
-          <div className="block sm:hidden space-y-3">
-            <div className="relative">
+          {/* Search, Filter & Action */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 md:max-w-2xl flex-1 justify-end">
+            <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
               <input
                 type="text"
-                placeholder="Search addresses..."
+                placeholder="Search by name, mobile, city, or ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-sm"
+                className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all duration-200 text-xs sm:text-sm bg-slate-50"
               />
             </div>
-            <button className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 transition-all duration-200 text-sm w-full">
-              <Filter size={16} />
-              Filter
-            </button>
-          </div>
-
-          {/* Tablet and Desktop Layout (sm and above) */}
-          <div className="hidden sm:flex gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-              <input
-                type="text"
-                placeholder="Search by name, mobile, city, or customer ID..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              />
+            <div className="flex items-center gap-2">
+              <button className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all duration-200 text-xs sm:text-sm font-semibold">
+                <Filter size={14} />
+                Filter
+              </button>
+              <button
+                onClick={() => navigate('/add-address')}
+                className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-200 shadow-md shadow-green-500/20 text-xs sm:text-sm whitespace-nowrap"
+              >
+                <Plus size={16} />
+                Add New
+              </button>
             </div>
-            <button className="flex items-center gap-2 px-4 py-3 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 transition-all duration-200">
-              <Filter size={18} />
-              Filter
-            </button>
           </div>
         </div>
 
@@ -408,13 +220,6 @@ export default function AddressList() {
                 >
                   <Edit size={16} />
                 </button>
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200"
-                  title="Delete Address"
-                >
-                  <Trash2 size={16} />
-                </button>
               </div>
             </div>
           ))}
@@ -430,10 +235,23 @@ export default function AddressList() {
                 <tr>
                   <th
                     className="px-4 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors duration-200"
+                    onClick={() => handleSort('customerId')}
+                  >
+                    <div className="flex items-center gap-2">
+                      Customer ID
+                      {sortConfig.key === 'customerId' && (
+                        <span className="text-gray-400">
+                          {sortConfig.direction === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </th>
+                  <th
+                    className="px-4 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors duration-200"
                     onClick={() => handleSort('name')}
                   >
                     <div className="flex items-center gap-2">
-                      Customer Details
+                      Customer Name
                       {sortConfig.key === 'name' && (
                         <span className="text-gray-400">
                           {sortConfig.direction === 'asc' ? '↑' : '↓'}
@@ -468,15 +286,17 @@ export default function AddressList() {
               <tbody className="divide-y divide-gray-200">
                 {paginatedData.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50 transition-colors duration-200">
-                    <td className="px-4 py-4">
+                    <td className="px-4 py-4 whitespace-nowrap">
+                      <span className="text-xs font-bold text-slate-800 font-mono bg-slate-100 px-2 py-1 rounded border border-slate-200">
+                        {item.customerId}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-lg flex items-center justify-center">
                           <User className="text-blue-600" size={18} />
                         </div>
-                        <div>
-                          <div className="text-sm font-semibold text-gray-900">{item.name}</div>
-                          <div className="text-xs text-gray-500">{item.customerId}</div>
-                        </div>
+                        <div className="text-sm font-semibold text-gray-900">{item.name}</div>
                       </div>
                     </td>
                     <td className="px-4 py-4">
@@ -519,13 +339,6 @@ export default function AddressList() {
                           title="Edit Address"
                         >
                           <Edit size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item.id)}
-                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200"
-                          title="Delete Address"
-                        >
-                          <Trash2 size={16} />
                         </button>
                       </div>
                     </td>

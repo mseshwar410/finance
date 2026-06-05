@@ -15,7 +15,7 @@ import {
 import { User, Settings, LogOut, ChevronDown, Bell, Sun, Moon, Languages } from "lucide-react";
 
 export default function Topbar() {
-  const { user, logout } = useAuth();
+  const { user, logout, isImpersonating, exitImpersonation } = useAuth();
   const { language, toggleLanguage, t } = useLanguage();
   const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -37,13 +37,37 @@ export default function Topbar() {
   const getRoleDisplayName = (role) => {
     switch (role) {
       case 'superadmin': return 'Super Admin';
+      case 'super_admin': return 'Super Admin';
       case 'admin': return 'Admin';
       default: return 'User';
     }
   };
 
   return (
-    <header className={`w-full border-b px-4 py-2 sticky top-0 z-50 ${
+    <>
+      {isImpersonating && (
+        <div className="w-full bg-gradient-to-r from-amber-500 via-orange-600 to-amber-600 text-white py-2.5 px-4 flex items-center justify-between text-xs sm:text-sm font-semibold shadow-md z-[100] relative">
+          <div className="flex items-center gap-2">
+            <span className="flex h-2 w-2 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+            </span>
+            <span>
+              You are currently viewing as client: <span className="font-bold underline">{user?.clientName || user?.name}</span> (Impersonation Mode)
+            </span>
+          </div>
+          <button
+            onClick={() => {
+              exitImpersonation();
+              navigate('/superadmin/organizations');
+            }}
+            className="bg-white text-orange-700 hover:bg-orange-50 active:scale-95 font-bold px-3 py-1 rounded-lg shadow-sm transition-all duration-200"
+          >
+            Exit View
+          </button>
+        </div>
+      )}
+      <header className={`w-full border-b px-4 py-2 sticky top-0 z-50 ${
       isDarkMode
         ? 'bg-gray-900 border-gray-700'
         : 'bg-white border-gray-200'
@@ -144,5 +168,6 @@ export default function Topbar() {
         </div>
       </div>
     </header>
+    </>
   );
 }

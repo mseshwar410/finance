@@ -2,7 +2,14 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "~/*": ["src/*"],
+      "~src/*": ["src/*"],
+      "~pages/*": ["src/pages/*"],
+      "~routers/*": ["src/routers/*"],
+      "~services/*": ["src/services/*"],
+      "~components/*": ["src/components/*"],
+      "~store/*": ["src/store/*"]
     }
   }
 }

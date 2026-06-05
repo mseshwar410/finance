@@ -5,14 +5,11 @@ import { useState } from "react";
 import { UserPlus, AlertCircle, Loader2, Mail, Lock, Eye, EyeOff, Hash, ArrowLeft } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { useAuth } from "../../authentication/AuthContext";
-import { useRoleRedirect } from "../../authentication/useRoleRedirect";
+import { useRegisterUserMutation } from "~services/apiSlice";
 
 export default function Register() {
   const navigate = useNavigate();
-  const { login } = useAuth();
-  const { redirectByRole } = useRoleRedirect();
-  const [isLoading, setIsLoading] = useState(false);
+  const [registerUser, { isLoading }] = useRegisterUserMutation();
   const [apiError, setApiError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -31,14 +28,14 @@ export default function Register() {
       .required("Phone number is required"),
     uniqueCode: Yup.string()
       .optional()
-      .matches(/^[A-Za-z]{3}$/, "Unique code must be exactly 3 letters")
+      .test("len", "Unique code must be exactly 3 letters", val => !val || /^[A-Za-z]{3}$/.test(val))
       .transform((value) => value ? value.toUpperCase() : value),
     password: Yup.string()
       .required("Password is required")
       .min(8, "Password must be at least 8 characters")
       .matches(
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/,
-        "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character"
+        "Password must contain uppercase, lowercase, number and special character"
       ),
     confirmPassword: Yup.string()
       .required("Please confirm your password")
@@ -60,7 +57,6 @@ export default function Register() {
 
   // Submit Handler
   const onSubmit = async (data) => {
-    setIsLoading(true);
     setApiError("");
 
     try {
@@ -72,326 +68,284 @@ export default function Register() {
         uniqueCode: data.uniqueCode || null,
       };
 
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}/auth/register`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(registrationData),
-      });
+      const result = await registerUser(registrationData).unwrap();
 
-      const result = await response.json();
+      // Show success toast
+      toast.success("Account created successfully! Please sign in.");
 
-      if (response.ok && result.statusCode === 201) {
-        // Show success toast
-        toast.success("Account created successfully! Welcome to the system.");
+      // Reset the form
+      reset();
 
-        // Reset the form
-        reset();
-
-        // Auto-login the user
-        try {
-          const loginResponse = await login(data.email, data.password);
-          if (loginResponse.success) {
-            // Redirect to dashboard based on role
-            setTimeout(() => {
-              redirectByRole(loginResponse.user.role);
-            }, 1000);
-          } else {
-            // If auto-login fails, redirect to login page
-            setTimeout(() => {
-              navigate("/login");
-            }, 1000);
-          }
-        } catch (loginError) {
-          console.error("Auto-login failed:", loginError);
-          // Redirect to login page if auto-login fails
-          setTimeout(() => {
-            navigate("/login");
-          }, 1000);
-        }
-      } else {
-        setApiError(result.message || "Registration failed. Please try again.");
-      }
+      // Redirect to login page
+      setTimeout(() => {
+        navigate("/login");
+      }, 1500);
     } catch (error) {
-      setApiError("Network error. Please check your connection and try again.");
+      setApiError(error?.data?.message || error?.message || "Registration failed. Please try again.");
       console.error("Registration error:", error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center px-4 py-6 sm:px-6 sm:py-8 md:px-8">
+    <div className="min-h-screen w-full bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-3 sm:p-4">
 
       {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-20 left-10 w-32 h-32 bg-blue-500/20 rounded-full blur-xl"></div>
-        <div className="absolute bottom-20 right-10 w-40 h-40 bg-purple-500/20 rounded-full blur-xl"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-60 h-60 bg-indigo-500/10 rounded-full blur-2xl"></div>
+      <div className="absolute inset-0 opacity-10 pointer-events-none">
+        <div className="absolute top-10 left-10 w-24 h-24 bg-blue-500/20 rounded-full blur-xl"></div>
+        <div className="absolute bottom-10 right-10 w-32 h-32 bg-purple-500/20 rounded-full blur-xl"></div>
       </div>
 
       {/* Main Container */}
-      <div className="relative w-full max-w-sm sm:max-w-md md:max-w-lg bg-white/10 backdrop-blur-2xl border border-white/20 rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-10 shadow-2xl animate-in fade-in-50 duration-700">
+      <div className="relative w-full max-w-lg md:max-w-2xl bg-white/10 backdrop-blur-2xl border border-white/20 rounded-2xl p-4 sm:p-6 md:p-8 shadow-2xl animate-in fade-in-50 duration-700 my-auto">
 
-        {/* Back to Login */}
-        <div className="mb-6">
+        {/* Back to Login & Branding in Single Row for compactness */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4 sm:mb-6 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg">
+              <UserPlus className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-white leading-tight">
+                Create Account
+              </h1>
+              <p className="text-slate-300 text-xs">
+                Join the Loan Management System
+              </p>
+            </div>
+          </div>
           <Link
             to="/login"
-            className="inline-flex items-center gap-2 text-slate-300 hover:text-white transition-colors duration-200"
+            className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors duration-200 text-xs sm:text-sm font-semibold"
           >
-            <ArrowLeft size={16} />
-            <span className="text-sm">Back to Login</span>
+            <ArrowLeft size={14} />
+            Back to Login
           </Link>
-        </div>
-
-        {/* Branding */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <UserPlus className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-wide">
-            Create Account
-          </h1>
-          <p className="text-slate-300 text-sm sm:text-base mt-2">
-            Join the Loan Management System
-          </p>
         </div>
 
         {/* API Error Alert */}
         {apiError && (
-          <div className="mb-6 p-4 bg-red-500/20 border border-red-500/30 rounded-xl backdrop-blur-sm">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+          <div className="mb-4 p-3 bg-red-500/20 border border-red-500/30 rounded-xl backdrop-blur-sm">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
               <div>
-                <h4 className="text-red-300 font-semibold text-sm">Registration Failed</h4>
-                <p className="text-red-200 text-sm mt-1">{apiError}</p>
+                <h4 className="text-red-300 font-semibold text-xs">Registration Failed</h4>
+                <p className="text-red-200 text-xs mt-0.5">{apiError}</p>
               </div>
             </div>
           </div>
         )}
 
         {/* Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-
-          {/* Name */}
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-slate-200 font-semibold text-sm sm:text-base">
-              <UserPlus className="w-4 h-4" />
-              Full Name
-            </label>
-            <div className="relative">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5">
+            
+            {/* Name */}
+            <div className="space-y-1">
+              <label className="flex items-center gap-1.5 text-slate-200 font-semibold text-xs sm:text-sm">
+                <UserPlus className="w-3.5 h-3.5 text-green-400" />
+                Full Name
+              </label>
               <input
                 {...register("name")}
                 type="text"
                 placeholder="Enter your full name"
                 disabled={isLoading}
-                className="w-full px-4 py-4 sm:py-5 rounded-xl bg-white/15 text-white placeholder:text-slate-300/70
-                  border border-white/20 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
-                  outline-none transition-all duration-200 text-base sm:text-lg backdrop-blur-sm
+                className="w-full px-3 py-2 rounded-xl bg-white/10 text-white placeholder:text-slate-400/80
+                  border border-white/15 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
+                  outline-none transition-all duration-200 text-sm backdrop-blur-sm
                   disabled:opacity-50 disabled:cursor-not-allowed"
               />
-            </div>
-            {errors.name && (
-              <div className="flex items-center gap-2 text-red-300 text-sm">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                {errors.name.message}
-              </div>
-            )}
-          </div>
-
-          {/* Email */}
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-slate-200 font-semibold text-sm sm:text-base">
-              <Mail className="w-4 h-4" />
-              Email Address
-            </label>
-            <div className="relative">
-              <input
-                {...register("email")}
-                type="email"
-                placeholder="Enter your email address"
-                disabled={isLoading}
-                className="w-full px-4 py-4 sm:py-5 rounded-xl bg-white/15 text-white placeholder:text-slate-300/70
-                  border border-white/20 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
-                  outline-none transition-all duration-200 text-base sm:text-lg backdrop-blur-sm
-                  disabled:opacity-50 disabled:cursor-not-allowed"
-              />
-            </div>
-            {errors.email && (
-              <div className="flex items-center gap-2 text-red-300 text-sm">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                {errors.email.message}
-              </div>
-            )}
-          </div>
-
-          {/* Phone */}
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-slate-200 font-semibold text-sm sm:text-base">
-              <UserPlus className="w-4 h-4" />
-              Phone Number
-            </label>
-            <div className="relative">
-              <input
-                {...register("phone")}
-                type="tel"
-                placeholder="Enter 10-digit phone number"
-                disabled={isLoading}
-                className="w-full px-4 py-4 sm:py-5 rounded-xl bg-white/15 text-white placeholder:text-slate-300/70
-                  border border-white/20 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
-                  outline-none transition-all duration-200 text-base sm:text-lg backdrop-blur-sm
-                  disabled:opacity-50 disabled:cursor-not-allowed"
-              />
-            </div>
-            {errors.phone && (
-              <div className="flex items-center gap-2 text-red-300 text-sm">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                {errors.phone.message}
-              </div>
-            )}
-          </div>
-
-          {/* Unique Code */}
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-slate-200 font-semibold text-sm sm:text-base">
-              <Hash className="w-4 h-4" />
-              Unique Code <span className="text-slate-400 text-xs">(Optional)</span>
-            </label>
-            <div className="relative">
-              <input
-                {...register("uniqueCode")}
-                type="text"
-                placeholder="Enter 3-letter code (optional)"
-                disabled={isLoading}
-                maxLength={3}
-                className="w-full px-4 py-4 sm:py-5 rounded-xl bg-white/15 text-white placeholder:text-slate-300/70
-                  border border-white/20 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
-                  outline-none transition-all duration-200 text-base sm:text-lg backdrop-blur-sm uppercase
-                  disabled:opacity-50 disabled:cursor-not-allowed"
-              />
-              {uniqueCodeValue && (
-                <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-green-400 text-sm font-mono">
-                  {uniqueCodeValue.toUpperCase()}
+              {errors.name && (
+                <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {errors.name.message}
                 </div>
               )}
             </div>
-            {errors.uniqueCode && (
-              <div className="flex items-center gap-2 text-red-300 text-sm">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                {errors.uniqueCode.message}
-              </div>
-            )}
-            <p className="text-slate-400 text-xs">
-              Optional 3-letter code (e.g., ABC, XYZ)
-            </p>
-          </div>
 
-          {/* Password */}
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-slate-200 font-semibold text-sm sm:text-base">
-              <Lock className="w-4 h-4" />
-              Password
-            </label>
-            <div className="relative">
+            {/* Email */}
+            <div className="space-y-1">
+              <label className="flex items-center gap-1.5 text-slate-200 font-semibold text-xs sm:text-sm">
+                <Mail className="w-3.5 h-3.5 text-green-400" />
+                Email Address
+              </label>
               <input
-                {...register("password")}
-                type={showPassword ? "text" : "password"}
-                placeholder="Create a strong password"
+                {...register("email")}
+                type="email"
+                placeholder="Enter email address"
                 disabled={isLoading}
-                className="w-full px-4 py-4 sm:py-5 pr-12 rounded-xl bg-white/15 text-white placeholder:text-slate-300/70
-                  border border-white/20 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
-                  outline-none transition-all duration-200 text-base sm:text-lg backdrop-blur-sm
+                className="w-full px-3 py-2 rounded-xl bg-white/10 text-white placeholder:text-slate-400/80
+                  border border-white/15 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
+                  outline-none transition-all duration-200 text-sm backdrop-blur-sm
                   disabled:opacity-50 disabled:cursor-not-allowed"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                disabled={isLoading}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-300 hover:text-white transition-colors disabled:opacity-50"
-              >
-                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
+              {errors.email && (
+                <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {errors.email.message}
+                </div>
+              )}
             </div>
-            {errors.password && (
-              <div className="flex items-center gap-2 text-red-300 text-sm">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                {errors.password.message}
-              </div>
-            )}
-          </div>
 
-          {/* Confirm Password */}
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-slate-200 font-semibold text-sm sm:text-base">
-              <Lock className="w-4 h-4" />
-              Confirm Password
-            </label>
-            <div className="relative">
+            {/* Phone */}
+            <div className="space-y-1">
+              <label className="flex items-center gap-1.5 text-slate-200 font-semibold text-xs sm:text-sm">
+                <UserPlus className="w-3.5 h-3.5 text-green-400" />
+                Phone Number
+              </label>
               <input
-                {...register("confirmPassword")}
-                type={showConfirmPassword ? "text" : "password"}
-                placeholder="Confirm your password"
+                {...register("phone")}
+                type="tel"
+                placeholder="Enter 10-digit number"
                 disabled={isLoading}
-                className="w-full px-4 py-4 sm:py-5 pr-12 rounded-xl bg-white/15 text-white placeholder:text-slate-300/70
-                  border border-white/20 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
-                  outline-none transition-all duration-200 text-base sm:text-lg backdrop-blur-sm
+                className="w-full px-3 py-2 rounded-xl bg-white/10 text-white placeholder:text-slate-400/80
+                  border border-white/15 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
+                  outline-none transition-all duration-200 text-sm backdrop-blur-sm
                   disabled:opacity-50 disabled:cursor-not-allowed"
               />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                disabled={isLoading}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-300 hover:text-white transition-colors disabled:opacity-50"
-              >
-                {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
+              {errors.phone && (
+                <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {errors.phone.message}
+                </div>
+              )}
             </div>
-            {errors.confirmPassword && (
-              <div className="flex items-center gap-2 text-red-300 text-sm">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                {errors.confirmPassword.message}
+
+            {/* Unique Code */}
+            <div className="space-y-1">
+              <label className="flex items-center gap-1.5 text-slate-200 font-semibold text-xs sm:text-sm">
+                <Hash className="w-3.5 h-3.5 text-green-400" />
+                Unique Code <span className="text-slate-400 text-[10px] font-normal">(Optional)</span>
+              </label>
+              <div className="relative">
+                <input
+                  {...register("uniqueCode")}
+                  type="text"
+                  placeholder="Enter 3 letters"
+                  disabled={isLoading}
+                  maxLength={3}
+                  className="w-full px-3 py-2 pr-10 rounded-xl bg-white/10 text-white placeholder:text-slate-400/80
+                    border border-white/15 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
+                    outline-none transition-all duration-200 text-sm backdrop-blur-sm uppercase
+                    disabled:opacity-50 disabled:cursor-not-allowed"
+                />
+                {uniqueCodeValue && (
+                  <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-green-400 text-xs font-mono">
+                    {uniqueCodeValue.toUpperCase()}
+                  </div>
+                )}
               </div>
-            )}
+              {errors.uniqueCode && (
+                <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {errors.uniqueCode.message}
+                </div>
+              )}
+            </div>
+
+            {/* Password */}
+            <div className="space-y-1">
+              <label className="flex items-center gap-1.5 text-slate-200 font-semibold text-xs sm:text-sm">
+                <Lock className="w-3.5 h-3.5 text-green-400" />
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  {...register("password")}
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Create password"
+                  disabled={isLoading}
+                  className="w-full px-3 py-2 pr-10 rounded-xl bg-white/10 text-white placeholder:text-slate-400/80
+                    border border-white/15 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
+                    outline-none transition-all duration-200 text-sm backdrop-blur-sm
+                    disabled:opacity-50 disabled:cursor-not-allowed"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  disabled={isLoading}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {errors.password && (
+                <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {errors.password.message}
+                </div>
+              )}
+            </div>
+
+            {/* Confirm Password */}
+            <div className="space-y-1">
+              <label className="flex items-center gap-1.5 text-slate-200 font-semibold text-xs sm:text-sm">
+                <Lock className="w-3.5 h-3.5 text-green-400" />
+                Confirm Password
+              </label>
+              <div className="relative">
+                <input
+                  {...register("confirmPassword")}
+                  type={showConfirmPassword ? "text" : "password"}
+                  placeholder="Confirm password"
+                  disabled={isLoading}
+                  className="w-full px-3 py-2 pr-10 rounded-xl bg-white/10 text-white placeholder:text-slate-400/80
+                    border border-white/15 focus:ring-2 focus:ring-green-500/50 focus:border-green-400
+                    outline-none transition-all duration-200 text-sm backdrop-blur-sm
+                    disabled:opacity-50 disabled:cursor-not-allowed"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  disabled={isLoading}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {errors.confirmPassword && (
+                <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {errors.confirmPassword.message}
+                </div>
+              )}
+            </div>
+
           </div>
 
           {/* Register Button */}
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-4 sm:py-5 text-base sm:text-lg font-semibold rounded-xl
+            className="w-full py-3 text-sm sm:text-base font-semibold rounded-xl mt-2
               bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800
               disabled:from-gray-600 disabled:to-gray-700 disabled:cursor-not-allowed
-              text-white shadow-xl shadow-green-500/30 transition-all duration-200
-              active:scale-95 flex items-center justify-center gap-3"
+              text-white shadow-lg shadow-green-500/20 transition-all duration-200
+              active:scale-95 flex items-center justify-center gap-2"
           >
             {isLoading ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
                 Creating Account...
               </>
             ) : (
               <>
-                <UserPlus className="w-5 h-5" />
+                <UserPlus className="w-4 h-4" />
                 Create Account
               </>
             )}
           </button>
         </form>
 
-        {/* Login Link */}
-        <div className="text-center mt-6">
-          <p className="text-slate-300 text-sm">
+        {/* Login Link & Footer in Single Compact Block */}
+        <div className="text-center mt-4 pt-4 border-t border-white/10">
+          <p className="text-slate-300 text-xs">
             Already have an account?{" "}
             <Link to="/login" className="text-green-400 hover:text-green-300 font-semibold transition-colors duration-200">
               Sign In
             </Link>
           </p>
-        </div>
-
-        {/* Footer */}
-        <div className="text-center mt-8 pt-6 border-t border-white/10">
-          <p className="text-slate-400 text-xs">
+          <p className="text-slate-400 text-[10px] mt-2">
             © {new Date().getFullYear()} LMS System — User Registration Portal
           </p>
         </div>

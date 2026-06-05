@@ -210,12 +210,9 @@ const gracefulShutdownConfigSchema = z.object({
     logShutdown: z.boolean()
 });
 
-
- const LoginSchema = z.object({
-  phone: z
-    .string()
-    .regex(/^[0-9]{10}$/, "Phone number must be exactly 10 digits"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+const LoginSchema = z.object({
+    phone: z.string().regex(/^[0-9]{10}$/, 'Phone number must be exactly 10 digits'),
+    password: z.string().min(6, 'Password must be at least 6 characters')
 });
 
 // ----------------------------------------------------------------------------------------------------------

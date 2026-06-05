@@ -43,7 +43,7 @@ const TextAreaField = ({
         rows={rows}
         placeholder={placeholder}
         disabled={disabled}
-        className={`w-full px-4 py-3 rounded-xl border transition-all duration-200 resize-none ${
+        className={`w-full px-4 py-3 rounded-xl border text-slate-800 transition-all duration-200 resize-none ${
           hasError
             ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500 focus:border-red-500'
             : hasSuccess

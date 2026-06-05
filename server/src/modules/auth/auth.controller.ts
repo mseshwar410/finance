@@ -1,4 +1,4 @@
-import { Controller, HttpCode, Post, Body, Request, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Request, Res } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
 import { RequestX, Sanitize } from '~/common';
 import { AuthService } from './auth.service';
@@ -6,11 +6,14 @@ import { ProfileImageDto } from './dto/profile.dto';
 
 @Controller('auth')
 export class AuthController {
-    constructor(private readonly authService: AuthService) { }
+    constructor(private readonly authService: AuthService) {}
 
     @HttpCode(200)
     @Post('login')
-    async login(@Body() body: { identifier: string; password: string }, @Res({ passthrough: true }) reply: FastifyReply) {
+    async login(
+        @Body() body: { identifier: string; password: string },
+        @Res({ passthrough: true }) reply: FastifyReply
+    ) {
         const tokens = await this.authService.login(body.identifier, body.password);
 
         // Set refresh token as HTTP-only cookie
@@ -36,7 +39,9 @@ export class AuthController {
 
     @HttpCode(201)
     @Post('register')
-    async register(@Body() body: { name: string; email: string; phone: string; password: string; uniqueCode?: string }) {
+    async register(
+        @Body() body: { name: string; email: string; phone: string; password: string; uniqueCode?: string }
+    ) {
         return this.authService.register(body.name, body.email, body.phone, body.password, body.uniqueCode);
     }
 

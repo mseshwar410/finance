@@ -1,4 +1,6 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { store } from "~store";
+import { apiSlice } from "~services/apiSlice";
 
 const AuthContext = createContext();
 
@@ -7,6 +9,9 @@ export const AuthProvider = ({ children }) => {
   const [tokens, setTokens] = useState(() => {
     const savedTokens = localStorage.getItem("tokens");
     return savedTokens ? JSON.parse(savedTokens) : null;
+  });
+  const [isImpersonating, setIsImpersonating] = useState(() => {
+    return !!localStorage.getItem("originalTokens");
   });
 
   // Helper functions
@@ -23,8 +28,11 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem("tokens");
     localStorage.removeItem("user");
+    localStorage.removeItem("originalTokens");
+    localStorage.removeItem("originalUser");
     setTokens(null);
     setUser(null);
+    setIsImpersonating(false);
   };
 
   const refreshAccessToken = async () => {
@@ -52,11 +60,47 @@ export const AuthProvider = ({ children }) => {
     return null;
   };
 
+  const impersonate = (impersonationTokens, impersonationUser) => {
+    if (!localStorage.getItem("originalTokens")) {
+      localStorage.setItem("originalTokens", localStorage.getItem("tokens") || "");
+      localStorage.setItem("originalUser", localStorage.getItem("user") || "");
+    }
+    setTokens(impersonationTokens);
+    setUser(impersonationUser);
+    localStorage.setItem("tokens", JSON.stringify(impersonationTokens));
+    localStorage.setItem("user", JSON.stringify(impersonationUser));
+    setIsImpersonating(true);
+  };
+
+  const exitImpersonation = () => {
+    const originalTokens = localStorage.getItem("originalTokens");
+    const originalUser = localStorage.getItem("originalUser");
+
+    if (originalTokens && originalUser) {
+      const parsedTokens = JSON.parse(originalTokens);
+      const parsedUser = JSON.parse(originalUser);
+      setTokens(parsedTokens);
+      setUser(parsedUser);
+      localStorage.setItem("tokens", originalTokens);
+      localStorage.setItem("user", originalUser);
+    } else {
+      logout();
+    }
+    localStorage.removeItem("originalTokens");
+    localStorage.removeItem("originalUser");
+    setIsImpersonating(false);
+  };
+
   const getValidAccessToken = async () => {
     if (!tokens) return null;
 
     if (isTokenValid(tokens.accessToken)) {
       return tokens.accessToken;
+    }
+
+    if (localStorage.getItem("originalTokens")) {
+      exitImpersonation();
+      return null;
     }
 
     // Try to refresh token from cookie
@@ -66,19 +110,12 @@ export const AuthProvider = ({ children }) => {
   // Login → save tokens and user info
   const login = async (identifier, password) => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include', // Include cookies for refresh token
-        body: JSON.stringify({ identifier, password }),
-      });
+      const result = await store.dispatch(
+        apiSlice.endpoints.login.initiate({ identifier, password })
+      ).unwrap();
 
-      const data = await response.json();
-
-      if (data.statusCode === 200) {
-        const { accessToken } = data.data;
+      if (result.statusCode === 200) {
+        const { accessToken } = result.data;
 
         // Decode token to get user info
         const payload = JSON.parse(atob(accessToken.split('.')[1]));
@@ -99,11 +136,11 @@ export const AuthProvider = ({ children }) => {
 
         return { success: true, user: userInfo };
       } else {
-        return { success: false, error: data.message || 'Login failed' };
+        return { success: false, error: result.message || 'Login failed' };
       }
     } catch (error) {
       console.error('Login error:', error);
-      return { success: false, error: 'Network error. Please try again.' };
+      return { success: false, error: error?.data?.message || error.message || 'Network error. Please try again.' };
     }
   };
 
@@ -121,17 +158,21 @@ export const AuthProvider = ({ children }) => {
         setTokens(parsedTokens);
         setUser(parsedUser);
       } else {
-        // Try to refresh token from cookie
-        refreshAccessToken().then((newToken) => {
-          if (newToken) {
-            // Successfully refreshed
-            setTokens({ accessToken: newToken });
-            setUser(parsedUser);
-          } else {
-            // Refresh failed, logout
-            logout();
-          }
-        });
+        if (localStorage.getItem("originalTokens")) {
+          exitImpersonation();
+        } else {
+          // Try to refresh token from cookie
+          refreshAccessToken().then((newToken) => {
+            if (newToken) {
+              // Successfully refreshed
+              setTokens({ accessToken: newToken });
+              setUser(parsedUser);
+            } else {
+              // Refresh failed, logout
+              logout();
+            }
+          });
+        }
       }
     }
   }, []);
@@ -141,9 +182,12 @@ export const AuthProvider = ({ children }) => {
     const token = await getValidAccessToken();
 
     const headers = {
-      'Content-Type': 'application/json',
       ...options.headers,
     };
+
+    if (options.body) {
+      headers['Content-Type'] = 'application/json';
+    }
 
     if (token) {
       headers.Authorization = `Bearer ${token}`;
@@ -158,7 +202,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, apiCall, getValidAccessToken }}>
+    <AuthContext.Provider value={{ user, login, logout, apiCall, getValidAccessToken, isImpersonating, impersonate, exitImpersonation }}>
       {children}
     </AuthContext.Provider>
   );
