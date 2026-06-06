@@ -169,7 +169,16 @@ export const apiSlice = createApi({
       keepUnusedDataFor: 0,
     }),
     getAccounts: builder.query({
-      query: (status) => status ? `/accounts?status=${status}` : '/accounts',
+      query: ({ status, lineNumber } = {}) => {
+        let url = '/accounts';
+        const params = [];
+        if (status) params.push(`status=${status}`);
+        if (lineNumber) params.push(`lineNumber=${lineNumber}`);
+        if (params.length > 0) {
+          url += `?${params.join('&')}`;
+        }
+        return url;
+      },
       providesTags: ['LoanAccount'],
     }),
     createLoanAccount: builder.mutation({
@@ -179,6 +188,35 @@ export const apiSlice = createApi({
         body,
       }),
       invalidatesTags: ['LoanAccount', 'Line'],
+    }),
+    getAccountCollectionsHistory: builder.query({
+      query: (loanAccountId) => `/collections/account/${loanAccountId}`,
+    }),
+    getCollectionsByDate: builder.query({
+      query: (date) => `/collections/date?date=${date}`,
+    }),
+    saveCollectionEntry: builder.mutation({
+      query: (body) => ({
+        url: '/collections',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['LoanAccount'],
+    }),
+    closeLoanAccount: builder.mutation({
+      query: (id) => ({
+        url: `/accounts/${id}/close`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: ['LoanAccount'],
+    }),
+    searchAccountDetails: builder.query({
+      query: ({ type, query }) => `/accounts/search-details?type=${type}&query=${query}`,
+      keepUnusedDataFor: 0,
+    }),
+    getNextAccountNumber: builder.query({
+      query: (lineNumber) => `/accounts/next-number?lineNumber=${lineNumber}`,
+      keepUnusedDataFor: 0,
     }),
   }),
 });
@@ -205,4 +243,15 @@ export const {
   useLazySearchAccountByNumberQuery,
   useCreateLoanAccountMutation,
   useGetAccountsQuery,
+  useLazyGetAccountsQuery,
+  useGetAccountCollectionsHistoryQuery,
+  useLazyGetAccountCollectionsHistoryQuery,
+  useGetCollectionsByDateQuery,
+  useLazyGetCollectionsByDateQuery,
+  useSaveCollectionEntryMutation,
+  useCloseLoanAccountMutation,
+  useSearchAccountDetailsQuery,
+  useLazySearchAccountDetailsQuery,
+  useGetNextAccountNumberQuery,
+  useLazyGetNextAccountNumberQuery,
 } = apiSlice;

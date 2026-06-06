@@ -20,7 +20,7 @@ export const accountOpenSchema = yup.object().shape({
   accountNo: yup.string().required('Account number is required')
     .when('accountType', {
       is: 'NEW',
-      then: () => yup.string().matches(/^\d+$/, 'Only numbers allowed').max(3, 'Must be at most 3 digits'),
+      then: () => yup.string().matches(/^\d+$/, 'Only numbers allowed').max(10, 'Must be at most 10 digits'),
       otherwise: () => yup.string().matches(/^\d+$/, 'Only numbers allowed').min(4, 'Must be at least 4 digits')
     }),
   loanAmount: yup.number()

@@ -1,14 +1,262 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { toast } from 'sonner';
+import dayjs from 'dayjs';
+import {
+  Search,
+  ClipboardList,
+  User,
+  Phone,
+  Hash,
+  Activity,
+  CreditCard,
+  Calendar,
+  AlertCircle,
+  HelpCircle,
+  TrendingUp,
+  Download
+} from 'lucide-react';
+import { useLazySearchAccountDetailsQuery } from '~services/apiSlice';
 
 export default function AccountDetails() {
+  const [triggerSearch, { data: searchResults, isFetching }] = useLazySearchAccountDetailsQuery();
+
+  // ── Form State ──
+  const [searchType, setSearchType] = useState('accountNo');
+  const [query, setQuery] = useState('');
+  const [searched, setSearched] = useState(false);
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    let finalQuery = query.trim();
+    if (!finalQuery) {
+      toast.error('Please enter a search query.');
+      return;
+    }
+
+    if (searchType === 'accountNo') {
+      if (!/^\d+$/.test(finalQuery)) {
+        toast.error('Account number must contain digits only.');
+        return;
+      }
+      if (finalQuery.length < 4 || finalQuery.length > 10) {
+        toast.error('Account number must be between 4 and 10 digits.');
+        return;
+      }
+    } else if (searchType === 'customerId') {
+      if (/^\d+$/.test(finalQuery)) {
+        finalQuery = `RVE${finalQuery.padStart(4, '0')}`;
+        setQuery(finalQuery);
+      } else {
+        if (!/^RVE\d{4}$/i.test(finalQuery)) {
+          toast.error('Customer ID must be in format RVE0001 or numeric (e.g. 1).');
+          return;
+        }
+        finalQuery = finalQuery.toUpperCase();
+        setQuery(finalQuery);
+      }
+    } else if (searchType === 'mobileNumber') {
+      if (!/^\d{10}$/.test(finalQuery)) {
+        toast.error('Mobile number must be exactly 10 digits.');
+        return;
+      }
+    }
+
+    try {
+      await triggerSearch({ type: searchType, query: finalQuery }).unwrap();
+      setSearched(true);
+    } catch (err) {
+      toast.error(err?.data?.message || 'Failed to fetch details.');
+    }
+  };
+
+  const fmt = (v) => (v !== undefined && v !== null ? Number(v).toLocaleString('en-IN') : '0');
+  const formatDate = (dateStr) => (dateStr ? dayjs(dateStr).format('DD/MM/YYYY') : '—');
+
   return (
-    <div className="p-3 sm:p-4 md:p-4 sm:p-6">
-      <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 sm:p-4 md:p-4 sm:p-6 border border-gray-200">
-        <h1 className="text-lg sm:text-xl sm:text-2xl font-bold text-gray-800 mb-3 sm:mb-4">Account Details</h1>
-        <div className="bg-gradient-to-r from-purple-50 to-violet-50 rounded-lg p-4 sm:p-6 md:p-8 text-center">
-          <div className="text-4xl sm:text-5xl md:text-6xl mb-3 sm:mb-4">📋</div>
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-700 mb-2">Account Information</h2>
-          <p className="text-sm sm:text-base text-gray-600">Account details view will be available soon.</p>
+    <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 min-h-screen">
+      <div className="max-w-7xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        {/* Header Banner */}
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100 bg-slate-50">
+          <div className="bg-gradient-to-r from-purple-500 to-indigo-500 p-2.5 rounded-xl text-white">
+            <ClipboardList size={18} />
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-slate-800">Account Details Lookup</h1>
+            <p className="text-slate-500 text-xs">Search for customer active or closed loans and view summary statistics</p>
+          </div>
+        </div>
+
+        {/* Search Form */}
+        <form onSubmit={handleSearch} className="p-5 border-b border-slate-100 bg-slate-50/30">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            {/* Search Type */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                <Hash className="text-slate-400" size={13} />
+                <span>Search Type</span>
+              </label>
+              <select
+                value={searchType}
+                onChange={(e) => {
+                  setSearchType(e.target.value);
+                  setQuery('');
+                  setSearched(false);
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              >
+                <option value="accountNo">Account No</option>
+                <option value="customerId">Customer ID</option>
+                <option value="mobileNumber">Mobile Number</option>
+              </select>
+            </div>
+
+            {/* Query string */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                <Search className="text-slate-400" size={13} />
+                <span>Search Details</span>
+              </label>
+              <input
+                type={searchType === 'mobileNumber' ? 'tel' : 'text'}
+                value={query}
+                placeholder={
+                  searchType === 'accountNo' ? 'e.g. 1001' :
+                  searchType === 'customerId' ? 'e.g. RVE0001' :
+                  'e.g. 9876543210'
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (searchType === 'mobileNumber' || searchType === 'accountNo') {
+                    setQuery(val.replace(/\D/g, '').slice(0, 10));
+                  } else if (searchType === 'customerId') {
+                    setQuery(val.slice(0, 7));
+                  } else {
+                    setQuery(val);
+                  }
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              />
+            </div>
+
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={isFetching}
+              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm transition-all shadow-md shadow-blue-500/10 flex items-center justify-center gap-2 h-[42px]"
+            >
+              <Search size={16} />
+              {isFetching ? 'Searching...' : 'Search'}
+            </button>
+          </div>
+        </form>
+
+        {/* Results List */}
+        <div className="p-5">
+          {isFetching ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+              <div className="w-8 h-8 border-4 border-slate-200 border-t-blue-500 rounded-full animate-spin mb-3"></div>
+              <p className="text-sm font-medium">Fetching accounts details...</p>
+            </div>
+          ) : searched && (!searchResults || searchResults.length === 0) ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-400 border border-dashed border-slate-200 rounded-2xl p-5">
+              <AlertCircle className="mb-2" size={32} />
+              <p className="font-semibold text-slate-600 text-sm">No accounts found</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-sm leading-relaxed text-center">
+                We couldn't find any active or closed accounts matching "{query}" under search type {searchType === 'accountNo' ? 'Account No' : searchType === 'customerId' ? 'Customer ID' : 'Mobile Number'}.
+              </p>
+            </div>
+          ) : searched && searchResults && searchResults.length > 0 ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Search Results ({searchResults.length})
+                </span>
+              </div>
+
+              {/* Table Container */}
+              <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse min-w-[1000px]">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Account No</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Customer ID</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Customer Name</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Mobile Number</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Line No</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Loan Amt</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Interest</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Paid Amt</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Balance</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-center">Status</th>
+                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Open Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {searchResults.map((row) => {
+                      const totalL = (row.loanAmount ?? 0) + (row.interestAmount ?? 0);
+                      const isClosed = row.status === 'CLOSED';
+                      const isDelinquent = row.status === 'DEFAULTED';
+                      
+                      return (
+                        <tr key={row.id} className="hover:bg-slate-50/50 text-slate-700">
+                          <td className="px-4 py-3.5 font-bold text-slate-800 flex items-center gap-1.5">
+                            <CreditCard className="text-slate-400" size={13} />
+                            {row.accountNo}
+                          </td>
+                          <td className="px-4 py-3.5 font-semibold text-slate-500">{row.customerCode}</td>
+                          <td className="px-4 py-3.5 font-semibold text-slate-700">{row.customerName}</td>
+                          <td className="px-4 py-3.5 text-slate-500">
+                            {row.phone !== 'N/A' ? (
+                              <span className="flex items-center gap-1">
+                                <Phone size={12} className="text-slate-400" />
+                                {row.phone}
+                              </span>
+                            ) : (
+                              'N/A'
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 font-medium text-slate-500">Line {row.lineNumber}</td>
+                          <td className="px-4 py-3.5 text-right font-medium text-slate-600">₹{fmt(row.loanAmount)}</td>
+                          <td className="px-4 py-3.5 text-right font-medium text-slate-500">₹{fmt(row.interestAmount)}</td>
+                          <td className="px-4 py-3.5 text-right font-bold text-emerald-600">₹{fmt(row.paidAmount)}</td>
+                          <td className="px-4 py-3.5 text-right font-extrabold text-slate-800">₹{fmt(row.balance)}</td>
+                          <td className="px-4 py-3.5 text-center">
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                              isClosed
+                                ? 'bg-slate-100 text-slate-600 border-slate-200'
+                                : isDelinquent
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}>
+                              <Activity size={10} />
+                              {row.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-500 font-medium">
+                            <span className="flex items-center gap-1">
+                              <Calendar size={12} className="text-slate-400" />
+                              {formatDate(row.openDate)}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            /* Idle State */
+            <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-slate-200 rounded-2xl p-5">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-3">
+                <ClipboardList className="text-slate-400" size={22} />
+              </div>
+              <p className="font-semibold text-slate-600 text-sm">Query Criteria Required</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-sm leading-relaxed">
+                Choose a search type (Account No, Customer ID, or Mobile Number), enter the keyword above and click search.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import {
     Get,
     HttpCode,
     Post,
+    Patch,
     Request,
     Query,
     Param,
@@ -21,7 +22,11 @@ export class AccountsController {
     constructor(private readonly accountsService: AccountsService) {}
 
     @Get()
-    async findAll(@Query('status') status: string, @Request() req: RequestX) {
+    async findAll(
+        @Query('status') status: string,
+        @Query('lineNumber') lineNumber: string,
+        @Request() req: RequestX
+    ) {
         const user = req.user as any;
         const superAdminId = user.sub || user.id;
 
@@ -30,7 +35,29 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.accountsService.findAll(clientId, status);
+        const parsedLineNumber = lineNumber ? Number.parseInt(lineNumber, 10) : undefined;
+        return this.accountsService.findAll(clientId, status, parsedLineNumber);
+    }
+
+    @Get('next-number')
+    async getNextAccountNumber(
+        @Query('lineNumber') lineNumber: string,
+        @Request() req: RequestX
+    ) {
+        if (!lineNumber) {
+            throw new BadRequestException('Line Number is required');
+        }
+
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        const nextAccountNo = await this.accountsService.getNextAccountNumber(clientId, Number.parseInt(lineNumber, 10));
+        return { nextAccountNo };
     }
 
     @Get('check-customer/:customerCode')
@@ -61,6 +88,43 @@ export class AccountsController {
         }
 
         return this.accountsService.searchActiveAccount(accountNo, clientId);
+    }
+
+    @Get('search-details')
+    async searchDetails(
+        @Query('type') type: string,
+        @Query('query') query: string,
+        @Request() req: RequestX
+    ) {
+        if (!type || !query) {
+            throw new BadRequestException('Type and query are required');
+        }
+
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        return this.accountsService.searchDetails(clientId, type, query);
+    }
+
+    @Patch(':id/close')
+    async closeAccount(
+        @Param('id') id: string,
+        @Request() req: RequestX
+    ) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        return this.accountsService.closeAccount(clientId, Number.parseInt(id, 10));
     }
 
     @HttpCode(201)

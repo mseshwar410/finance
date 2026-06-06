@@ -68,6 +68,19 @@ function AccountFormContent() {
       }))]
     : [{ value: '', label: 'Select Line' }];
 
+  // Reset details cards when field values are cleared (e.g. after form submit reset)
+  useEffect(() => {
+    if (!customerId) {
+      setCustomerDetails(null);
+    }
+  }, [customerId]);
+
+  useEffect(() => {
+    if (!accountNo) {
+      setPreviousLoanDetails(null);
+    }
+  }, [accountNo]);
+
   // Reset fields on account type change
   useEffect(() => {
     setValue('customerId', '');
@@ -149,8 +162,14 @@ function AccountFormContent() {
   useEffect(() => {
     const checkDuplicate = async () => {
       if (accountType === 'NEW' && lineNo && accountNo) {
-        const paddedNo = accountNo.padStart(3, '0');
-        const generatedNo = `${lineNo}${paddedNo}`;
+        let generatedNo = '';
+        const prefix = String(lineNo);
+        if (accountNo.startsWith(prefix) && accountNo.length > prefix.length) {
+          generatedNo = accountNo;
+        } else {
+          const paddedNo = accountNo.padStart(3, '0');
+          generatedNo = `${lineNo}${paddedNo}`;
+        }
         try {
           // If search succeeds, it means account already exists
           const rawRes = await triggerSearchAccount(generatedNo).unwrap();
@@ -373,9 +392,9 @@ function AccountFormContent() {
             {/* Account Number */}
             <InputField
               name="accountNo"
-              label={accountType === 'NEW' ? "Account Number " : "Account Number (4+ Digits)"}
-              placeholder={accountType === 'NEW' ? "e.g. 025" : "e.g. 1025"}
-              maxLength={accountType === 'NEW' ? 3 : 20}
+              label={accountType === 'NEW' ? "Account Number" : "Account Number (4+ Digits)"}
+              placeholder={accountType === 'NEW' ? "e.g. 1005" : "e.g. 1025"}
+              maxLength={accountType === 'NEW' ? 10 : 20}
               onBlur={handleAccountNoBlur}
               onChange={(e) => {
                 const val = e.target.value.replace(/\D/g, '');
@@ -581,8 +600,19 @@ function AccountFormContent() {
           >
             Cancel
           </button>
+          {/* {accountType === 'NEW' && (
+            <button
+              type="submit"
+              onClick={() => setValue('submitType', 'NEXT')}
+              disabled={isSubmitting || !customerDetails}
+              className="flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-purple-500 text-purple-600 font-semibold hover:bg-purple-50 transition-all disabled:border-slate-300 disabled:text-slate-400 disabled:cursor-not-allowed"
+            >
+              Save & Next
+            </button>
+          )} */}
           <button
             type="submit"
+            onClick={() => setValue('submitType', 'OPEN')}
             disabled={isSubmitting || !customerDetails}
             className="flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-pink-600 text-white font-semibold hover:from-purple-600 hover:to-pink-700 transition-all shadow-lg shadow-purple-500/20 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed disabled:shadow-none"
           >
@@ -611,7 +641,8 @@ export default function AccountOpen() {
     noOfDue: '',
     dueAmount: '',
     previousCustomerAcNo: '',
-    collectionOrderNo: ''
+    collectionOrderNo: '',
+    submitType: 'OPEN'
   };
 
   const handleSubmit = async (data, methods) => {
@@ -634,7 +665,39 @@ export default function AccountOpen() {
     try {
       await createLoanAccount(payload).unwrap();
       toast.success('Account opened successfully!');
-      methods.reset(defaultValues);
+
+      if (data.submitType === 'NEXT') {
+        const currentLineNo = data.lineNo;
+        const currentAccountType = data.accountType;
+        const currentOpenDate = data.openDate;
+
+        // Reset all fields except line number, account type, and open date
+        methods.reset({
+          accountType: currentAccountType,
+          customerId: '',
+          lineNo: currentLineNo,
+          openDate: currentOpenDate,
+          accountNo: '',
+          loanAmount: '',
+          interestAmount: '',
+          processingAmount: '',
+          noOfDue: '',
+          dueAmount: '',
+          previousCustomerAcNo: '',
+          collectionOrderNo: '',
+          submitType: 'NEXT'
+        });
+
+        // Focus cursor on Customer ID input field
+        setTimeout(() => {
+          const customerInput = document.querySelector('input[name="customerId"]');
+          if (customerInput) {
+            customerInput.focus();
+          }
+        }, 100);
+      } else {
+        methods.reset(defaultValues);
+      }
     } catch (err) {
       toast.error(err?.data?.message || 'Failed to open account.');
     }

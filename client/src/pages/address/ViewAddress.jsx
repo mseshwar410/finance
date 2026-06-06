@@ -66,7 +66,7 @@ export default function ViewAddress() {
               </div>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">
-                  {address.title ? `${address.title} ` : ''}{address.middleName} {address.surname || ''}
+                  {[address.title, address.middleName, address.surname].filter(Boolean).join(' ')}
                 </h1>
                 <p className="text-slate-500 text-[11px] sm:text-xs">Customer ID: {address.custId || address.id}</p>
               </div>

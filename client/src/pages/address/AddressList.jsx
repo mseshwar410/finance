@@ -30,7 +30,7 @@ export default function AddressList() {
   const formattedData = useMemo(() => {
     return addresses.map(item => ({
       id: item.id,
-      name: `${item.title ? item.title + ' ' : ''}${item.middleName} ${item.surname}`,
+      name: [item.title, item.middleName, item.surname].filter(Boolean).join(' '),
       mobile: item.mobileNumber,
       address: item.address,
       area: item.area,

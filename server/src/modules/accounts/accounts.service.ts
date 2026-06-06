@@ -53,7 +53,8 @@ export class AccountsService {
                 status: 'ACTIVE'
             },
             include: {
-                customer: true
+                customer: true,
+                collections: true
             }
         });
 
@@ -61,8 +62,13 @@ export class AccountsService {
             throw new NotFoundException('Account Number not found.');
         }
 
+        const collections = account.collections || [];
+        const paidAmount = collections.reduce((sum, col) => sum + col.collectedAmount, 0);
+        const paidDues = collections.filter(col => col.collectedAmount > 0).length;
+
         return {
             id: account.id,
+            accountNo: account.accountNo,
             customerCode: account.customerCode,
             customerName: account.customer.name,
             address: account.customer.address,
@@ -75,8 +81,84 @@ export class AccountsService {
             noOfDue: account.noOfDue,
             dueAmount: account.dueAmount,
             collectionOrderNo: account.collectionOrderNo,
-            previousCustomerAcNo: account.previousCustomerAcNo
+            previousCustomerAcNo: account.previousCustomerAcNo,
+            paidAmount,
+            paidDues,
+            status: account.status,
+            openDate: account.openDate
         };
+    }
+
+    async closeAccount(clientId: number, accountId: number) {
+        const account = await this.prisma.loanAccount.findFirst({
+            where: {
+                id: accountId,
+                clientId,
+                status: 'ACTIVE'
+            }
+        });
+
+        if (!account) {
+            throw new NotFoundException('Active account not found.');
+        }
+
+        return this.prisma.loanAccount.update({
+            where: { id: accountId },
+            data: { status: 'CLOSED' }
+        });
+    }
+
+    async searchDetails(clientId: number, type: string, query: string) {
+        let whereClause: any = { clientId };
+
+        if (type === 'accountNo') {
+            whereClause.accountNo = { contains: query };
+        } else if (type === 'customerId') {
+            whereClause.customerCode = { contains: query };
+        } else if (type === 'mobileNumber') {
+            whereClause.customer = {
+                phone: { contains: query }
+            };
+        } else {
+            throw new BadRequestException('Invalid search type');
+        }
+
+        const accounts = await this.prisma.loanAccount.findMany({
+            where: whereClause,
+            include: {
+                customer: true,
+                collections: true
+            },
+            orderBy: {
+                createdAt: 'desc'
+            }
+        });
+
+        return accounts.map(account => {
+            const collections = (account as any).collections || [];
+            const paidAmount = collections.reduce((sum, col) => sum + col.collectedAmount, 0);
+            const paidDues = collections.filter(col => col.collectedAmount > 0).length;
+            const totalLoan = account.loanAmount + account.interestAmount;
+            const balance = totalLoan - paidAmount;
+
+            return {
+                id: account.id,
+                accountNo: account.accountNo,
+                customerCode: account.customerCode,
+                customerName: account.customer.name,
+                phone: account.customer.phone || 'N/A',
+                lineNumber: account.lineNumber,
+                loanAmount: account.loanAmount,
+                interestAmount: account.interestAmount,
+                noOfDue: account.noOfDue,
+                dueAmount: account.dueAmount,
+                paidAmount,
+                paidDues,
+                balance,
+                status: account.status,
+                openDate: account.openDate
+            };
+        });
     }
 
     async create(clientId: number, data: CreateAccountDto) {
@@ -121,9 +203,13 @@ export class AccountsService {
         // 3. Determine accountNo
         let accountNo = '';
         if (data.accountType === 'NEW') {
-            // Prepend line number to the 3-digit padded entered account number
-            const paddedNo = data.enteredAccountNo.padStart(3, '0');
-            accountNo = `${data.lineNumber}${paddedNo}`;
+            const prefix = String(data.lineNumber);
+            if (data.enteredAccountNo.startsWith(prefix) && data.enteredAccountNo.length > prefix.length) {
+                accountNo = data.enteredAccountNo;
+            } else {
+                const paddedNo = data.enteredAccountNo.padStart(3, '0');
+                accountNo = `${data.lineNumber}${paddedNo}`;
+            }
         } else {
             // For renewal, use the entered account number directly
             accountNo = data.enteredAccountNo;
@@ -187,13 +273,18 @@ export class AccountsService {
                     status: 'ACTIVE'
                 }
             });
+        }, {
+            isolationLevel: 'Serializable'
         });
     }
 
-    async findAll(clientId: number, status?: string) {
+    async findAll(clientId: number, status?: string, lineNumber?: number) {
         const whereClause: any = { clientId };
         if (status) {
             whereClause.status = status;
+        }
+        if (lineNumber !== undefined && !isNaN(lineNumber)) {
+            whereClause.lineNumber = lineNumber;
         }
 
         return this.prisma.loanAccount.findMany({
@@ -201,9 +292,41 @@ export class AccountsService {
             include: {
                 customer: true
             },
-            orderBy: {
-                createdAt: 'desc'
+            orderBy: [
+                { collectionOrderNo: 'asc' },
+                { accountNo: 'asc' }
+            ]
+        });
+    }
+
+    async getNextAccountNumber(clientId: number, lineNumber: number) {
+        // Query only ACTIVE accounts on this line
+        const accounts = await this.prisma.loanAccount.findMany({
+            where: {
+                clientId,
+                lineNumber,
+                status: 'ACTIVE'
+            },
+            select: {
+                accountNo: true
             }
         });
+
+        const prefix = String(lineNumber);
+        let maxSuffix = 0;
+
+        for (const acc of accounts) {
+            if (acc.accountNo.startsWith(prefix)) {
+                const suffixStr = acc.accountNo.substring(prefix.length);
+                const suffixNum = Number.parseInt(suffixStr, 10);
+                if (!Number.isNaN(suffixNum) && suffixNum > maxSuffix) {
+                    maxSuffix = suffixNum;
+                }
+            }
+        }
+
+        const nextSuffixNum = maxSuffix + 1;
+        const nextAccountNo = `${prefix}${String(nextSuffixNum).padStart(3, '0')}`;
+        return nextAccountNo;
     }
 }

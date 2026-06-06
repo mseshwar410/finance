@@ -87,6 +87,7 @@ model Client {
   subscription Subscription?
   lines        Line[]
   loanAccounts LoanAccount[]
+  collections  Collection[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -223,16 +224,16 @@ enum SubStatus {
 }
 
 model LoanAccount {
-  id                   Int        @id @default(autoincrement())
+  id                   Int          @id @default(autoincrement())
   clientId             Int
-  client               Client     @relation(fields: [clientId], references: [id])
+  client               Client       @relation(fields: [clientId], references: [id])
   customerCode         String
-  customer             Customer   @relation(fields: [customerCode], references: [customerCode])
+  customer             Customer     @relation(fields: [customerCode], references: [customerCode])
   
-  accountType          String     // NEW, RENEWAL
+  accountType          String       // NEW, RENEWAL
   lineNumber           Int
   openDate             DateTime
-  accountNo            String     @unique
+  accountNo            String
   loanAmount           Float
   interestAmount       Float
   processingAmount     Float
@@ -240,13 +241,31 @@ model LoanAccount {
   dueAmount            Float
   previousCustomerAcNo String?
   collectionOrderNo    String?
-  status               LoanStatus @default(ACTIVE)
+  status               LoanStatus   @default(ACTIVE)
 
-  createdAt            DateTime   @default(now())
-  updatedAt            DateTime   @updatedAt
+  collections          Collection[]
 
-  @@unique([clientId, customerCode, lineNumber, accountNo])
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  @@index([clientId, accountNo])
   @@map("loan_accounts")
+}
+
+model Collection {
+  id               Int         @id @default(autoincrement())
+  clientId         Int
+  client           Client      @relation(fields: [clientId], references: [id])
+  loanAccountId    Int
+  loanAccount      LoanAccount @relation(fields: [loanAccountId], references: [id], onDelete: Cascade)
+  collectionDate   DateTime
+  collectionAmount Float
+  collectedAmount  Float
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([clientId, loanAccountId, collectionDate])
+  @@map("collections")
 }
 
 enum LoanStatus {
