@@ -5,7 +5,6 @@ import { AlertCircle, CheckCircle2, ChevronDown } from 'lucide-react';
 const SelectField = ({
   name,
   label,
-  placeholder = 'Select...',
   required = false,
   disabled = false,
   className = '',
@@ -51,7 +50,6 @@ const SelectField = ({
               : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
           } ${disabled ? 'bg-gray-100 cursor-not-allowed' : ''}`}
         >
-          <option value="" className='text-slate-800 '>{placeholder}</option>
           {options.map((option, index) => (
             <option className='text-slate-800 ' key={index} value={option.value || option}>
               {option.label || option}

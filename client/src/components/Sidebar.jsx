@@ -7,6 +7,7 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Coins,
 } from "lucide-react";
 
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -60,22 +61,24 @@ export default function Sidebar({ isMobile = false, onToggle }) {
     }`}>
 
       {/* Branding Header */}
-      <div className="flex-shrink-0 px-4 py-5 border-b border-gray-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+      <div className="flex-shrink-0 px-4 py-5 border-b border-slate-100/80 bg-white">
         <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
-          <div className="w-9 h-9 bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
-            <span className="text-white font-bold text-sm">L</span>
+          <div className="w-10 h-10 bg-blue-600/10 text-blue-600 rounded-xl flex items-center justify-center border border-blue-500/20 shadow-inner flex-shrink-0">
+            <Coins size={20} className="stroke-[2.5]" />
           </div>
           {!isCollapsed && (
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-800">{user.name} Panel</h2>
-              <p className="text-gray-600 text-xs">Welcome, {user.companyName}</p>
+            <div className="min-w-0 flex-1 pl-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-0.5">LMS Portal</span>
+              <h2 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider truncate">
+                {user.uniqueCode || user.companyName || 'RVE'}
+              </h2>
             </div>
           )}
           <Button
             variant="ghost"
             size="sm"
             onClick={handleToggle}
-            className="h-8 w-8 p-0 hover:bg-white/50 text-gray-600 flex-shrink-0 rounded-lg transition-all duration-200"
+            className="h-8 w-8 p-0 hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex-shrink-0 rounded-lg transition-all duration-200"
           >
             {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </Button>
@@ -219,14 +222,16 @@ export default function Sidebar({ isMobile = false, onToggle }) {
       <SheetContent side="left" className="w-80 bg-white text-gray-800 p-0 flex flex-col border-r border-gray-200">
 
         {/* Header */}
-        <div className="flex-shrink-0 px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+        <div className="flex-shrink-0 px-6 py-5 border-b border-slate-100/80 bg-white">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
-              <span className="text-white font-bold text-sm">L</span>
+            <div className="w-10 h-10 bg-blue-600/10 text-blue-600 rounded-xl flex items-center justify-center border border-blue-500/20 shadow-inner flex-shrink-0">
+              <Coins size={20} className="stroke-[2.5]" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-800">{user.name} Panel</h2>
-              <p className="text-gray-600 text-sm">Welcome, {user.companyName}</p>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-0.5">LMS Portal</span>
+              <h2 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">
+                {user.uniqueCode || user.companyName || 'RVE'}
+              </h2>
             </div>
           </div>
         </div>

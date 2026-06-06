@@ -6,6 +6,7 @@ import { ClientsModule } from './modules/clients/clients.module';
 import { LoginModule } from './modules/login/login.module';
 import { RoleModule } from './modules/roles/roles.module';
 import { LinesModule } from './modules/lines/lines.module';
+import { AccountsModule } from './modules/accounts/accounts.module';
 
 @Module({
     imports: [
@@ -15,6 +16,7 @@ import { LinesModule } from './modules/lines/lines.module';
         ClientsModule,
         AddNewAddressModule,
         LinesModule,
+        AccountsModule,
         ClsModule.forRoot({
             global: true,
             middleware: { mount: true }

@@ -44,7 +44,7 @@ export default function LineOpen() {
     try {
       const resData = await createLine(payload).unwrap();
 
-      toast.success(`Line created successfully! Line Number: ${resData.lineNumber}`);
+      toast.success(`Line created successfully! Line Number: ${resData?.data?.lineNumber}`);
       setLineName('');
       // Fetch next line number again for subsequent entries
       refetch();

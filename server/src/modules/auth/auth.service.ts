@@ -55,8 +55,15 @@ export class AuthService {
             role = 'super_admin';
         }
 
+        let uniqueCode = null;
+        let companyName = null;
+        if (superAdmin.clients.length > 0) {
+            uniqueCode = superAdmin.clients[0].uniqueCode;
+            companyName = superAdmin.clients[0].name;
+        }
+
         // Generate tokens
-        const payload = { sub: superAdmin.id, email: superAdmin.email, role };
+        const payload = { sub: superAdmin.id, email: superAdmin.email, role, uniqueCode, companyName };
         const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
         const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
 
@@ -250,7 +257,14 @@ export class AuthService {
                 role = 'super_admin';
             }
 
-            const newPayload = { sub: superAdmin.id, email: superAdmin.email, role };
+            let uniqueCode = null;
+            let companyName = null;
+            if (superAdmin.clients.length > 0) {
+                uniqueCode = superAdmin.clients[0].uniqueCode;
+                companyName = superAdmin.clients[0].name;
+            }
+
+            const newPayload = { sub: superAdmin.id, email: superAdmin.email, role, uniqueCode, companyName };
             const accessToken = this.jwtService.sign(newPayload, { expiresIn: '1h' });
             const newRefreshToken = this.jwtService.sign(newPayload, { expiresIn: '7d' });
 

@@ -124,6 +124,8 @@ export const AuthProvider = ({ children }) => {
           email: payload.email,
           role: payload.role,
           name: payload.email.split('@')[0], // Temporary name from email
+          uniqueCode: payload.uniqueCode,
+          companyName: payload.companyName || payload.clientName,
         };
 
         // Save only access token (refresh token is in HTTP-only cookie)

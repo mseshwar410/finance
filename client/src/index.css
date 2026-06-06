@@ -338,3 +338,14 @@ body {
   background: var(--accent-primary);
   color: white;
 }
+
+/* Hide spin-button arrows in all browsers */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type=number] {
+  -moz-appearance: textfield;
+}

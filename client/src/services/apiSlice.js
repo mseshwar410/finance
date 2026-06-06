@@ -65,7 +65,7 @@ const customBaseQuery = async (args, api, extraOptions) => {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: customBaseQuery,
-  tagTypes: ['Address', 'Line', 'Client', 'ClientStats'],
+  tagTypes: ['Address', 'Line', 'Client', 'ClientStats', 'LoanAccount'],
   endpoints: (builder) => ({
     // Auth endpoints
     login: builder.mutation({
@@ -158,6 +158,28 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
     }),
+
+    // Loan Account endpoints
+    checkCustomer: builder.query({
+      query: (customerCode) => `/accounts/check-customer/${customerCode}`,
+      keepUnusedDataFor: 0,
+    }),
+    searchAccountByNumber: builder.query({
+      query: (accountNo) => `/accounts/search?accountNo=${accountNo}`,
+      keepUnusedDataFor: 0,
+    }),
+    getAccounts: builder.query({
+      query: (status) => status ? `/accounts?status=${status}` : '/accounts',
+      providesTags: ['LoanAccount'],
+    }),
+    createLoanAccount: builder.mutation({
+      query: (body) => ({
+        url: '/accounts',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['LoanAccount', 'Line'],
+    }),
   }),
 });
 
@@ -177,4 +199,10 @@ export const {
   useCreateClientMutation,
   useToggleClientStatusMutation,
   useImpersonateClientMutation,
+  useCheckCustomerQuery,
+  useLazyCheckCustomerQuery,
+  useSearchAccountByNumberQuery,
+  useLazySearchAccountByNumberQuery,
+  useCreateLoanAccountMutation,
+  useGetAccountsQuery,
 } = apiSlice;

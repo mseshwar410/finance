@@ -1,0 +1,257 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = "mysql://root:Pass@123@localhost:3306/ak_dev"
+}
+
+// *******************************************************************************************
+
+model Role {
+  id           String   @id @default(cuid())
+  name         String   @unique(map: "uk_role_name") @db.VarChar(100)
+  code         String   @unique(map: "uk_role_code") @db.VarChar(50)
+  description  String?  @db.VarChar(255)
+  isSystemRole Boolean  @default(false) @map("is_system_role")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  superAdmins     SuperAdmin[]
+  clients         Client[]
+  rolePermissions RolePermission[]
+
+  @@index([code], map: "idx_role_code")
+  @@index([name], map: "idx_role_name")
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  name        String   @unique(map: "uk_perm_name") @db.VarChar(100)
+  description String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rolePermissions RolePermission[]
+
+  @@index([name], map: "idx_perm_name")
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "fk_role_perm_role")
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade, map: "fk_role_perm_perm")
+
+  @@id([roleId, permissionId])
+  @@index([createdAt], map: "idx_rperm_created")
+  @@map("role_permissions")
+}
+
+model SuperAdmin {
+  id       Int     @id @default(autoincrement())
+  name     String
+  email    String  @unique
+  phone    String? @unique
+  password String
+  roleId   String?
+
+  role    Role?    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  clients Client[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Client {
+  id           Int        @id @default(autoincrement())
+  superAdminId Int
+  superAdmin   SuperAdmin @relation(fields: [superAdminId], references: [id])
+  roleId       String?
+  role         Role?      @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  name  String
+  email String  @unique
+  phone String?
+
+  uniqueCode String @unique // Example: RVE
+  status     Status @default(ACTIVE)
+
+  customers    Customer[]
+  addresses    Address[]
+  subscription Subscription?
+  lines        Line[]
+  loanAccounts LoanAccount[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Customer {
+  id           Int    @id @default(autoincrement())
+  customerCode String @unique // RVE0001, RVE0002
+
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id])
+
+  name  String
+  email String?
+  phone String?
+
+  aadhaar String? @unique
+  pan     String? @unique
+
+  creditLimit Float?
+  creditScore Int? // optional score
+
+  area    String?
+  line    String?
+  address String?
+  pincode String?
+  upi     String?
+
+  status Status @default(ACTIVE)
+
+  documents    Document[]
+  loanAccounts LoanAccount[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Document {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  docName   String // Example: Ration Card, Driving License, Voter ID
+  docNumber String? // Document number
+  docUrl    String? // File upload URL
+
+  uploadedAt DateTime @default(now())
+}
+
+model Subscription {
+  id Int @id @default(autoincrement())
+
+  clientId Int    @unique
+  client   Client @relation(fields: [clientId], references: [id])
+
+  planName  String // Basic, Pro, Enterprise
+  amount    Float
+  startDate DateTime
+  endDate   DateTime?
+  status    SubStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Address {
+  id            String  @id @db.VarChar(50)
+  title         String? @db.VarChar(10)
+  middleName    String  @db.VarChar(100)
+  surname       String? @db.VarChar(100)
+  fatherTitle   String? @db.VarChar(10)
+  dob           String? @db.VarChar(100)
+  aadhaar       String? @db.VarChar(20)
+  address       String  @db.Text
+  area          String  @db.VarChar(100)
+  district      String? @db.VarChar(100)
+  state         String? @db.VarChar(100)
+  city          String? @db.VarChar(100)
+  taluk         String? @db.VarChar(100)
+  pincode       String  @db.VarChar(20)
+  mobileNumber  String  @db.VarChar(20)
+  phoneNumber   String? @db.VarChar(20)
+  faxNumber     String? @db.VarChar(20)
+  idProof1      String? @db.VarChar(100)
+  idProof2      String? @db.VarChar(100)
+  addressProof1 String? @db.VarChar(100)
+  addressProof2 String? @db.VarChar(100)
+  shopType      String? @db.VarChar(100)
+  shopName      String? @db.VarChar(100)
+  custId        String? @db.VarChar(50)
+  creditLimit   Float
+  intByCustomer String? @db.VarChar(100)
+  intByEmployee String? @db.VarChar(100)
+  status        String  @default("Active") @db.VarChar(20)
+
+  clientId Int?
+  client   Client? @relation(fields: [clientId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("addresses")
+}
+
+model Line {
+  id       Int    @id @default(autoincrement())
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id])
+
+  lineNumber    Int // 1, 2, 3... scoped per clientId
+  lineName      String   @db.VarChar(150)
+  lineOpenDate  DateTime
+  lineType      String   @db.VarChar(50) // Daily, Weekly, Monthly
+  lineEntryType String   @db.VarChar(50) // New, Old
+  thittamType   String   @db.VarChar(150) // thittam scheme type
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([clientId, lineNumber])
+  @@map("lines")
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+enum SubStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+  TRIAL
+}
+
+model LoanAccount {
+  id                   Int        @id @default(autoincrement())
+  clientId             Int
+  client               Client     @relation(fields: [clientId], references: [id])
+  customerCode         String
+  customer             Customer   @relation(fields: [customerCode], references: [customerCode])
+  
+  accountType          String     // NEW, RENEWAL
+  lineNumber           Int
+  openDate             DateTime
+  accountNo            String     @unique
+  loanAmount           Float
+  interestAmount       Float
+  processingAmount     Float
+  noOfDue              Int
+  dueAmount            Float
+  previousCustomerAcNo String?
+  collectionOrderNo    String?
+  status               LoanStatus @default(ACTIVE)
+
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  @@unique([clientId, customerCode, lineNumber, accountNo])
+  @@map("loan_accounts")
+}
+
+enum LoanStatus {
+  ACTIVE
+  CLOSED
+  DEFAULTED
+  RENEWED
+}
