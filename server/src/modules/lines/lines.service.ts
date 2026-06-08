@@ -28,7 +28,7 @@ export class LinesService {
         });
     }
 
-    async create(clientId: number, data: CreateLineDto) {
+    async create(clientId: number, data: CreateLineDto, superAdminId?: number) {
         // Calculate the next line number dynamically if not specified or to prevent conflicts
         const nextLineNumber = await this.getNextLineNumber(clientId);
 
@@ -40,7 +40,9 @@ export class LinesService {
                 lineOpenDate: new Date(data.lineOpenDate),
                 lineType: data.lineType,
                 lineEntryType: data.lineEntryType,
-                thittamType: data.thittamType
+                thittamType: data.thittamType,
+                createdBy: superAdminId ?? null,
+                updatedBy: superAdminId ?? null
             }
         });
     }

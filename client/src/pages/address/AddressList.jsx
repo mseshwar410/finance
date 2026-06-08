@@ -5,14 +5,9 @@ import {
   Search,
   Edit,
   Eye,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   MapPin,
   Phone,
   User,
-  MoreHorizontal,
   Filter
 } from 'lucide-react';
 import { useGetAddressesQuery } from '~services/apiSlice';
@@ -20,8 +15,6 @@ import { useGetAddressesQuery } from '~services/apiSlice';
 export default function AddressList() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(10);
   const [sortConfig, setSortConfig] = useState({ key: 'customerId', direction: 'asc' });
 
   const { data: addressesResponse, isLoading, error } = useGetAddressesQuery();
@@ -66,20 +59,11 @@ export default function AddressList() {
     return filtered;
   }, [searchTerm, sortConfig, formattedData]);
 
-  // Pagination
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedData = filteredData.slice(startIndex, startIndex + itemsPerPage);
-
   const handleSort = (key) => {
     setSortConfig(prev => ({
       key,
       direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
     }));
-  };
-
-  const handlePageChange = (page) => {
-    setCurrentPage(page);
   };
 
   const handleEdit = (id) => {
@@ -158,7 +142,7 @@ export default function AddressList() {
 
         {/* Mobile Card Layout (sm and below) */}
         <div className="block sm:hidden">
-          {paginatedData.length === 0 ? (
+          {filteredData.length === 0 ? (
             <div className="text-center py-12">
               <MapPin className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-2 text-sm font-medium text-gray-900">No addresses found</h3>
@@ -167,71 +151,71 @@ export default function AddressList() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {paginatedData.map((item) => (
-            <div key={item.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <User className="text-blue-600" size={18} />
+            <div className="space-y-3 min-h-[300px] max-h-[calc(100vh-240px)] overflow-y-auto pb-4 pr-1">
+              {filteredData.map((item) => (
+                <div key={item.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <User className="text-blue-600" size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-gray-900 truncate">{item.name}</div>
+                        <div className="text-xs text-gray-500">{item.customerId}</div>
+                      </div>
+                    </div>
+                    <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full flex-shrink-0 ${
+                      item.status === 'Active'
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-red-100 text-red-800'
+                    }`}>
+                      {item.status}
+                    </span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-gray-900 truncate">{item.name}</div>
-                    <div className="text-xs text-gray-500">{item.customerId}</div>
-                  </div>
-                </div>
-                <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full flex-shrink-0 ${
-                  item.status === 'Active'
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
-                }`}>
-                  {item.status}
-                </span>
-              </div>
 
-              <div className="space-y-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <Phone className="text-gray-400 flex-shrink-0" size={14} />
-                  <span className="text-sm text-gray-900">{item.mobile}</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <MapPin className="text-gray-400 flex-shrink-0 mt-0.5" size={14} />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm text-gray-900 break-words">{item.address}</div>
-                    <div className="text-xs text-gray-500 mt-1">
-                      {item.city}, {item.state} - {item.pincode}
+                  <div className="space-y-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <Phone className="text-gray-400 flex-shrink-0" size={14} />
+                      <span className="text-sm text-gray-900">{item.mobile}</span>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <MapPin className="text-gray-400 flex-shrink-0 mt-0.5" size={14} />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm text-gray-900 break-words">{item.address}</div>
+                        <div className="text-xs text-gray-500 mt-1">
+                          {item.city}, {item.state} - {item.pincode}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
 
-              <div className="flex items-center justify-end gap-1 pt-2 border-t border-gray-100">
-                <button
-                  onClick={() => handleView(item.id)}
-                  className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200"
-                  title="View Details"
-                >
-                  <Eye size={16} />
-                </button>
-                <button
-                  onClick={() => handleEdit(item.id)}
-                  className="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-all duration-200"
-                  title="Edit Address"
-                >
-                  <Edit size={16} />
-                </button>
-              </div>
-            </div>
-          ))}
+                  <div className="flex items-center justify-end gap-1 pt-2 border-t border-gray-100">
+                    <button
+                      onClick={() => handleView(item.id)}
+                      className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200"
+                      title="View Details"
+                    >
+                      <Eye size={16} />
+                    </button>
+                    <button
+                      onClick={() => handleEdit(item.id)}
+                      className="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-all duration-200"
+                      title="Edit Address"
+                    >
+                      <Edit size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
 
         {/* Table Layout (sm and above) */}
         <div className="hidden sm:block bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto min-h-[300px] max-h-[calc(100vh-280px)] overflow-y-auto">
             <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
+              <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10 shadow-[0_1px_0_0_rgba(226,232,240,1)]">
                 <tr>
                   <th
                     className="px-4 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors duration-200"
@@ -284,7 +268,7 @@ export default function AddressList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {paginatedData.map((item) => (
+                {filteredData.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50 transition-colors duration-200">
                     <td className="px-4 py-4 whitespace-nowrap">
                       <span className="text-xs font-bold text-slate-800 font-mono bg-slate-100 px-2 py-1 rounded border border-slate-200">
@@ -349,103 +333,13 @@ export default function AddressList() {
           </div>
 
           {/* Empty State - Table Layout */}
-          {paginatedData.length === 0 && (
+          {filteredData.length === 0 && (
             <div className="text-center py-12">
               <MapPin className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-2 text-sm font-medium text-gray-900">No addresses found</h3>
               <p className="mt-1 text-sm text-gray-500">
                 {searchTerm ? 'Try adjusting your search terms.' : 'Get started by adding a new address.'}
               </p>
-            </div>
-          )}
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="bg-white px-3 py-3 border-t border-gray-200 sm:px-6">
-              {/* Mobile Layout (sm and below) */}
-              <div className="block sm:hidden space-y-3">
-                <div className="text-center text-xs text-gray-700">
-                  {startIndex + 1}-{Math.min(startIndex + itemsPerPage, filteredData.length)} of {filteredData.length}
-                </div>
-                <div className="flex items-center justify-center gap-1">
-                  <button
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className="flex items-center justify-center w-8 h-8 rounded-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-
-                  <span className="px-2 py-1 text-sm font-medium text-gray-900">
-                    {currentPage} of {totalPages}
-                  </span>
-
-                  <button
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className="flex items-center justify-center w-8 h-8 rounded-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Desktop/Tablet Layout (sm and above) */}
-              <div className="hidden sm:flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, filteredData.length)} of {filteredData.length} results
-                </div>
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => handlePageChange(1)}
-                    disabled={currentPage === 1}
-                    className="relative inline-flex items-center px-2 py-2 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronsLeft size={16} />
-                  </button>
-                  <button
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className="relative inline-flex items-center px-2 py-2 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-
-                  {/* Page Numbers */}
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    const pageNum = Math.max(1, Math.min(totalPages - 4, currentPage - 2)) + i;
-                    if (pageNum > totalPages) return null;
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => handlePageChange(pageNum)}
-                        className={`relative inline-flex items-center px-3 py-2 rounded-md border text-sm font-medium ${
-                          currentPage === pageNum
-                            ? 'border-blue-500 bg-blue-50 text-blue-600'
-                            : 'border-gray-300 bg-white text-gray-500 hover:bg-gray-50'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-
-                  <button
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className="relative inline-flex items-center px-2 py-2 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                  <button
-                    onClick={() => handlePageChange(totalPages)}
-                    disabled={currentPage === totalPages}
-                    className="relative inline-flex items-center px-2 py-2 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronsRight size={16} />
-                  </button>
-                </div>
-              </div>
             </div>
           )}
         </div>

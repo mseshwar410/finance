@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -13,18 +13,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ReceiptText,
-  User,
   MapPin,
-  TrendingUp,
   Calendar,
   Hash,
   CreditCard,
   Wallet,
   Activity,
-  X,
-  Clock,
-  CheckCircle2,
-  AlertCircle
+  TrendingUp
 } from 'lucide-react';
 import {
   useLazySearchAccountByNumberQuery,
@@ -35,91 +30,23 @@ import {
   useSaveCollectionEntryMutation
 } from '~services/apiSlice';
 
+// Modular child components
+import { FieldWrapper, inputClass, datePickerSx } from './components/Shared';
+import { isValidAccountNo, getAccountNoRangeErrorMessage } from '../../utils/accountNoValidator';
+import HistoryModal from './components/HistoryModal';
+import LoanSummary from './components/LoanSummary';
+import CurrentCollectionPanel from './components/CurrentCollectionPanel';
+import { LineSelect } from '~components/forms';
+
 dayjs.extend(customParseFormat);
-
-// ─────────────────────────────── sub-components ───────────────────────────────
-
-function InfoRow({ label, value, accent = false, large = false }) {
-  return (
-    <div className="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
-      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</span>
-      <span className={`font-bold ${large ? 'text-base' : 'text-sm'} ${accent ? 'text-emerald-600' : 'text-slate-800'}`}>
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function FieldWrapper({ label, icon: Icon, required, error, children }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-        {Icon && <Icon className="text-slate-400" size={13} />}
-        <span>{label}</span>
-        {required && <span className="text-red-500">*</span>}
-      </label>
-      {children}
-      {error && (
-        <p className="text-xs text-red-500 flex items-center gap-1 mt-0.5">
-          <span>⚠</span> {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-const inputClass = (error, disabled = false) =>
-  `w-full px-4 py-3 rounded-xl border text-slate-800 text-sm transition-all duration-200 outline-none focus:ring-2 focus:border-transparent ${
-    disabled
-      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed select-none'
-      : error
-      ? 'border-red-300 bg-red-50 focus:ring-red-400'
-      : 'border-slate-300 bg-white focus:ring-blue-500'
-  }`;
-
-const datePickerSx = (error, disabled = false) => ({
-  '& .MuiOutlinedInput-root': {
-    borderRadius: '12px',
-    height: '48px',
-    fontFamily: 'inherit',
-    backgroundColor: disabled ? '#f8fafc' : error ? '#fef2f2' : '#ffffff',
-    transition: 'all 200ms ease',
-    '& fieldset': {
-      borderColor: error ? '#fca5a5' : '#cbd5e1',
-      borderRadius: '12px',
-      transition: 'all 200ms ease',
-    },
-    '&:hover fieldset': { borderColor: error ? '#ef4444' : '#3b82f6' },
-    '&.Mui-focused': {
-      boxShadow: error
-        ? '0 0 0 2px rgba(239,68,68,0.4)'
-        : '0 0 0 2px rgba(59,130,246,0.4)',
-    },
-    '&.Mui-focused fieldset': {
-      borderColor: error ? '#ef4444' : 'transparent',
-      borderWidth: '1px',
-    },
-  },
-  '& .MuiInputBase-input': {
-    padding: '12px 16px',
-    fontSize: '0.875rem',
-    color: disabled ? '#94a3b8' : '#1e293b',
-    fontFamily: 'inherit',
-  },
-  '& .MuiInputAdornment-root .MuiIconButton-root': {
-    color: '#64748b',
-    padding: '4px',
-    marginRight: '4px',
-    '&:hover': { backgroundColor: 'transparent' },
-  },
-});
-
-// ─────────────────────────────── main page ────────────────────────────────────
 
 export default function CollectionEntry() {
   const navigate = useNavigate();
   const [triggerSearch, { isFetching: isSearching }] = useLazySearchAccountByNumberQuery();
   const { data: dbLines } = useGetLinesQuery();
+
+  const saveBtnRef = useRef(null);
+  const accountInputRef = useRef(null);
 
   // ── form state ──
   const [lineNo, setLineNo] = useState('');
@@ -127,10 +54,14 @@ export default function CollectionEntry() {
   const [collectionDate, setCollectionDate] = useState(dayjs());
   const [collectionAmount, setCollectionAmount] = useState('');
   const [collectedAmount, setCollectedAmount] = useState('0.00');
+  const [paymentMode, setPaymentMode] = useState('CASH');
 
   // ── read-only loan details & history ──
   const [accountDetails, setAccountDetails] = useState(null);
   const [errors, setErrors] = useState({});
+
+  // ── panel state ──
+  const [showCurColPanel, setShowCurColPanel] = useState(false);
 
   // ── queries for navigation and history ──
   const { data: activeAccountsData } = useGetAccountsQuery(
@@ -150,16 +81,21 @@ export default function CollectionEntry() {
 
   // ── modals state ──
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
-  const [isCurColModalOpen, setIsCurColModalOpen] = useState(false);
 
   // Parse lines for dropdown
   const rawLines = dbLines?.data || dbLines;
   const lineOptions = Array.isArray(rawLines)
     ? rawLines.map((l) => ({
         value: String(l.lineNumber),
-        label: `${l.lineName} (Line ${l.lineNumber})`,
+        label: `${l.lineName} (${l.lineNumber})`,
       }))
     : [];
+  // Default set first line option when options load
+  useEffect(() => {
+    if (lineOptions.length > 0 && !lineNo) {
+      setLineNo(lineOptions[0].value);
+    }
+  }, [lineOptions, lineNo]);
 
   // Parse active accounts for line
   const activeAccounts = Array.isArray(activeAccountsData?.data || activeAccountsData)
@@ -179,6 +115,13 @@ export default function CollectionEntry() {
     if (!dateStr) return '—';
     return dayjs(dateStr).format('DD/MM/YYYY');
   };
+
+  // ── Fetch today's collection automatically when date changes, only if the panel is open ──
+  useEffect(() => {
+    if (collectionDate && showCurColPanel) {
+      triggerCurCol(collectionDate.format('YYYY-MM-DD'));
+    }
+  }, [collectionDate, showCurColPanel, triggerCurCol]);
 
   // ── Look up collection on selected date ──
   const updateCollectedAmountForSelectedDate = useCallback((list, selectedDate) => {
@@ -211,13 +154,39 @@ export default function CollectionEntry() {
     try {
       const raw = await triggerSearch(fullAccNo).unwrap();
       const res = raw?.data || raw;
+
+      if (res.status !== 'ACTIVE') {
+        setAccountDetails(null);
+        setCollectionAmount('');
+        setErrors((p) => ({
+          ...p,
+          accountNo: 'Account is not active.',
+        }));
+        if (!skipToast) {
+          toast.error('Account is not active.');
+        }
+        return null;
+      }
+
+      if (res.lineNumber !== parseInt(lineNo, 10)) {
+        setAccountDetails(null);
+        setCollectionAmount('');
+        setErrors((p) => ({
+          ...p,
+          accountNo: `Account belongs to Line ${res.lineNumber}, not Line ${lineNo}.`,
+        }));
+        if (!skipToast) {
+          toast.error(`Account belongs to Line ${res.lineNumber}, not Line ${lineNo}.`);
+        }
+        return null;
+      }
+
       setAccountDetails(res);
       setCollectionAmount(String(res.dueAmount));
       setErrors((p) => ({ ...p, accountNo: undefined }));
 
-      if (res.accountNo && lineNo) {
-        const suffix = res.accountNo.substring(lineNo.length);
-        setAccountNoSuffix(suffix);
+      if (res.accountNo) {
+        setAccountNoSuffix(res.accountNo);
       }
       
       // Fetch this account's collections history
@@ -226,6 +195,7 @@ export default function CollectionEntry() {
       if (!skipToast) {
         toast.success(`Account ${fullAccNo} loaded successfully!`);
       }
+      return res;
     } catch (err) {
       setAccountDetails(null);
       setCollectionAmount('');
@@ -236,6 +206,7 @@ export default function CollectionEntry() {
       if (!skipToast) {
         toast.error('Account not found.');
       }
+      return null;
     }
   }, [triggerSearch, triggerHistory, lineNo]);
 
@@ -243,17 +214,22 @@ export default function CollectionEntry() {
   const handleAccountSearch = useCallback(() => {
     if (!lineNo) {
       setErrors((p) => ({ ...p, lineNo: 'Select Line No first' }));
-      return;
+      return Promise.resolve(null);
     }
     if (!accountNoSuffix) {
-      if (accountNoSuffix === '') {
-        setErrors((p) => ({ ...p, accountNo: 'Required' }));
-      }
-      return;
+      setErrors((p) => ({ ...p, accountNo: 'Required' }));
+      return Promise.resolve(null);
     }
-    // format search code prefix (lineNo + 3-digit padded suffix)
-    const fullAccNo = `${lineNo}${accountNoSuffix.padStart(3, '0')}`;
-    loadAccount(fullAccNo);
+
+    if (!isValidAccountNo(lineNo, accountNoSuffix)) {
+      setErrors((p) => ({
+        ...p,
+        accountNo: getAccountNoRangeErrorMessage(lineNo)
+      }));
+      return Promise.resolve(null);
+    }
+
+    return loadAccount(accountNoSuffix);
   }, [lineNo, accountNoSuffix, loadAccount]);
 
   // ── handle Line Change ──
@@ -283,8 +259,12 @@ export default function CollectionEntry() {
     }
     const nextAccount = activeAccounts[nextIdx];
     if (nextAccount) {
-      setAccountNoSuffix(nextAccount.accountNo.substring(lineNo.length).replace(/^0+/, '') || '0');
+      setAccountNoSuffix(nextAccount.accountNo);
       loadAccount(nextAccount.accountNo, true);
+      setTimeout(() => {
+        accountInputRef.current?.focus();
+        accountInputRef.current?.select();
+      }, 50);
     }
   };
 
@@ -303,8 +283,12 @@ export default function CollectionEntry() {
     }
     const prevAccount = activeAccounts[prevIdx];
     if (prevAccount) {
-      setAccountNoSuffix(prevAccount.accountNo.substring(lineNo.length).replace(/^0+/, '') || '0');
+      setAccountNoSuffix(prevAccount.accountNo);
       loadAccount(prevAccount.accountNo, true);
+      setTimeout(() => {
+        accountInputRef.current?.focus();
+        accountInputRef.current?.select();
+      }, 50);
     }
   };
 
@@ -327,7 +311,8 @@ export default function CollectionEntry() {
         loanAccountId: accountDetails.id,
         collectionDate: collectionDate.format('YYYY-MM-DD'),
         collectionAmount: accountDetails.dueAmount,
-        collectedAmount: parseFloat(collectionAmount)
+        collectedAmount: parseFloat(collectionAmount),
+        paymentMode
       };
 
       const res = await saveCollection(payload).unwrap();
@@ -339,8 +324,9 @@ export default function CollectionEntry() {
         paidDues: res.paidDues
       }));
 
-      // Refresh account collections history
+      // Refresh account collections history and current day collections
       triggerHistory(accountDetails.id);
+      triggerCurCol(collectionDate.format('YYYY-MM-DD'));
 
       toast.success('Collection entry saved successfully!');
 
@@ -349,6 +335,11 @@ export default function CollectionEntry() {
         setTimeout(() => {
           handleNext();
         }, 800);
+      } else {
+        setTimeout(() => {
+          accountInputRef.current?.focus();
+          accountInputRef.current?.select();
+        }, 50);
       }
     } catch (err) {
       toast.error(err?.data?.message || 'Failed to save collection.');
@@ -362,15 +353,6 @@ export default function CollectionEntry() {
       return;
     }
     setIsHistoryModalOpen(true);
-  };
-
-  const handleOpenCurCol = () => {
-    if (!collectionDate) {
-      toast.error('Please select a collection date.');
-      return;
-    }
-    triggerCurCol(collectionDate.format('YYYY-MM-DD'));
-    setIsCurColModalOpen(true);
   };
 
   // ── formatting helpers ──
@@ -414,225 +396,184 @@ export default function CollectionEntry() {
             </div>
 
             <div className="p-4 sm:p-5">
-              {/* ── Two-column layout ── */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {/* ── LEFT: Input Fields ── */}
-                <div className="space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 border-b border-slate-100 pb-1.5">
-                    Collection Input
-                  </h3>
-                  
-                  {/* Line No */}
-                  <FieldWrapper label="Line No" icon={Hash} required error={errors.lineNo}>
-                    <select
-                      value={lineNo}
-                      onChange={handleLineChange}
-                      className={inputClass(errors.lineNo)}
-                    >
-                      <option value="">Select Line</option>
-                      {lineOptions.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  </FieldWrapper>
+              {/* ── Three-column layout ── */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                {/* ── COLUMN 1: Input Fields (spans 5 columns if panel open, otherwise 7) ── */}
+                <div className={`${showCurColPanel ? 'lg:col-span-5' : 'lg:col-span-7'} space-y-3 flex flex-col justify-between transition-all duration-300`}>
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 border-b border-slate-100 pb-1.5">
+                      Collection Input
+                    </h3>
+                    
+                    <div className="space-y-3 mt-3">
+                      {/* Line No */}
+                      <FieldWrapper label="Line No" icon={Hash} required error={errors.lineNo}>
+                        <LineSelect
+                          value={lineNo}
+                          onChange={handleLineChange}
+                          error={errors.lineNo}
+                          placeholder="Select Line"
+                        />
+                      </FieldWrapper>
 
-                  {/* Account No */}
-                  <FieldWrapper label="Account No" icon={CreditCard} required error={errors.accountNo}>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={accountNoSuffix}
-                        placeholder={lineNo ? `Line ${lineNo} suffix (e.g. 19)` : "Select Line No first"}
-                        disabled={!lineNo}
-                        onChange={(e) => {
-                          setAccountNoSuffix(e.target.value.replace(/\D/g, ''));
-                          setErrors((p) => ({ ...p, accountNo: undefined }));
-                          setAccountDetails(null);
-                        }}
-                        onBlur={handleAccountSearch}
-                        onKeyDown={(e) => e.key === 'Enter' && handleAccountSearch()}
-                        className={`${inputClass(errors.accountNo, !lineNo)} pr-12`}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAccountSearch}
-                        disabled={isSearching || !lineNo}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 transition-colors disabled:opacity-50"
-                      >
-                        <Search size={15} />
-                      </button>
-                    </div>
-                  </FieldWrapper>
-
-                  {/* Collection Date */}
-                  <FieldWrapper label="Collection Date" icon={Calendar} required error={errors.collectionDate}>
-                    <DatePicker
-                      value={collectionDate}
-                      format="DD/MM/YYYY"
-                      onChange={(v) => {
-                        setCollectionDate(v);
-                        setErrors((p) => ({ ...p, collectionDate: undefined }));
-                      }}
-                      slotProps={{
-                        textField: {
-                          size: 'small',
-                          fullWidth: true,
-                          error: !!errors.collectionDate,
-                          sx: datePickerSx(errors.collectionDate),
-                        },
-                      }}
-                    />
-                  </FieldWrapper>
-
-                  {/* Collection Amount (actual money collected, pre-filled with dueAmount, editable) */}
-                  <FieldWrapper label="Collection Amount (User can edit)" icon={Wallet} required error={errors.collectionAmount}>
-                    <input
-                      type="number"
-                      value={collectionAmount}
-                      placeholder="0.00"
-                      step="0.01"
-                      min="0"
-                      onChange={(e) => {
-                        setCollectionAmount(e.target.value);
-                        setErrors((p) => ({ ...p, collectionAmount: undefined }));
-                      }}
-                      onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
-                      onWheel={(e) => e.target.blur()}
-                      className={inputClass(errors.collectionAmount)}
-                    />
-                  </FieldWrapper>
-
-                  {/* Collected Amount (Read-only status for that date) */}
-                  <FieldWrapper label="Collected Amount (Existing on this Date)" icon={TrendingUp}>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        readOnly
-                        value={collectedAmount > 0 ? `₹${fmt(collectedAmount)}` : 'No entry for this date'}
-                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-default font-semibold"
-                      />
-                      {collectedAmount > 0 && (
-                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                          Paid
-                        </span>
-                      )}
-                    </div>
-                  </FieldWrapper>
-
-                  {/* Address (read-only) */}
-                  <FieldWrapper label="Address" icon={MapPin}>
-                    <textarea
-                      readOnly
-                      rows={3}
-                      value={accountDetails?.address || ''}
-                      placeholder="Address will appear after account is loaded..."
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-default resize-none"
-                    />
-                  </FieldWrapper>
-                </div>
-
-                {/* ── RIGHT: Loan Detail Summary ── */}
-                <div className="space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 border-b border-slate-100 pb-1.5">
-                    Loan Summary
-                  </h3>
-
-                  {accountDetails ? (
-                    <div className="space-y-2.5">
-                      {/* Total Loan, Paid Amount & Balance Amount banner */}
-                      <div className="bg-gradient-to-r flex justify-between from-blue-600 to-indigo-600 rounded-xl p-4 text-white shadow-sm space-y-3">
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-widest text-blue-100">Total Loan Amount</p>
-                          <p className="text-2xl font-extrabold mt-0.5">₹{fmt(totalLoan)}</p>
+                      {/* Account No */}
+                      <FieldWrapper label="Account No" icon={CreditCard} required error={errors.accountNo}>
+                        <div className="relative">
+                          <input
+                            ref={accountInputRef}
+                            type="text"
+                            value={accountNoSuffix}
+                            placeholder={lineNo ? `e.g. suffix (1) or full (${lineNo}001)` : "Select Line first"}
+                            disabled={!lineNo}
+                            onChange={(e) => {
+                              setAccountNoSuffix(e.target.value.replace(/\D/g, ''));
+                              setErrors((p) => ({ ...p, accountNo: undefined }));
+                              setAccountDetails(null);
+                            }}
+                            onBlur={handleAccountSearch}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleAccountSearch();
+                              } else if (e.key === 'Tab' && !e.shiftKey) {
+                                e.preventDefault();
+                                handleAccountSearch().then(() => {
+                                  setTimeout(() => {
+                                    saveBtnRef.current?.focus();
+                                  }, 100);
+                                });
+                              }
+                            }}
+                            className={`${inputClass(errors.accountNo, !lineNo)} pr-12`}
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAccountSearch}
+                            disabled={isSearching || !lineNo}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 transition-colors disabled:opacity-50"
+                          >
+                            <Search size={15} />
+                          </button>
                         </div>
-                        {/* <div className="grid grid-cols-2 gap-4 pt-2.5 border-t border-blue-500/40"> */}
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Paid Amount</p>
-                            <p className="text-base font-extrabold mt-0.5">₹{fmt(paidAmountVal)}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Balance Amount</p>
-                            <p className="text-base font-extrabold mt-0.5">₹{fmt(balanceVal)}</p>
-                          </div>
-                      
-                      </div>
+                      </FieldWrapper>
 
-                      {/* Detail grid */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-0.5">
-                        <InfoRow label="Loan Amount" value={`₹${fmt(accountDetails.loanAmount)}`} />
-                        <InfoRow label="Interest Amount" value={`₹${fmt(accountDetails.interestAmount)}`} />
+                      {/* Collection Date */}
+                      <FieldWrapper label="Collection Date" icon={Calendar} required error={errors.collectionDate}>
+                        <DatePicker
+                          value={collectionDate}
+                          format="DD/MM/YYYY"
+                          onChange={(v) => {
+                            setCollectionDate(v);
+                            setErrors((p) => ({ ...p, collectionDate: undefined }));
+                          }}
+                          slotProps={{
+                            textField: {
+                              size: 'small',
+                              fullWidth: true,
+                              error: !!errors.collectionDate,
+                              sx: datePickerSx(errors.collectionDate),
+                            },
+                          }}
+                        />
+                      </FieldWrapper>
 
-                        {/* Dates row */}
-                        <div className="grid grid-cols-2 gap-4 py-2 border-b border-slate-100">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Open Date</p>
-                            <p className="text-sm font-bold text-slate-800 mt-0.5">{formatDate(accountDetails.openDate)}</p>
-                          </div>
-                          <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Close Date</p>
-                            <p className="text-sm font-bold text-slate-800 mt-0.5">{closeDateStr}</p>
-                          </div>
-                        </div>
+                      {/* Collection Amount (actual money collected, pre-filled with dueAmount, editable) */}
+                      <FieldWrapper label="Collection Amount (User can edit)" icon={Wallet} required error={errors.collectionAmount}>
+                        <input
+                          type="number"
+                          value={collectionAmount}
+                          placeholder="0.00"
+                          step="0.01"
+                          min="0"
+                          onChange={(e) => {
+                            setCollectionAmount(e.target.value);
+                            setErrors((p) => ({ ...p, collectionAmount: undefined }));
+                          }}
+                          onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
+                          onWheel={(e) => e.target.blur()}
+                          className={inputClass(errors.collectionAmount)}
+                        />
+                      </FieldWrapper>
 
-                        {/* Dues Paid row */}
-                        <div className="py-2 border-b border-slate-100">
-                          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">No of Dues Paid</p>
-                          <div className="flex items-center gap-3">
-                            <div className="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden">
-                              <div
-                                className="h-2 bg-gradient-to-r from-emerald-400 to-teal-400 rounded-full transition-all"
-                                style={{
-                                  width: `${Math.min(
-                                    100,
-                                    ((accountDetails.paidDues ?? 0) / (accountDetails.noOfDue ?? 1)) * 100
-                                  )}%`,
-                                }}
-                              />
-                            </div>
-                            <span className="text-sm font-bold text-slate-700 whitespace-nowrap">
-                              {accountDetails.paidDues ?? 0} / {accountDetails.noOfDue ?? 0}
+                      {/* Payment Mode */}
+                      <FieldWrapper label="Payment Mode" icon={CreditCard} required error={errors.paymentMode}>
+                        <select
+                          value={paymentMode}
+                          onChange={(e) => {
+                            setPaymentMode(e.target.value);
+                            setErrors((p) => ({ ...p, paymentMode: undefined }));
+                          }}
+                          className={inputClass(errors.paymentMode)}
+                        >
+                          <option value="CASH">CASH</option>
+                          <option value="UPI">UPI</option>
+                          <option value="BANK">BANK</option>
+                        </select>
+                      </FieldWrapper>
+
+                      {/* Collected Amount (Read-only status for that date) */}
+                      <FieldWrapper label="Collected Amount (Existing on this Date)" icon={TrendingUp}>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            readOnly
+                            value={collectedAmount > 0 ? `₹${fmt(collectedAmount)}` : 'No entry for this date'}
+                            className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-default font-semibold"
+                          />
+                          {collectedAmount > 0 && (
+                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                              Paid
                             </span>
-                          </div>
+                          )}
                         </div>
+                      </FieldWrapper>
 
-                        {/* Col Prev/Next */}
-                        <div className="grid grid-cols-2 gap-4 pt-2">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">COL Order</p>
-                            <p className="text-sm font-bold text-slate-800 mt-0.5">{accountDetails.collectionOrderNo ?? '—'}</p>
-                          </div>
-                          <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Prev Acct</p>
-                            <p className="text-sm font-bold text-slate-800 mt-0.5">{accountDetails.previousCustomerAcNo ?? '—'}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Customer Info */}
-                      <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-                        <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5 mb-1.5">
-                          <User size={12} /> Customer
-                        </p>
-                        <p className="font-bold text-slate-800 text-sm">{accountDetails.customerName}</p>
-                        <p className="text-xs font-semibold text-emerald-800 mt-0.5">Customer ID: {accountDetails.customerCode}</p>
-                        {accountDetails.phone && (
-                          <p className="text-xs text-slate-500 mt-0.5">{accountDetails.phone}</p>
-                        )}
-                      </div>
+                      {/* Address (read-only) */}
+                      <FieldWrapper label="Address" icon={MapPin}>
+                        <textarea
+                          readOnly
+                          rows={2}
+                          value={accountDetails?.address || ''}
+                          placeholder="Address will appear after account is loaded..."
+                          className="w-full px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-default resize-none"
+                        />
+                      </FieldWrapper>
                     </div>
-                  ) : (
-                    /* Empty state */
-                    <div className="flex flex-col items-center justify-center h-80 rounded-xl border-2 border-dashed border-slate-200 text-center p-5">
-                      <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-3">
-                        <Search className="text-slate-400" size={22} />
-                      </div>
-                      <p className="font-semibold text-slate-600 text-sm">No Account Loaded</p>
-                      <p className="text-xs text-slate-400 mt-1 leading-relaxed max-w-sm">
-                        Select a Line No, enter the Account No suffix (e.g. 1) and press Enter or click the search button to load details.
-                      </p>
-                    </div>
-                  )}
+                  </div>
                 </div>
+
+                {/* ── COLUMN 2: Loan Detail Summary (spans 3 columns if panel open, otherwise 5) ── */}
+                <div className={`${showCurColPanel ? 'lg:col-span-3' : 'lg:col-span-5'} space-y-3 flex flex-col transition-all duration-300`}>
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 border-b border-slate-100 pb-1.5">
+                      Loan Summary
+                    </h3>
+                  </div>
+                  <div className="flex-1 mt-3">
+                    <LoanSummary
+                      accountDetails={accountDetails}
+                      totalLoan={totalLoan}
+                      paidAmountVal={paidAmountVal}
+                      balanceVal={balanceVal}
+                      formatDate={formatDate}
+                      closeDateStr={closeDateStr}
+                      fmt={fmt}
+                    />
+                  </div>
+                </div>
+
+                {/* ── COLUMN 3 (RIGHT): Current Collection Inline Panel (spans 4 columns, renders only if open) ── */}
+                {showCurColPanel && (
+                  <div className="lg:col-span-4 space-y-3 flex flex-col animate-in slide-in-from-right duration-300">
+                    <div className="flex-1">
+                      <CurrentCollectionPanel
+                        isFetching={isFetchingCurCol}
+                        curColData={curColData}
+                        collectionDate={collectionDate}
+                        fmt={fmt}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* ── Action Buttons ── */}
@@ -644,7 +585,7 @@ export default function CollectionEntry() {
                       type="button"
                       onClick={handlePrev}
                       disabled={!lineNo || activeAccounts.length === 0}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <ChevronLeft size={16} />
                       Prev
@@ -653,7 +594,7 @@ export default function CollectionEntry() {
                       type="button"
                       onClick={handleNext}
                       disabled={!lineNo || activeAccounts.length === 0}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
                       Next
                       <ChevronRight size={16} />
@@ -666,24 +607,29 @@ export default function CollectionEntry() {
                       type="button"
                       onClick={handleOpenHistory}
                       disabled={!accountDetails}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <ReceiptText size={16} />
                       Pay Details
                     </button>
                     <button
                       type="button"
-                      onClick={handleOpenCurCol}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 font-semibold hover:bg-blue-100 transition-all text-sm"
+                      onClick={() => setShowCurColPanel(!showCurColPanel)}
+                      className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all text-sm cursor-pointer border ${
+                        showCurColPanel
+                          ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/25'
+                          : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                      }`}
                     >
                       <Banknote size={16} />
                       Cur Col
                     </button>
                     <button
+                      ref={saveBtnRef}
                       type="button"
                       onClick={handleSave}
                       disabled={isSaving || !accountDetails}
-                      className="flex items-center gap-2 px-7 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm"
+                      className="flex items-center gap-2 px-7 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
                     >
                       <Save size={16} />
                       {isSaving ? 'Saving...' : 'Save'}
@@ -697,210 +643,15 @@ export default function CollectionEntry() {
       </div>
 
       {/* ─────────────────────────────── PAY DETAILS HISTORY MODAL ─────────────────────────────── */}
-      {isHistoryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
-              <div className="flex items-center gap-2.5">
-                <div className="bg-slate-200 p-2 rounded-xl text-slate-700">
-                  <ReceiptText size={18} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-800 text-base">Payment Details</h3>
-                  <p className="text-slate-500 text-xs">History for Account: {accountDetails?.accountNo} ({accountDetails?.customerName})</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsHistoryModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto flex-1">
-              {isFetchingHistory ? (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-                  <div className="w-8 h-8 border-4 border-slate-200 border-t-blue-500 rounded-full animate-spin mb-3"></div>
-                  <p className="text-sm font-medium">Loading history...</p>
-                </div>
-              ) : !historyList || historyList.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  <Clock className="mb-2" size={32} />
-                  <p className="text-sm font-medium">No payments received yet</p>
-                  <p className="text-xs text-slate-400 mt-0.5">This customer has not made any collection entries.</p>
-                </div>
-              ) : (
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                        <th className="px-4 py-3 text-xs uppercase tracking-wide">Sl No</th>
-                        <th className="px-4 py-3 text-xs uppercase tracking-wide">Paid Date</th>
-                        <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Expected</th>
-                        <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Collected</th>
-                        <th className="px-4 py-3 text-xs uppercase tracking-wide text-center">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {historyList.map((col, i) => {
-                        const isFull = col.collectedAmount >= col.collectionAmount;
-                        const isZero = col.collectedAmount <= 0;
-                        return (
-                          <tr key={col.id} className="hover:bg-slate-50/50 text-slate-700">
-                            <td className="px-4 py-3.5 font-medium text-slate-400">{i + 1}</td>
-                            <td className="px-4 py-3.5 font-semibold text-slate-600">{formatDate(col.collectionDate)}</td>
-                            <td className="px-4 py-3.5 text-right font-medium text-slate-500">₹{fmt(col.collectionAmount)}</td>
-                            <td className="px-4 py-3.5 text-right font-bold text-slate-800">₹{fmt(col.collectedAmount)}</td>
-                            <td className="px-4 py-3.5 text-center">
-                              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                                isFull
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : isZero
-                                  ? 'bg-red-50 text-red-700 border-red-200'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
-                              }`}>
-                                {isFull ? (
-                                  <>
-                                    <CheckCircle2 size={12} />
-                                    Paid
-                                  </>
-                                ) : isZero ? (
-                                  <>
-                                    <AlertCircle size={12} />
-                                    Unpaid
-                                  </>
-                                ) : (
-                                  <>
-                                    <AlertCircle size={12} />
-                                    Partial
-                                  </>
-                                )}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="flex justify-end px-6 py-4 border-t border-slate-100 bg-slate-50/50">
-              <button
-                type="button"
-                onClick={() => setIsHistoryModalOpen(false)}
-                className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 text-sm transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─────────────────────────────── CURRENT COLLECTION MODAL ─────────────────────────────── */}
-      {isCurColModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
-              <div className="flex items-center gap-2.5">
-                <div className="bg-blue-100 p-2 rounded-xl text-blue-700">
-                  <Banknote size={18} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-800 text-base">Current Date Collection</h3>
-                  <p className="text-slate-500 text-xs">Payments on Date: {collectionDate?.format('DD/MM/YYYY')}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsCurColModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto flex-1 space-y-5">
-              {isFetchingCurCol ? (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-                  <div className="w-8 h-8 border-4 border-slate-200 border-t-blue-500 rounded-full animate-spin mb-3"></div>
-                  <p className="text-sm font-medium">Loading collections...</p>
-                </div>
-              ) : !curColData || curColData.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  <Clock className="mb-2" size={32} />
-                  <p className="text-sm font-medium">No collections recorded on this date</p>
-                  <p className="text-xs text-slate-400 mt-0.5">Use the collection entry form to record payments for this date.</p>
-                </div>
-              ) : (
-                <>
-                  {/* Summary Cards */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                      <span className="text-xs font-semibold text-slate-500 uppercase block tracking-wider">Accounts Paid</span>
-                      <span className="text-2xl font-black text-slate-800 mt-1 block">
-                        {curColData.filter(c => c.collectedAmount > 0).length} / {curColData.length}
-                      </span>
-                    </div>
-                    <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4">
-                      <span className="text-xs font-semibold text-emerald-700 uppercase block tracking-wider">Total Collected</span>
-                      <span className="text-2xl font-black text-emerald-600 mt-1 block">
-                        ₹{fmt(curColData.reduce((sum, col) => sum + col.collectedAmount, 0))}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Collections Table */}
-                  <div className="border border-slate-200 rounded-xl overflow-hidden">
-                    <table className="w-full text-left text-sm border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                          <th className="px-4 py-3 text-xs uppercase tracking-wide">Sl No</th>
-                          <th className="px-4 py-3 text-xs uppercase tracking-wide">Account No</th>
-                          <th className="px-4 py-3 text-xs uppercase tracking-wide">Customer Name</th>
-                          <th className="px-4 py-3 text-xs uppercase tracking-wide">Line No</th>
-                          <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Expected</th>
-                          <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Collected</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {curColData.map((col, i) => (
-                          <tr key={col.id} className="hover:bg-slate-50/50 text-slate-700">
-                            <td className="px-4 py-3 font-medium text-slate-400">{i + 1}</td>
-                            <td className="px-4 py-3 font-bold text-slate-800">{col.accountNo}</td>
-                            <td className="px-4 py-3 font-semibold text-slate-600">{col.customerName}</td>
-                            <td className="px-4 py-3 font-medium text-slate-500">Line {col.lineNumber}</td>
-                            <td className="px-4 py-3 text-right font-medium text-slate-500">₹{fmt(col.collectionAmount)}</td>
-                            <td className="px-4 py-3 text-right font-extrabold text-emerald-600">₹{fmt(col.collectedAmount)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="flex justify-end px-6 py-4 border-t border-slate-100 bg-slate-50/50">
-              <button
-                type="button"
-                onClick={() => setIsCurColModalOpen(false)}
-                className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 text-sm transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <HistoryModal
+        isOpen={isHistoryModalOpen}
+        onClose={() => setIsHistoryModalOpen(false)}
+        isFetching={isFetchingHistory}
+        historyList={historyList}
+        accountDetails={accountDetails}
+        formatDate={formatDate}
+        fmt={fmt}
+      />
     </LocalizationProvider>
   );
 }

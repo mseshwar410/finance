@@ -82,6 +82,16 @@ export const apiSlice = createApi({
         body: userData,
       }),
     }),
+    getProfile: builder.query({
+      query: () => '/auth/profile',
+    }),
+    checkUniqueCode: builder.mutation({
+      query: (body) => ({
+        url: '/auth/check-unique-code',
+        method: 'POST',
+        body,
+      }),
+    }),
 
     // Address endpoints
     getAddresses: builder.query({
@@ -168,6 +178,10 @@ export const apiSlice = createApi({
       query: (accountNo) => `/accounts/search?accountNo=${accountNo}`,
       keepUnusedDataFor: 0,
     }),
+    checkAccountAvailability: builder.query({
+      query: (accountNo) => `/accounts/check-availability?accountNo=${accountNo}`,
+      keepUnusedDataFor: 0,
+    }),
     getAccounts: builder.query({
       query: ({ status, lineNumber } = {}) => {
         let url = '/accounts';
@@ -224,6 +238,8 @@ export const apiSlice = createApi({
 export const {
   useLoginMutation,
   useRegisterUserMutation,
+  useGetProfileQuery,
+  useCheckUniqueCodeMutation,
   useGetAddressesQuery,
   useGetAddressByIdQuery,
   useCreateAddressMutation,
@@ -241,6 +257,8 @@ export const {
   useLazyCheckCustomerQuery,
   useSearchAccountByNumberQuery,
   useLazySearchAccountByNumberQuery,
+  useCheckAccountAvailabilityQuery,
+  useLazyCheckAccountAvailabilityQuery,
   useCreateLoanAccountMutation,
   useGetAccountsQuery,
   useLazyGetAccountsQuery,

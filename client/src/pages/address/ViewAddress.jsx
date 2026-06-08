@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { User, MapPin, Phone, CreditCard, Building2, FileText, ArrowLeft, Edit, AlertCircle } from 'lucide-react';
+import { User, MapPin, Building2, FileText, ArrowLeft, Edit } from 'lucide-react';
 import { useGetAddressByIdQuery } from '~services/apiSlice';
 
 export default function ViewAddress() {
@@ -42,7 +42,6 @@ export default function ViewAddress() {
   const tabs = [
     { id: 'personal', label: 'Personal Info', icon: User, color: 'blue' },
     { id: 'address', label: 'Address Info', icon: MapPin, color: 'green' },
-    { id: 'contact', label: 'Contact Details', icon: Phone, color: 'purple' },
     { id: 'docs', label: 'Documents', icon: FileText, color: 'orange' },
     { id: 'business', label: 'Business Info', icon: Building2, color: 'cyan' },
   ];
@@ -131,7 +130,7 @@ export default function ViewAddress() {
                   <DetailItem label="First Name" value={address.middleName} />
                   <DetailItem label="Surname" value={address.surname} />
                   <DetailItem label="Father's Title" value={address.fatherTitle} />
-                  <DetailItem label="Date of Birth" value={address.dob} />
+                  <DetailItem label="Date of Birth" value={address.dob ? new Date(address.dob).toLocaleDateString('en-IN') : '—'} />
                   <DetailItem label="Aadhaar Number" value={address.aadhaar} />
                   <DetailItem label="Mobile Number" value={address.mobileNumber} />
                   <DetailItem label="Credit Limit" value={address.creditLimit !== null ? `₹${Number(address.creditLimit).toLocaleString()}` : ''} />
@@ -152,25 +151,6 @@ export default function ViewAddress() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   <DetailItem label="PIN Code" value={address.pincode} />
                   <DetailItem label="Area" value={address.area} />
-                  <DetailItem label="Taluk" value={address.taluk} />
-                  <DetailItem label="City" value={address.city} />
-                  <DetailItem label="District" value={address.district} />
-                  <DetailItem label="State" value={address.state} />
-                </div>
-              </div>
-            )}
-
-            {/* Contact Details Tab */}
-            {activeTab === 'contact' && (
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-2">
-                  <Phone size={16} className="text-purple-500" />
-                  Contact Info
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                  <DetailItem label="Mobile Number" value={address.mobileNumber} />
-                  <DetailItem label="Phone Number" value={address.phoneNumber} />
-                  <DetailItem label="Fax Number" value={address.faxNumber} />
                 </div>
               </div>
             )}

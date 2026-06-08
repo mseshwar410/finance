@@ -16,14 +16,22 @@ import {
   Download
 } from 'lucide-react';
 import { useLazySearchAccountDetailsQuery } from '~services/apiSlice';
+import PaymentHistoryModal from '~components/PaymentHistoryModal';
 
 export default function AccountDetails() {
   const [triggerSearch, { data: searchResults, isFetching }] = useLazySearchAccountDetailsQuery();
+
+  const resultsArray = Array.isArray(searchResults?.data)
+    ? searchResults.data
+    : Array.isArray(searchResults)
+    ? searchResults
+    : [];
 
   // ── Form State ──
   const [searchType, setSearchType] = useState('accountNo');
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState(false);
+  const [selectedAccount, setSelectedAccount] = useState(null);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -157,7 +165,7 @@ export default function AccountDetails() {
               <div className="w-8 h-8 border-4 border-slate-200 border-t-blue-500 rounded-full animate-spin mb-3"></div>
               <p className="text-sm font-medium">Fetching accounts details...</p>
             </div>
-          ) : searched && (!searchResults || searchResults.length === 0) ? (
+          ) : searched && resultsArray.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-slate-400 border border-dashed border-slate-200 rounded-2xl p-5">
               <AlertCircle className="mb-2" size={32} />
               <p className="font-semibold text-slate-600 text-sm">No accounts found</p>
@@ -165,63 +173,85 @@ export default function AccountDetails() {
                 We couldn't find any active or closed accounts matching "{query}" under search type {searchType === 'accountNo' ? 'Account No' : searchType === 'customerId' ? 'Customer ID' : 'Mobile Number'}.
               </p>
             </div>
-          ) : searched && searchResults && searchResults.length > 0 ? (
+          ) : searched && resultsArray.length > 0 ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Search Results ({searchResults.length})
+                  Search Results ({resultsArray.length})
                 </span>
               </div>
 
               {/* Table Container */}
               <div className="border border-slate-200 rounded-xl overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse min-w-[1000px]">
+                <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Account No</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Customer ID</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Customer Name</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Mobile Number</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Line No</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Loan Amt</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Interest</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Paid Amt</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Balance</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide text-center">Status</th>
-                      <th className="px-4 py-3 text-xs uppercase tracking-wide">Open Date</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200">S No</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200">Customer ID</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200">Account No</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200">Customer Name</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200">Line No</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200">Open Date</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200">Close Date</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200 text-right">Loan Amt</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200 text-right">Interest</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200 text-right">Diff Amt</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200 text-right">Paid Dues</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide border-r border-slate-200 text-right">Total Days</th>
+                      <th className="px-2 py-3 text-xs uppercase tracking-wide text-center">Status</th>
                     </tr>
-                  </thead>
+                  </thead> 
                   <tbody className="divide-y divide-slate-100">
-                    {searchResults.map((row) => {
+                    {resultsArray.map((row, index) => {
                       const totalL = (row.loanAmount ?? 0) + (row.interestAmount ?? 0);
                       const isClosed = row.status === 'CLOSED';
                       const isDelinquent = row.status === 'DEFAULTED';
+
+                      const diffAmount = (row.paidAmount ?? 0) - totalL;
+                      const openD = dayjs(row.openDate);
+                      const closeD = row.closeDate ? dayjs(row.closeDate) : dayjs();
+                      const totalDays = Math.max(0, closeD.diff(openD, 'day'));
                       
                       return (
                         <tr key={row.id} className="hover:bg-slate-50/50 text-slate-700">
-                          <td className="px-4 py-3.5 font-bold text-slate-800 flex items-center gap-1.5">
-                            <CreditCard className="text-slate-400" size={13} />
-                            {row.accountNo}
+                          <td className="px-2 py-2.5 font-semibold text-slate-500 border-r border-slate-200">{index + 1}</td>
+                          <td className="px-2 py-2.5 font-semibold text-slate-500 border-r border-slate-200">{row.customerCode}</td>
+                          <td 
+                            className="px-2 py-2.5 font-bold text-slate-800 border-r border-slate-200 cursor-pointer hover:bg-slate-100/50 transition-colors"
+                            onClick={() => setSelectedAccount(row)}
+                          >
+                            <span className="flex items-center gap-1 text-blue-600 hover:text-blue-700">
+                              <CreditCard className="text-blue-500 flex-shrink-0 hover:scale-110 transition-transform" size={13} />
+                              <span className="hover:underline">{row.accountNo}</span>
+                            </span>
                           </td>
-                          <td className="px-4 py-3.5 font-semibold text-slate-500">{row.customerCode}</td>
-                          <td className="px-4 py-3.5 font-semibold text-slate-700">{row.customerName}</td>
-                          <td className="px-4 py-3.5 text-slate-500">
-                            {row.phone !== 'N/A' ? (
-                              <span className="flex items-center gap-1">
-                                <Phone size={12} className="text-slate-400" />
-                                {row.phone}
-                              </span>
-                            ) : (
-                              'N/A'
-                            )}
+                          <td className="px-2 py-2.5 font-semibold text-slate-700 border-r border-slate-200">{row.customerName}</td>
+                          <td className="px-2 py-2.5 font-medium text-slate-500 border-r border-slate-200">{row.lineNumber}</td>
+                          <td className="px-2 py-2.5 text-slate-500 font-medium border-r border-slate-200">
+                            <span className="flex items-center gap-1 justify-start">
+                              <Calendar size={12} className="text-slate-400 flex-shrink-0" />
+                              <span>{formatDate(row.openDate)}</span>
+                            </span>
                           </td>
-                          <td className="px-4 py-3.5 font-medium text-slate-500">Line {row.lineNumber}</td>
-                          <td className="px-4 py-3.5 text-right font-medium text-slate-600">₹{fmt(row.loanAmount)}</td>
-                          <td className="px-4 py-3.5 text-right font-medium text-slate-500">₹{fmt(row.interestAmount)}</td>
-                          <td className="px-4 py-3.5 text-right font-bold text-emerald-600">₹{fmt(row.paidAmount)}</td>
-                          <td className="px-4 py-3.5 text-right font-extrabold text-slate-800">₹{fmt(row.balance)}</td>
-                          <td className="px-4 py-3.5 text-center">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                          <td className="px-2 py-2.5 text-slate-500 font-medium border-r border-slate-200">
+                            <span className="flex items-center gap-1 justify-start">
+                              <Calendar size={12} className="text-slate-400 flex-shrink-0" />
+                              <span>{formatDate(row.closeDate)}</span>
+                            </span>
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-medium text-slate-600 border-r border-slate-200">₹{fmt(row.loanAmount)}</td>
+                          <td className="px-2 py-2.5 text-right font-medium text-slate-500 border-r border-slate-200">₹{fmt(row.interestAmount)}</td>
+                          <td className={`px-2 py-2.5 text-right font-bold border-r border-slate-200 ${diffAmount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            ₹{fmt(diffAmount)}
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-semibold text-slate-600 border-r border-slate-200">
+                            {row.paidDues ?? 0}
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-semibold text-slate-600 border-r border-slate-200">
+                            {totalDays} 
+                          </td>
+                          <td className="px-2 py-2.5 text-center">
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                               isClosed
                                 ? 'bg-slate-100 text-slate-600 border-slate-200'
                                 : isDelinquent
@@ -230,12 +260,6 @@ export default function AccountDetails() {
                             }`}>
                               <Activity size={10} />
                               {row.status}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-slate-500 font-medium">
-                            <span className="flex items-center gap-1">
-                              <Calendar size={12} className="text-slate-400" />
-                              {formatDate(row.openDate)}
                             </span>
                           </td>
                         </tr>
@@ -259,6 +283,13 @@ export default function AccountDetails() {
           )}
         </div>
       </div>
+
+      {/* Payment History Modal */}
+      <PaymentHistoryModal
+        isOpen={!!selectedAccount}
+        onClose={() => setSelectedAccount(null)}
+        account={selectedAccount}
+      />
     </div>
   );
 }

@@ -15,6 +15,25 @@ export const CreateAccountDto = z.object({
     dueAmount: z.number().positive('Due amount must be greater than 0'),
     previousCustomerAcNo: z.string().max(20).optional().nullable(),
     collectionOrderNo: z.string().max(20).optional().nullable()
-});
+}).refine(
+    (data) => {
+        if (data.accountType === 'NEW') {
+            const prefix = String(data.lineNumber);
+            let suffix = '';
+            if (data.enteredAccountNo.startsWith(prefix) && data.enteredAccountNo.length === prefix.length + 3) {
+                suffix = data.enteredAccountNo.substring(prefix.length);
+            } else {
+                suffix = data.enteredAccountNo;
+            }
+            const suffixVal = parseInt(suffix, 10);
+            return !isNaN(suffixVal) && suffixVal >= 1 && suffixVal <= 999;
+        }
+        return true;
+    },
+    {
+        message: 'Account number suffix must be between 001 and 999 for the chosen line',
+        path: ['enteredAccountNo']
+    }
+);
 
 export type CreateAccountDto = z.infer<typeof CreateAccountDto>;

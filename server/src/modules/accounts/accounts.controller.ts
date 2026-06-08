@@ -73,6 +73,23 @@ export class AccountsController {
         return this.accountsService.checkCustomer(customerCode, clientId);
     }
 
+    @Get('check-availability')
+    async checkAvailability(@Query('accountNo') accountNo: string, @Request() req: RequestX) {
+        if (!accountNo) {
+            throw new BadRequestException('Account number is required');
+        }
+
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        return this.accountsService.checkAvailability(accountNo, clientId);
+    }
+
     @Get('search')
     async searchActiveAccount(@Query('accountNo') accountNo: string, @Request() req: RequestX) {
         if (!accountNo) {
@@ -124,7 +141,7 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.accountsService.closeAccount(clientId, Number.parseInt(id, 10));
+        return this.accountsService.closeAccount(clientId, Number.parseInt(id, 10), Number.parseInt(superAdminId));
     }
 
     @HttpCode(201)
@@ -145,6 +162,6 @@ export class AccountsController {
             throw new BadRequestException(errors);
         }
 
-        return this.accountsService.create(clientId, validationResult.data);
+        return this.accountsService.create(clientId, validationResult.data, Number.parseInt(superAdminId));
     }
 }

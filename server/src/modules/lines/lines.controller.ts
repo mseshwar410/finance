@@ -62,6 +62,6 @@ export class LinesController {
             clientId
         });
 
-        return this.linesService.create(clientId, validatedData);
+        return this.linesService.create(clientId, validatedData, Number.parseInt(superAdminId));
     }
 }

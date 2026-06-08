@@ -24,10 +24,6 @@ export const addressSchema = yup.object().shape({
   // Address Details
   address: yup.string().required('Address is required'),
   area: yup.string().required('Area is required'),
-  district: yup.string(),
-  state: yup.string(),
-  city: yup.string(),
-  taluk: yup.string(),
   pincode: yup
     .string()
     .required('PIN code is required')
@@ -38,8 +34,6 @@ export const addressSchema = yup.object().shape({
     .string()
     .required('Mobile number is required')
     .matches(/^[6-9]\d{9}$/, 'Enter valid 10-digit mobile number'),
-  phoneNumber: yup.string(),
-  faxNumber: yup.string(),
 
   // Verification Documents
   idProof1: yup.string(),

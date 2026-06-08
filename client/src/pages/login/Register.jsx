@@ -1,11 +1,11 @@
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as Yup from "yup";
-import { useState } from "react";
-import { UserPlus, AlertCircle, Loader2, Mail, Lock, Eye, EyeOff, Hash, ArrowLeft } from "lucide-react";
+import { useState, useEffect } from "react";
+import { UserPlus, AlertCircle, Loader2, Mail, Lock, Eye, EyeOff, Hash, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { useRegisterUserMutation } from "~services/apiSlice";
+import { useRegisterUserMutation, useCheckUniqueCodeMutation } from "~services/apiSlice";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -27,8 +27,8 @@ export default function Register() {
       .matches(/^\d{10}$/, "Phone number must be exactly 10 digits")
       .required("Phone number is required"),
     uniqueCode: Yup.string()
-      .optional()
-      .test("len", "Unique code must be exactly 3 letters", val => !val || /^[A-Za-z]{3}$/.test(val))
+      .required("Unique code is required")
+      .matches(/^[A-Za-z]{3}$/, "Unique code must be exactly 3 letters")
       .transform((value) => value ? value.toUpperCase() : value),
     password: Yup.string()
       .required("Password is required")
@@ -55,9 +55,67 @@ export default function Register() {
 
   const uniqueCodeValue = watch("uniqueCode");
 
+  const [checkUniqueCode] = useCheckUniqueCodeMutation();
+  const [checkingCode, setCheckingCode] = useState(false);
+  const [codeAvailable, setCodeAvailable] = useState(null); // null, true, false
+  const [codeError, setCodeError] = useState("");
+
+  useEffect(() => {
+    if (!uniqueCodeValue) {
+      setCodeAvailable(null);
+      setCodeError("");
+      return;
+    }
+
+    if (uniqueCodeValue.length !== 3) {
+      setCodeAvailable(null);
+      setCodeError("");
+      return;
+    }
+
+    if (!/^[A-Za-z]{3}$/.test(uniqueCodeValue)) {
+      setCodeAvailable(null);
+      setCodeError("Unique code must be exactly 3 letters");
+      return;
+    }
+
+    const delayDebounce = setTimeout(async () => {
+      setCheckingCode(true);
+      setCodeError("");
+      try {
+        const result = await checkUniqueCode({ code: uniqueCodeValue }).unwrap();
+        const details = result.data || result;
+        if (details.available) {
+          setCodeAvailable(true);
+          setCodeError("");
+        } else {
+          setCodeAvailable(false);
+          setCodeError(details.message || "Unique code is already taken");
+        }
+      } catch (err) {
+        setCodeAvailable(null);
+        setCodeError("Failed to check code availability");
+      } finally {
+        setCheckingCode(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(delayDebounce);
+  }, [uniqueCodeValue, checkUniqueCode]);
+
   // Submit Handler
   const onSubmit = async (data) => {
     setApiError("");
+
+    if (checkingCode) {
+      setApiError("Checking code availability. Please wait...");
+      return;
+    }
+
+    if (uniqueCodeValue && uniqueCodeValue.length === 3 && codeAvailable === false) {
+      setApiError("Unique code is already taken.");
+      return;
+    }
 
     try {
       const registrationData = {
@@ -215,7 +273,7 @@ export default function Register() {
             <div className="space-y-1">
               <label className="flex items-center gap-1.5 text-slate-200 font-semibold text-xs sm:text-sm">
                 <Hash className="w-3.5 h-3.5 text-green-400" />
-                Unique Code <span className="text-slate-400 text-[10px] font-normal">(Optional)</span>
+                Unique Code
               </label>
               <div className="relative">
                 <input
@@ -239,6 +297,24 @@ export default function Register() {
                 <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
                   <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
                   {errors.uniqueCode.message}
+                </div>
+              )}
+              {!errors.uniqueCode && checkingCode && (
+                <div className="flex items-center gap-1 text-slate-300 text-xs mt-0.5 animate-pulse">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                  Checking unique code availability...
+                </div>
+              )}
+              {!errors.uniqueCode && !checkingCode && codeError && (
+                <div className="flex items-center gap-1 text-red-300 text-xs mt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  {codeError}
+                </div>
+              )}
+              {!errors.uniqueCode && !checkingCode && codeAvailable === true && (
+                <div className="flex items-center gap-1 text-green-300 text-xs mt-0.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-green-400 flex-shrink-0" />
+                  Unique code is available!
                 </div>
               )}
             </div>

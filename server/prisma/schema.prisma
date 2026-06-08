@@ -64,6 +64,17 @@ model SuperAdmin {
   role    Role?    @relation(fields: [roleId], references: [id], onDelete: SetNull)
   clients Client[]
 
+  createdCustomers    Customer[]    @relation("CustomerCreatedBy")
+  updatedCustomers    Customer[]    @relation("CustomerUpdatedBy")
+  createdLoanAccounts LoanAccount[] @relation("LoanAccountCreatedBy")
+  updatedLoanAccounts LoanAccount[] @relation("LoanAccountUpdatedBy")
+  createdCollections  Collection[]  @relation("CollectionCreatedBy")
+  updatedCollections  Collection[]  @relation("CollectionUpdatedBy")
+  createdAddresses    Address[]     @relation("AddressCreatedBy")
+  updatedAddresses    Address[]     @relation("AddressUpdatedBy")
+  createdLines        Line[]        @relation("LineCreatedBy")
+  updatedLines        Line[]        @relation("LineUpdatedBy")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -88,6 +99,7 @@ model Client {
   lines        Line[]
   loanAccounts LoanAccount[]
   collections  Collection[]
+  deletedAt    DateTime? // Added for soft delete
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -120,9 +132,19 @@ model Customer {
 
   documents    Document[]
   loanAccounts LoanAccount[]
+  guarantors   Guarantor[]
+
+  createdBy     Int?
+  updatedBy     Int?
+  createdByUser SuperAdmin? @relation("CustomerCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser SuperAdmin? @relation("CustomerUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  deletedAt     DateTime? // Added for soft delete
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([customerCode])
+  @@index([phone])
 }
 
 model Document {
@@ -154,37 +176,37 @@ model Subscription {
 }
 
 model Address {
-  id            String  @id @db.VarChar(50)
-  title         String? @db.VarChar(10)
-  middleName    String  @db.VarChar(100)
-  surname       String? @db.VarChar(100)
-  fatherTitle   String? @db.VarChar(10)
-  dob           String? @db.VarChar(100)
-  aadhaar       String? @db.VarChar(20)
-  address       String  @db.Text
-  area          String  @db.VarChar(100)
-  district      String? @db.VarChar(100)
-  state         String? @db.VarChar(100)
-  city          String? @db.VarChar(100)
-  taluk         String? @db.VarChar(100)
-  pincode       String  @db.VarChar(20)
-  mobileNumber  String  @db.VarChar(20)
-  phoneNumber   String? @db.VarChar(20)
-  faxNumber     String? @db.VarChar(20)
-  idProof1      String? @db.VarChar(100)
-  idProof2      String? @db.VarChar(100)
-  addressProof1 String? @db.VarChar(100)
-  addressProof2 String? @db.VarChar(100)
-  shopType      String? @db.VarChar(100)
-  shopName      String? @db.VarChar(100)
-  custId        String? @db.VarChar(50)
+  id            String    @id @db.VarChar(50)
+  title         String?   @db.VarChar(10)
+  middleName    String    @db.VarChar(100)
+  surname       String?   @db.VarChar(100)
+  fatherTitle   String?   @db.VarChar(10)
+  dob           DateTime? // Changed dob String? to DateTime?
+  aadhaar       String?   @db.VarChar(20)
+  address       String    @db.Text
+  area          String    @db.VarChar(100)
+  pincode       String    @db.VarChar(20)
+  mobileNumber  String    @db.VarChar(20)
+  idProof1      String?   @db.VarChar(100)
+  idProof2      String?   @db.VarChar(100)
+  addressProof1 String?   @db.VarChar(100)
+  addressProof2 String?   @db.VarChar(100)
+  shopType      String?   @db.VarChar(100)
+  shopName      String?   @db.VarChar(100)
+  custId        String?   @db.VarChar(50)
   creditLimit   Float
-  intByCustomer String? @db.VarChar(100)
-  intByEmployee String? @db.VarChar(100)
-  status        String  @default("Active") @db.VarChar(20)
+  intByCustomer String?   @db.VarChar(100)
+  intByEmployee String?   @db.VarChar(100)
+  status        String    @default("Active") @db.VarChar(20)
 
   clientId Int?
   client   Client? @relation(fields: [clientId], references: [id])
+
+  createdBy     Int?
+  updatedBy     Int?
+  createdByUser SuperAdmin? @relation("AddressCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser SuperAdmin? @relation("AddressUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  deletedAt     DateTime? // Added for soft delete
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -203,6 +225,11 @@ model Line {
   lineType      String   @db.VarChar(50) // Daily, Weekly, Monthly
   lineEntryType String   @db.VarChar(50) // New, Old
   thittamType   String   @db.VarChar(150) // thittam scheme type
+
+  createdBy     Int?
+  updatedBy     Int?
+  createdByUser SuperAdmin? @relation("LineCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser SuperAdmin? @relation("LineUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -242,12 +269,24 @@ model LoanAccount {
   previousCustomerAcNo String?
   collectionOrderNo    String?
   status               LoanStatus   @default(ACTIVE)
+  closedDate           DateTime?
 
   collections          Collection[]
+
+  renewedToHistory     LoanRenewalHistory[] @relation("PreviousAccountHistory")
+  renewedFromHistory   LoanRenewalHistory[] @relation("NewAccountHistory")
+
+  createdBy     Int?
+  updatedBy     Int?
+  createdByUser SuperAdmin? @relation("LoanAccountCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser SuperAdmin? @relation("LoanAccountUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  deletedAt     DateTime? // Added for soft delete
 
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 
+  @@index([accountNo])
+  @@index([customerCode])
   @@index([clientId, accountNo])
   @@map("loan_accounts")
 }
@@ -261,10 +300,20 @@ model Collection {
   collectionDate   DateTime
   collectionAmount Float
   collectedAmount  Float
+  balanceAmount    Float?
+  paymentMode      PaymentMode @default(CASH)
+
+  createdBy     Int?
+  updatedBy     Int?
+  createdByUser SuperAdmin? @relation("CollectionCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser SuperAdmin? @relation("CollectionUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  deletedAt     DateTime? // Added for soft delete
+
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
   @@unique([clientId, loanAccountId, collectionDate])
+  @@index([collectionDate])
   @@map("collections")
 }
 
@@ -273,4 +322,42 @@ enum LoanStatus {
   CLOSED
   DEFAULTED
   RENEWED
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  BANK
+}
+
+model Guarantor {
+  id           Int      @id @default(autoincrement())
+  customerId   Int
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  
+  name         String   @db.VarChar(150)
+  mobileNumber String   @db.VarChar(20)
+  address      String   @db.Text
+  relationship String   @db.VarChar(100)
+  remarks      String?  @db.Text
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("guarantors")
+}
+
+model LoanRenewalHistory {
+  id                   Int         @id @default(autoincrement())
+  previousAccountId    Int
+  previousLoanAccount  LoanAccount @relation("PreviousAccountHistory", fields: [previousAccountId], references: [id], onDelete: Cascade)
+  newAccountId         Int
+  newLoanAccount       LoanAccount @relation("NewAccountHistory", fields: [newAccountId], references: [id], onDelete: Cascade)
+  
+  renewalDate          DateTime    @default(now())
+  remarks              String?     @db.Text
+
+  createdAt            DateTime    @default(now())
+
+  @@map("loan_renewal_history")
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, MapPin, Phone, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, Edit } from 'lucide-react';
+import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, Edit } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -69,19 +69,6 @@ function AddressFormFields({ isSubmitting }) {
       if (!areas.includes(currentArea)) {
         setValue('area', areas[0], { shouldValidate: true });
       }
-
-      // Auto-fill other address details
-      const firstPO = postOffices[0];
-      if (firstPO.District) {
-        setValue('district', firstPO.District, { shouldValidate: true });
-      }
-      if (firstPO.State) {
-        setValue('state', firstPO.State, { shouldValidate: true });
-      }
-      if (firstPO.Block) {
-        setValue('taluk', firstPO.Block, { shouldValidate: true });
-        setValue('city', firstPO.Block, { shouldValidate: true });
-      }
     } else {
       setAreaOptions([{ value: '', label: 'No areas found' }]);
     }
@@ -90,12 +77,11 @@ function AddressFormFields({ isSubmitting }) {
   const tabs = [
     { id: 'personal', label: 'Personal Info', icon: User, color: 'blue' },
     { id: 'other_personal', label: 'Other Personal', icon: User, color: 'blue' },
-    { id: 'other_address', label: 'Other Address', icon: MapPin, color: 'green' },
-    { id: 'contact_docs', label: 'Contact & Docs', icon: FileText, color: 'orange' },
+    { id: 'contact_docs', label: 'Docs', icon: FileText, color: 'orange' },
     { id: 'business', label: 'Business Info', icon: Building2, color: 'cyan' },
   ];
 
-  const tabOrder = ['personal', 'other_personal', 'other_address', 'contact_docs', 'business'];
+  const tabOrder = ['personal', 'other_personal', 'contact_docs', 'business'];
 
   const handleNext = (e) => {
     e.preventDefault();
@@ -119,10 +105,8 @@ function AddressFormFields({ isSubmitting }) {
         return !!(errors.title || errors.middleName || errors.surname || errors.mobileNumber || errors.pincode || errors.area || errors.creditLimit || errors.address);
       case 'other_personal':
         return !!(errors.fatherTitle || errors.dob || errors.aadhaar);
-      case 'other_address':
-        return !!(errors.district || errors.state || errors.city || errors.taluk);
       case 'contact_docs':
-        return !!(errors.phoneNumber || errors.faxNumber || errors.idProof1 || errors.idProof2 || errors.addressProof1 || errors.addressProof2);
+        return !!(errors.idProof1 || errors.idProof2 || errors.addressProof1 || errors.addressProof2);
       case 'business':
         return !!(errors.shopType || errors.shopName || errors.custId || errors.intByCustomer || errors.intByEmployee);
       default:
@@ -205,36 +189,15 @@ function AddressFormFields({ isSubmitting }) {
           </FormSection>
         </div>
 
-        {/* Other Address Details Tab */}
-        <div className={activeTab === 'other_address' ? 'block' : 'hidden'}>
-          <FormSection
-            title="Other Address Details"
-            icon={MapPin}
-            iconColor="green"
-            className="mb-0"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <InputField name="district" label="District" placeholder="District" />
-              <InputField name="state" label="State" placeholder="State" />
-              <InputField name="city" label="City" placeholder="City" />
-              <InputField name="taluk" label="Taluk" placeholder="Taluk" />
-            </div>
-          </FormSection>
-        </div>
-
         {/* Contact & Docs Tab */}
         <div className={activeTab === 'contact_docs' ? 'block' : 'hidden'}>
           <FormSection
-            title="Contact & Verification Documents"
+            title="Verification Documents"
             icon={FileText}
             iconColor="orange"
             className="mb-0"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <InputField name="phoneNumber" label="Phone Number" type="tel" placeholder="Landline number" />
-              <InputField name="faxNumber" label="Fax Number" type="tel" placeholder="Fax number" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-3 sm:mt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <InputField name="idProof1" label="ID Proof 1" placeholder="e.g. PAN card" />
               <InputField name="idProof2" label="ID Proof 2" placeholder="e.g. Voter ID" />
               <InputField name="addressProof1" label="Address Proof 1" placeholder="e.g. Utility bill" />

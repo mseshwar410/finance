@@ -37,7 +37,7 @@ export class CollectionsController {
             throw new BadRequestException(errors);
         }
 
-        return this.collectionsService.upsertCollection(clientId, validationResult.data);
+        return this.collectionsService.upsertCollection(clientId, validationResult.data, Number.parseInt(superAdminId));
     }
 
     @Get('account/:loanAccountId')

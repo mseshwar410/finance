@@ -17,9 +17,10 @@ import {
 } from 'lucide-react';
 import {
   useLazySearchAccountByNumberQuery,
-  useGetLinesQuery,
   useCloseLoanAccountMutation
 } from '~services/apiSlice';
+import { LineSelect } from '~components/forms';
+import { isValidAccountNo, getAccountNoRangeErrorMessage } from '../../utils/accountNoValidator';
 
 // ─────────────────────────────── helper component ─────────────────────────────
 function SummaryRow({ label, value, highlight = false, alert = false }) {
@@ -37,7 +38,6 @@ function SummaryRow({ label, value, highlight = false, alert = false }) {
 
 export default function AccountClose() {
   const [triggerSearch, { isFetching: isSearching }] = useLazySearchAccountByNumberQuery();
-  const { data: dbLines } = useGetLinesQuery();
   const [closeAccount, { isLoading: isClosing }] = useCloseLoanAccountMutation();
 
   // ── Form State ──
@@ -48,15 +48,6 @@ export default function AccountClose() {
 
   // ── Confirmation Modal State ──
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-
-  // Parse lines for select dropdown
-  const rawLines = dbLines?.data || dbLines;
-  const lineOptions = Array.isArray(rawLines)
-    ? rawLines.map((l) => ({
-        value: String(l.lineNumber),
-        label: `${l.lineName} (Line ${l.lineNumber})`,
-      }))
-    : [];
 
   const handleLineChange = (e) => {
     setLineNo(e.target.value);
@@ -75,17 +66,20 @@ export default function AccountClose() {
       return;
     }
 
-    const fullAccNo = `${lineNo}${accountNoSuffix.padStart(3, '0')}`;
+    if (!isValidAccountNo(lineNo, accountNoSuffix)) {
+      setErrors({ accountNo: getAccountNoRangeErrorMessage(lineNo) });
+      return;
+    }
+
     try {
-      const raw = await triggerSearch(fullAccNo).unwrap();
+      const raw = await triggerSearch(accountNoSuffix).unwrap();
       const res = raw?.data || raw;
       setAccountDetails(res);
-      if (res.accountNo && lineNo) {
-        const suffix = res.accountNo.substring(lineNo.length);
-        setAccountNoSuffix(suffix);
+      if (res.accountNo) {
+        setAccountNoSuffix(res.accountNo);
       }
       setErrors({});
-      toast.success(`Account ${fullAccNo} loaded successfully!`);
+      toast.success(`Account ${accountNoSuffix} loaded successfully!`);
     } catch (err) {
       setAccountDetails(null);
       setErrors({ accountNo: err?.data?.message || 'Account not found.' });
@@ -152,18 +146,12 @@ export default function AccountClose() {
                 <span>Line No</span>
                 <span className="text-red-500">*</span>
               </label>
-              <select
+              <LineSelect
                 value={lineNo}
                 onChange={handleLineChange}
-                className={`w-full px-4 py-3 rounded-xl border text-slate-800 text-sm outline-none focus:ring-2 focus:border-transparent ${
-                  errors.lineNo ? 'border-red-300 bg-red-50 focus:ring-red-400' : 'border-slate-300 bg-white focus:ring-blue-500'
-                }`}
-              >
-                <option value="">Select Line</option>
-                {lineOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+                error={errors.lineNo}
+                placeholder="Select Line"
+              />
               {errors.lineNo && <span className="text-xs text-red-500 mt-0.5">⚠ {errors.lineNo}</span>}
             </div>
 
@@ -179,7 +167,7 @@ export default function AccountClose() {
                   type="text"
                   value={accountNoSuffix}
                   disabled={!lineNo}
-                  placeholder={lineNo ? `Line ${lineNo} suffix (e.g. 1)` : "Select Line No first"}
+                  placeholder={lineNo ? `e.g. suffix (5) or full (${lineNo}005)` : "Select Line No first"}
                   onChange={(e) => {
                     setAccountNoSuffix(e.target.value.replace(/\D/g, ''));
                     setErrors((p) => ({ ...p, accountNo: undefined }));

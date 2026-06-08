@@ -1,5 +1,7 @@
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import ErrorBoundary from "../components/ErrorBoundary";
+import FallbackError from "../components/FallbackError";
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
 
@@ -21,7 +23,13 @@ export default function SuperAdminLayout() {
         <Topbar />
         {/* Scrollable content area */}
         <div className="flex-1 overflow-auto">
-          <Outlet />
+          <ErrorBoundary
+            fallbackRender={(props) => (
+              <FallbackError {...props} compact={true} />
+            )}
+          >
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
     </div>

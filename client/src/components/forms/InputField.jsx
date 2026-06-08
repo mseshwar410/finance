@@ -1,6 +1,6 @@
 import React from 'react';
 import { useController } from 'react-hook-form';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 
 const InputField = ({
   name,
@@ -11,6 +11,8 @@ const InputField = ({
   disabled = false,
   className = '',
   icon: Icon,
+  isLoading = false,
+  compact = false,
   ...props
 }) => {
   const {
@@ -28,29 +30,60 @@ const InputField = ({
   return (
     <div className={className}>
       {label && (
-        <label className="block text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
-          {Icon && <Icon className="text-slate-500" size={16} />}
+        <label className={`block font-medium text-slate-700 flex items-center gap-1.5 ${compact ? 'text-xs mb-1.5' : 'text-sm mb-2 gap-2'}`}>
+          {Icon && <Icon className="text-slate-400" size={compact ? 13 : 16} />}
           <span>{label}</span>
           {required && <span className="text-red-500">*</span>}
-          {hasSuccess && <CheckCircle2 className="text-green-500" size={16} />}
-          {hasError && <AlertCircle className="text-red-500" size={16} />}
+          {hasSuccess && !isLoading && <CheckCircle2 className="text-green-500" size={compact ? 13 : 16} />}
+          {hasError && !isLoading && <AlertCircle className="text-red-500" size={compact ? 13 : 16} />}
         </label>
       )}
 
-      <input
-        {...field}
-        {...props}
-        type={type}
-        placeholder={placeholder}
-        disabled={disabled}
-        className={`w-full px-4 py-3 rounded-xl border text-slate-800 transition-all duration-200 ${
-          hasError
-            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500 focus:border-red-500'
-            : hasSuccess
-            ? 'border-green-300 bg-green-50 focus:ring-2 focus:ring-green-500 focus:border-green-500'
-            : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
-        } ${disabled ? 'bg-gray-100 cursor-not-allowed' : ''}`}
-      />
+      <div className="relative">
+        <input
+          {...field}
+          autoComplete="off"
+          {...props}
+          onBlur={(e) => {
+            field.onBlur();
+            if (props.onBlur) {
+              props.onBlur(e);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (type === 'number' && ['e', 'E', '+', '-'].includes(e.key)) {
+              e.preventDefault();
+            }
+            if (props.onKeyDown) {
+              props.onKeyDown(e);
+            }
+          }}
+          onWheel={(e) => {
+            if (type === 'number') {
+              e.target.blur();
+            }
+            if (props.onWheel) {
+              props.onWheel(e);
+            }
+          }}
+          type={type}
+          placeholder={placeholder}
+          disabled={disabled}
+          className={`w-full ${compact ? 'px-3 py-2 rounded-lg text-sm' : 'px-4 py-3 rounded-xl'} border text-slate-800 transition-all duration-200 ${
+            hasError
+              ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500 focus:border-red-500'
+              : hasSuccess
+              ? 'border-green-300 bg-green-50 focus:ring-2 focus:ring-green-500 focus:border-green-500'
+              : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+          } ${disabled ? 'bg-gray-100 cursor-not-allowed' : ''} ${isLoading ? 'pr-10' : ''}`}
+        />
+
+        {isLoading && (
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center">
+            <Loader2 className="animate-spin text-blue-500" size={20} />
+          </div>
+        )}
+      </div>
 
       {hasError && (
         <p className="mt-1 text-sm text-red-600 flex items-center gap-1">

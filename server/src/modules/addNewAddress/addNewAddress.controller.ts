@@ -57,7 +57,7 @@ export class AddNewAddressController {
                 creditLimit
             });
 
-            return await this.addNewAddressService.create(validatedData);
+            return await this.addNewAddressService.create(validatedData, Number.parseInt(superAdminId));
         } catch (err) {
             if (err instanceof z.ZodError) {
                 const firstIssue = err.issues[0];
@@ -117,7 +117,7 @@ export class AddNewAddressController {
                 creditLimit
             });
 
-            return await this.addNewAddressService.update(id, validatedData);
+            return await this.addNewAddressService.update(id, validatedData, Number.parseInt(superAdminId));
         } catch (err) {
             if (err instanceof z.ZodError) {
                 const firstIssue = err.issues[0];

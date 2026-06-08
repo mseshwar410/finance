@@ -655,7 +655,7 @@ export default function AccountReports() {
                       ₹{item.dueAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="p-4">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${item.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
                         {item.status}
                       </span>
                     </td>

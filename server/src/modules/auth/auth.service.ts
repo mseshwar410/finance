@@ -276,4 +276,47 @@ export class AuthService {
             throw new UnauthorizedException('Invalid refresh token');
         }
     }
+
+    async getProfile(userId: number) {
+        const user = await this.prisma.superAdmin.findUnique({
+            where: { id: userId },
+            include: {
+                role: true,
+                clients: {
+                    include: {
+                        subscription: true
+                    }
+                }
+            }
+        });
+
+        if (!user) {
+            throw new UnauthorizedException('User not found');
+        }
+
+        const client = user.clients[0] || null;
+        const subscription = client?.subscription || null;
+
+        return {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            phone: user.phone || 'N/A',
+            role: user.role?.code.toLowerCase() || 'user',
+            createdAt: user.createdAt,
+            client: client ? {
+                id: client.id,
+                name: client.name,
+                uniqueCode: client.uniqueCode,
+                status: client.status,
+            } : null,
+            subscription: subscription ? {
+                planName: subscription.planName,
+                amount: subscription.amount,
+                startDate: subscription.startDate,
+                endDate: subscription.endDate,
+                status: subscription.status
+            } : null
+        };
+    }
 }

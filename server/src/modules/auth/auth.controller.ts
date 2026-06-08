@@ -1,8 +1,9 @@
-import { Body, Controller, HttpCode, Post, Request, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Get, Request, Res, UseGuards } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
 import { RequestX, Sanitize } from '~/common';
 import { AuthService } from './auth.service';
 import { ProfileImageDto } from './dto/profile.dto';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -85,10 +86,10 @@ export class AuthController {
         };
     }
 
-    @HttpCode(200)
-    @Post('profile')
-    @Sanitize(ProfileImageDto)
-    async profile(@Request() req: RequestX) {
-        console.log(req.payload);
+    @Get('profile')
+    @UseGuards(JwtAuthGuard)
+    async getProfile(@Request() req: RequestX) {
+        const user = req.user as any;
+        return this.authService.getProfile(user.sub || user.id);
     }
 }

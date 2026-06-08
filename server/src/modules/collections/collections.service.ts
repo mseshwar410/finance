@@ -46,7 +46,7 @@ export class CollectionsService {
         return parsedDate;
     }
 
-    async upsertCollection(clientId: number, data: SaveCollectionDto) {
+    async upsertCollection(clientId: number, data: SaveCollectionDto, superAdminId?: number) {
         const parsedDate = this.normalizeDate(data.collectionDate);
 
         // Verify loan account exists and belongs to client
@@ -61,37 +61,63 @@ export class CollectionsService {
             throw new BadRequestException('Loan account not found');
         }
 
-        // Check if there is already an entry for this date
-        const existing = await this.prisma.collection.findUnique({
-            where: {
-                clientId_loanAccountId_collectionDate: {
-                    clientId,
-                    loanAccountId: data.loanAccountId,
-                    collectionDate: parsedDate
+        const collection = await this.prisma.$transaction(async (tx) => {
+            // Check if there is already an entry for this date
+            const existing = await tx.collection.findUnique({
+                where: {
+                    clientId_loanAccountId_collectionDate: {
+                        clientId,
+                        loanAccountId: data.loanAccountId,
+                        collectionDate: parsedDate
+                    }
                 }
-            }
-        });
+            });
 
-        let collection;
-        if (existing) {
-            collection = await this.prisma.collection.update({
-                where: { id: existing.id },
-                data: {
-                    collectionAmount: data.collectionAmount,
-                    collectedAmount: data.collectedAmount
-                }
+            let col;
+            if (existing) {
+                col = await tx.collection.update({
+                    where: { id: existing.id },
+                    data: {
+                        collectionAmount: data.collectionAmount,
+                        collectedAmount: data.collectedAmount,
+                        paymentMode: data.paymentMode || 'CASH',
+                        updatedBy: superAdminId ?? null
+                    }
+                });
+            } else {
+                col = await tx.collection.create({
+                    data: {
+                        clientId,
+                        loanAccountId: data.loanAccountId,
+                        collectionDate: parsedDate,
+                        collectionAmount: data.collectionAmount,
+                        collectedAmount: data.collectedAmount,
+                        paymentMode: data.paymentMode || 'CASH',
+                        createdBy: superAdminId ?? null,
+                        updatedBy: superAdminId ?? null
+                    }
+                });
+            }
+
+            // Recalculate running balance Amount
+            const collections = await tx.collection.findMany({
+                where: { loanAccountId: data.loanAccountId },
+                orderBy: [{ collectionDate: 'asc' }, { id: 'asc' }]
             });
-        } else {
-            collection = await this.prisma.collection.create({
-                data: {
-                    clientId,
-                    loanAccountId: data.loanAccountId,
-                    collectionDate: parsedDate,
-                    collectionAmount: data.collectionAmount,
-                    collectedAmount: data.collectedAmount
-                }
-            });
-        }
+
+            let runningTotalPaid = 0;
+            const totalLoan = loanAccount.loanAmount + loanAccount.interestAmount;
+            for (const c of collections) {
+                runningTotalPaid += c.collectedAmount;
+                const balanceAmount = totalLoan - runningTotalPaid;
+                await tx.collection.update({
+                    where: { id: c.id },
+                    data: { balanceAmount }
+                });
+            }
+
+            return col;
+        });
 
         // Fetch all collections to return updated summary
         const allCollections = await this.prisma.collection.findMany({
@@ -156,9 +182,12 @@ export class CollectionsService {
             collectionDate: col.collectionDate,
             collectionAmount: col.collectionAmount,
             collectedAmount: col.collectedAmount,
+            balanceAmount: col.balanceAmount,
+            paymentMode: col.paymentMode,
             accountNo: col.loanAccount.accountNo,
             customerName: col.loanAccount.customer.name,
-            lineNumber: col.loanAccount.lineNumber
+            lineNumber: col.loanAccount.lineNumber,
+            status: col.loanAccount.status
         }));
     }
 }

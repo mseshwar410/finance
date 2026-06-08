@@ -4,7 +4,7 @@ import { CreateAccountDto } from './dto/create-account.dto';
 
 @Injectable()
 export class AccountsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService) { }
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
         const client = await this.prisma.client.findFirst({
@@ -45,12 +45,38 @@ export class AccountsService {
         };
     }
 
-    async searchActiveAccount(accountNo: string, clientId: number) {
-        const account = await this.prisma.loanAccount.findFirst({
+    async checkAvailability(accountNo: string, clientId: number) {
+        const activeAccount = await this.prisma.loanAccount.findFirst({
             where: {
                 accountNo,
                 clientId,
                 status: 'ACTIVE'
+            }
+        });
+
+        if (activeAccount) {
+            return {
+                available: false,
+                active: true,
+                message: 'This user already has an active account.'
+            };
+        }
+
+        return {
+            available: true,
+            active: false,
+            message: 'Available'
+        };
+    }
+
+    async searchActiveAccount(accountNo: string, clientId: number) {
+        const account = await this.prisma.loanAccount.findFirst({
+            where: {
+                accountNo,
+                clientId
+            },
+            orderBy: {
+                createdAt: 'desc'
             },
             include: {
                 customer: true,
@@ -89,7 +115,7 @@ export class AccountsService {
         };
     }
 
-    async closeAccount(clientId: number, accountId: number) {
+    async closeAccount(clientId: number, accountId: number, superAdminId?: number) {
         const account = await this.prisma.loanAccount.findFirst({
             where: {
                 id: accountId,
@@ -104,7 +130,11 @@ export class AccountsService {
 
         return this.prisma.loanAccount.update({
             where: { id: accountId },
-            data: { status: 'CLOSED' }
+            data: {
+                status: 'CLOSED',
+                closedDate: new Date(),
+                updatedBy: superAdminId ?? null
+            }
         });
     }
 
@@ -156,12 +186,19 @@ export class AccountsService {
                 paidDues,
                 balance,
                 status: account.status,
-                openDate: account.openDate
+                openDate: account.openDate,
+                closeDate: account?.closedDate,
+                collections: collections.map(c => ({
+                    id: c.id,
+                    collectionDate: c.collectionDate,
+                    collectedAmount: c.collectedAmount,
+                    paymentMode: c.paymentMode
+                }))
             };
         });
     }
 
-    async create(clientId: number, data: CreateAccountDto) {
+    async create(clientId: number, data: CreateAccountDto, superAdminId?: number) {
         let finalCustomerCode = data.customerCode;
         if (/^\d+$/.test(data.customerCode)) {
             const client = await this.prisma.client.findUnique({
@@ -204,12 +241,15 @@ export class AccountsService {
         let accountNo = '';
         if (data.accountType === 'NEW') {
             const prefix = String(data.lineNumber);
-            if (data.enteredAccountNo.startsWith(prefix) && data.enteredAccountNo.length > prefix.length) {
-                accountNo = data.enteredAccountNo;
-            } else {
-                const paddedNo = data.enteredAccountNo.padStart(3, '0');
-                accountNo = `${data.lineNumber}${paddedNo}`;
+            if (!data.enteredAccountNo.startsWith(prefix) || data.enteredAccountNo.length !== prefix.length + 3) {
+                throw new BadRequestException(`For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`);
             }
+            const suffix = data.enteredAccountNo.substring(prefix.length);
+            const suffixVal = parseInt(suffix, 10);
+            if (isNaN(suffixVal) || suffixVal < 1 || suffixVal > 999) {
+                throw new BadRequestException(`For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`);
+            }
+            accountNo = data.enteredAccountNo;
         } else {
             // For renewal, use the entered account number directly
             accountNo = data.enteredAccountNo;
@@ -247,7 +287,10 @@ export class AccountsService {
                 if (data.accountType === 'RENEWAL') {
                     await tx.loanAccount.update({
                         where: { id: existingActive.id },
-                        data: { status: 'RENEWED' }
+                        data: {
+                            status: 'RENEWED',
+                            updatedBy: superAdminId ?? null
+                        }
                     });
                 } else {
                     throw new BadRequestException('Account Number already exists.');
@@ -255,7 +298,7 @@ export class AccountsService {
             }
 
             // Create new loan account
-            return tx.loanAccount.create({
+            const newAccount = await tx.loanAccount.create({
                 data: {
                     clientId,
                     customerCode: finalCustomerCode,
@@ -270,9 +313,24 @@ export class AccountsService {
                     dueAmount: data.dueAmount,
                     previousCustomerAcNo: data.previousCustomerAcNo || null,
                     collectionOrderNo: data.collectionOrderNo || null,
-                    status: 'ACTIVE'
+                    status: 'ACTIVE',
+                    createdBy: superAdminId ?? null,
+                    updatedBy: superAdminId ?? null
                 }
             });
+
+            // Write renewal history if renewal
+            if (data.accountType === 'RENEWAL' && existingActive) {
+                await tx.loanRenewalHistory.create({
+                    data: {
+                        previousAccountId: existingActive.id,
+                        newAccountId: newAccount.id,
+                        remarks: `Renewed from Account No: ${existingActive.accountNo}`
+                    }
+                });
+            }
+
+            return newAccount;
         }, {
             isolationLevel: 'Serializable'
         });

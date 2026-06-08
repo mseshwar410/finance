@@ -13,7 +13,7 @@ export class AddNewAddressService {
         return client ? client.id : null;
     }
 
-    async create(createAddressDto: CreateAddressDto) {
+    async create(createAddressDto: CreateAddressDto, superAdminId?: number) {
         const { clientId, ...addressData } = createAddressDto;
 
         return this.prisma.$transaction(async tx => {
@@ -91,7 +91,9 @@ export class AddNewAddressService {
                         area: addressData.area ?? null,
                         address: addressData.address ?? null,
                         pincode: addressData.pincode ?? null,
-                        status: 'ACTIVE'
+                        status: 'ACTIVE',
+                        createdBy: superAdminId ?? null,
+                        updatedBy: superAdminId ?? null
                     }
                 });
             }
@@ -104,18 +106,12 @@ export class AddNewAddressService {
                     middleName: addressData.middleName,
                     surname: addressData.surname ?? null,
                     fatherTitle: addressData.fatherTitle ?? null,
-                    dob: addressData.dob ?? null,
+                    dob: addressData.dob ? new Date(addressData.dob) : null,
                     aadhaar: addressData.aadhaar ?? null,
                     address: addressData.address ?? null,
                     area: addressData.area ?? null,
-                    district: addressData.district ?? null,
-                    state: addressData.state ?? null,
-                    city: addressData.city ?? null,
-                    taluk: addressData.taluk ?? null,
                     pincode: addressData.pincode ?? null,
                     mobileNumber: addressData.mobileNumber,
-                    phoneNumber: addressData.phoneNumber ?? null,
-                    faxNumber: addressData.faxNumber ?? null,
                     idProof1: addressData.idProof1 ?? null,
                     idProof2: addressData.idProof2 ?? null,
                     addressProof1: addressData.addressProof1 ?? null,
@@ -126,7 +122,9 @@ export class AddNewAddressService {
                     creditLimit: addressData.creditLimit ?? null,
                     intByCustomer: addressData.intByCustomer ?? null,
                     intByEmployee: addressData.intByEmployee ?? null,
-                    clientId: clientId ?? null
+                    clientId: clientId ?? null,
+                    createdBy: superAdminId ?? null,
+                    updatedBy: superAdminId ?? null
                 }
             });
 
@@ -156,7 +154,7 @@ export class AddNewAddressService {
         return address;
     }
 
-    async update(id: string, updateAddressDto: CreateAddressDto) {
+    async update(id: string, updateAddressDto: CreateAddressDto, superAdminId?: number) {
         const address = await this.prisma.address.findUnique({
             where: { id }
         });
@@ -185,18 +183,12 @@ export class AddNewAddressService {
                     middleName: addressData.middleName,
                     surname: addressData.surname ?? null,
                     fatherTitle: addressData.fatherTitle ?? null,
-                    dob: addressData.dob ?? null,
+                    dob: addressData.dob ? new Date(addressData.dob) : null,
                     aadhaar: addressData.aadhaar ?? null,
                     address: addressData.address,
                     area: addressData.area,
-                    district: addressData.district ?? null,
-                    state: addressData.state ?? null,
-                    city: addressData.city ?? null,
-                    taluk: addressData.taluk ?? null,
                     pincode: addressData.pincode,
                     mobileNumber: addressData.mobileNumber,
-                    phoneNumber: addressData.phoneNumber ?? null,
-                    faxNumber: addressData.faxNumber ?? null,
                     idProof1: addressData.idProof1 ?? null,
                     idProof2: addressData.idProof2 ?? null,
                     addressProof1: addressData.addressProof1 ?? null,
@@ -207,7 +199,8 @@ export class AddNewAddressService {
                     creditLimit: addressData.creditLimit,
                     intByCustomer: addressData.intByCustomer ?? null,
                     intByEmployee: addressData.intByEmployee ?? null,
-                    clientId: clientId ?? null
+                    clientId: clientId ?? null,
+                    updatedBy: superAdminId ?? null
                 }
             });
 
@@ -228,7 +221,8 @@ export class AddNewAddressService {
                         area: addressData.area ?? null,
                         address: addressData.address ?? null,
                         pincode: addressData.pincode ?? null,
-                        status: address.status === 'Inactive' ? 'INACTIVE' : 'ACTIVE'
+                        status: address.status === 'Inactive' ? 'INACTIVE' : 'ACTIVE',
+                        updatedBy: superAdminId ?? null
                     }
                 });
             } else if (clientId) {
@@ -245,7 +239,9 @@ export class AddNewAddressService {
                         area: addressData.area ?? null,
                         address: addressData.address ?? null,
                         pincode: addressData.pincode ?? null,
-                        status: 'ACTIVE'
+                        status: 'ACTIVE',
+                        createdBy: superAdminId ?? null,
+                        updatedBy: superAdminId ?? null
                     }
                 });
             }

@@ -1,4 +1,5 @@
 import * as yup from 'yup';
+import { isValidAccountNo, getAccountNoRangeErrorMessage } from '../utils/accountNoValidator';
 
 export const accountOpenSchema = yup.object().shape({
   accountType: yup.string().required('Account type is required'),
@@ -20,7 +21,18 @@ export const accountOpenSchema = yup.object().shape({
   accountNo: yup.string().required('Account number is required')
     .when('accountType', {
       is: 'NEW',
-      then: () => yup.string().matches(/^\d+$/, 'Only numbers allowed').max(10, 'Must be at most 10 digits'),
+      then: () => yup.string()
+        .matches(/^\d+$/, 'Only numbers allowed')
+        .test('account-no-range-check', 'Invalid range', function (value) {
+          const { lineNo } = this.parent;
+          if (!lineNo || !value) return true;
+          if (!isValidAccountNo(lineNo, value)) {
+            return this.createError({
+              message: getAccountNoRangeErrorMessage(lineNo)
+            });
+          }
+          return true;
+        }),
       otherwise: () => yup.string().matches(/^\d+$/, 'Only numbers allowed').min(4, 'Must be at least 4 digits')
     }),
   loanAmount: yup.number()
