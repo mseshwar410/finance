@@ -18,7 +18,7 @@ async function test() {
         }
     });
     if (existingAdmin) {
-        await prisma.address.deleteMany({
+        await prisma.customer.deleteMany({
             where: {
                 client: {
                     superAdminId: existingAdmin.id
@@ -36,7 +36,7 @@ async function test() {
             }
         });
     }
-    await prisma.address.deleteMany({
+    await prisma.customer.deleteMany({
         where: {
             client: {
                 uniqueCode: 'RVE'
@@ -151,7 +151,7 @@ async function test() {
         console.error('❌ FAILURE: Generated IDs did not match expected values.');
     }
     console.log('Cleaning up database...');
-    await prisma.address.deleteMany({
+    await prisma.customer.deleteMany({
         where: {
             clientId: userDetails.clientId
         }

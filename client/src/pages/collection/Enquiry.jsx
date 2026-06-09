@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { toast } from 'sonner';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -12,7 +12,8 @@ import {
   AlertCircle,
   Printer,
   FileText,
-  Activity
+  Activity,
+  ArrowUpDown
 } from 'lucide-react';
 
 import { FormContainer, SelectField, LineSelect } from '~components/forms';
@@ -30,6 +31,43 @@ export default function CollectionEnquiry() {
   const [results, setResults] = useState(null);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchParams, setSearchParams] = useState({ searchType: 'PAID', lineNo: '', date: '' });
+
+  const [sortConfig, setSortConfig] = useState({ key: 'accountNo', direction: 'asc' });
+
+  // Handle Sort
+  const handleSort = (key) => {
+    setSortConfig(prev => ({
+      key,
+      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
+    }));
+  };
+
+  const sortedResults = useMemo(() => {
+    if (!results) return null;
+    let sorted = [...results];
+    sorted.sort((a, b) => {
+      let aVal = a[sortConfig.key];
+      let bVal = b[sortConfig.key];
+
+      if (sortConfig.key === 'collectionAmt') {
+        aVal = Number(aVal) || 0;
+        bVal = Number(bVal) || 0;
+      } else if (sortConfig.key === 'lineNumber') {
+        aVal = Number(aVal) || 0;
+        bVal = Number(bVal) || 0;
+      } else {
+        aVal = String(aVal || '').toLowerCase();
+        bVal = String(bVal || '').toLowerCase();
+      }
+
+      if (aVal === bVal) return 0;
+      if (sortConfig.direction === 'asc') {
+        return aVal > bVal ? 1 : -1;
+      }
+      return aVal < bVal ? 1 : -1;
+    });
+    return sorted;
+  }, [results, sortConfig]);
 
   const searchTypeOptions = [
     { value: 'PAID', label: 'Paid List' },
@@ -52,30 +90,35 @@ export default function CollectionEnquiry() {
 
       setSearchParams({ searchType, lineNo, date });
 
-      // Fetch accounts for the selected line
-      const accountsRaw = await triggerGetAccounts({ lineNumber: parseInt(lineNo, 10) }).unwrap();
+      // Fetch accounts for the selected line (or all lines if 'all' is chosen)
+      const accountsRaw = await triggerGetAccounts(
+        lineNo === 'all' ? { status: 'ACTIVE' } : { lineNumber: parseInt(lineNo, 10), status: 'ACTIVE' }
+      ).unwrap();
       const accounts = accountsRaw?.data || accountsRaw || [];
 
-      // Fetch collections for the selected date
-      const collectionsRaw = await triggerGetCollections(date).unwrap();
+      // Fetch collections for the selected date (filtered by line number unless 'all' is chosen)
+      const collectionsRaw = await triggerGetCollections(
+        lineNo === 'all' ? { date } : { date, lineNumber: lineNo }
+      ).unwrap();
       const collections = collectionsRaw?.data || collectionsRaw || [];
 
       if (searchType === 'PAID') {
-        // Find collections recorded on this date for the selected line with collectedAmount > 0
+        // Find collections recorded on this date with collectedAmount > 0
         const paidCollections = collections.filter(
-          (c) => String(c.lineNumber) === String(lineNo) && c.collectedAmount > 0
+          (c) => (lineNo === 'all' || String(c.lineNumber) === String(lineNo)) && c.collectedAmount > 0
         );
 
         setResults(
           paidCollections.map((c) => ({
             accountNo: c.accountNo,
             customerName: c.customerName,
+            lineNumber: c.lineNumber,
             collectionAmt: c.collectedAmount,
             status: c.status || 'ACTIVE'
           }))
         );
       } else {
-        // Find ACTIVE accounts on this line that do NOT have a collection entry (or collectedAmount === 0) on this date
+        // Find ACTIVE accounts that do NOT have a collection entry (or collectedAmount === 0) on this date
         const activeAccounts = accounts.filter((a) => a.status === 'ACTIVE');
 
         const unpaidAccounts = activeAccounts.filter((acc) => {
@@ -89,6 +132,7 @@ export default function CollectionEnquiry() {
           unpaidAccounts.map((acc) => ({
             accountNo: acc.accountNo,
             customerName: acc.customer?.name || 'N/A',
+            lineNumber: acc.lineNumber,
             collectionAmt: 0,
             status: acc.status
           }))
@@ -110,17 +154,82 @@ export default function CollectionEnquiry() {
 
   const totalCollected = results?.reduce((sum, r) => sum + (r.collectionAmt || 0), 0) || 0;
 
+  const statusCounts = useMemo(() => {
+    let active = 0;
+    let closed = 0;
+    if (results) {
+      for (const r of results) {
+        if (r.status === 'ACTIVE') {
+          active++;
+        } else if (r.status === 'CLOSED') {
+          closed++;
+        }
+      }
+    }
+    return { active, closed };
+  }, [results]);
+
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      {/* Print-specific style helper */}
-      <style>{`
+      {/* Styles for clean PDF printing */}
+      <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          body * { visibility: hidden; }
-          #print-area, #print-area * { visibility: visible; }
-          #print-area { position: absolute; left: 0; top: 0; width: 100%; }
-          .no-print { display: none !important; }
+          /* Hide all UI layout elements */
+          aside, nav, header, .no-print, button, input, select, .topbar-class {
+            display: none !important;
+          }
+          
+          /* Full page utilization */
+          body, html, #root, main, .print-container, div {
+            overflow: visible !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: white !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          
+          main {
+            margin-left: 0 !important;
+            padding: 0 !important;
+          }
+
+          .print-header {
+            display: block !important;
+            margin-bottom: 20px;
+          }
+
+          table {
+            border-collapse: collapse !important;
+            width: 100% !important;
+          }
+
+          th, td {
+            border: 1px solid #cbd5e1 !important;
+            padding: 6px 8px !important;
+            font-size: 11px !important;
+          }
+
+          tfoot {
+            background-color: #f1f5f9 !important;
+            font-weight: bold !important;
+          }
         }
-      `}</style>
+      `}} />
+
+      {/* Print-Only Header */}
+      <div className="hidden print-header text-center border-b pb-4">
+        <h2 className="text-xl font-bold text-slate-900">COLLECTION ENQUIRY REPORT</h2>
+        <p className="text-xs text-slate-500">
+          Generated on: {new Date().toLocaleDateString('en-GB')} {new Date().toLocaleTimeString()}
+        </p>
+        <div className="mt-2 text-xs flex justify-center gap-6">
+          <span><strong>Type:</strong> {searchParams.searchType === 'PAID' ? 'Paid List' : 'Unpaid List'}</span>
+          <span><strong>Line No:</strong> {searchParams.lineNo === 'all' ? 'All Lines' : `Line ${searchParams.lineNo}`}</span>
+          <span><strong>Date:</strong> {searchParams.date}</span>
+        </div>
+      </div>
 
       <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 min-h-screen">
         <div className="max-w-7xl mx-auto">
@@ -173,6 +282,7 @@ export default function CollectionEnquiry() {
                       name="lineNo"
                       label="Line Number"
                       compact
+                      includeAllOption
                       required
                     />
                   </div>
@@ -209,33 +319,64 @@ export default function CollectionEnquiry() {
                   <AlertCircle className="mx-auto text-slate-300" size={36} />
                   <h3 className="font-semibold text-slate-600 text-sm">No Records Found</h3>
                   <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                    No {searchParams.searchType === 'PAID' ? 'paid' : 'unpaid'} accounts found for Line {searchParams.lineNo} on {searchParams.date}.
+                    No {searchParams.searchType === 'PAID' ? 'paid' : 'unpaid'} accounts found for {searchParams.lineNo === 'all' ? 'All Lines' : `Line ${searchParams.lineNo}`} on {searchParams.date}.
                   </p>
                 </div>
               ) : (
                 <>
                   {/* Table */}
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm border-collapse">
-                      <thead className="sticky top-0 bg-slate-50 z-10 shadow-[0_1px_0_0_rgba(226,232,240,1)]">
-                        <tr className="text-slate-600 font-semibold text-xs">
-                          <th className="px-4 py-3 border-r border-slate-200">S.No</th>
-                          <th className="px-4 py-3 border-r border-slate-200">Account No</th>
-                          <th className="px-4 py-3 border-r border-slate-200">Customer Name</th>
-                          <th className="px-4 py-3 border-r border-slate-200 text-right">Amount</th>
-                          <th className="px-4 py-3 text-center">Status</th>
+                    <table className="w-full text-left text-sm border-collapse whitespace-nowrap md:whitespace-normal">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                          <th className="p-4 border-r border-slate-200">S.No</th>
+                          
+                          {searchParams.lineNo === 'all' && (
+                            <th className="p-4 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('lineNumber')}>
+                              <div className="flex items-center gap-1">
+                                Line <ArrowUpDown size={12} className="no-print" />
+                              </div>
+                            </th>
+                          )}
+                          
+                          <th className="p-4 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('accountNo')}>
+                            <div className="flex items-center gap-1">
+                              Account No <ArrowUpDown size={12} className="no-print" />
+                            </div>
+                          </th>
+
+                          <th className="p-4 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('customerName')}>
+                            <div className="flex items-center gap-1">
+                              Customer Name <ArrowUpDown size={12} className="no-print" />
+                            </div>
+                          </th>
+
+                          <th className="p-4 cursor-pointer hover:bg-slate-100 text-right border-r border-slate-200" onClick={() => handleSort('collectionAmt')}>
+                            <div className="flex items-center gap-1 justify-end">
+                              Amount <ArrowUpDown size={12} className="no-print" />
+                            </div>
+                          </th>
+
+                          <th className="p-4 cursor-pointer hover:bg-slate-100 text-center" onClick={() => handleSort('status')}>
+                            <div className="flex items-center gap-1 justify-center">
+                              Status <ArrowUpDown size={12} className="no-print" />
+                            </div>
+                          </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {results.map((row, index) => (
-                          <tr key={index} className="hover:bg-slate-50/50">
-                            <td className="px-4 py-2.5 border-r border-slate-200 font-medium text-slate-500">{index + 1}</td>
-                            <td className="px-4 py-2.5 border-r border-slate-200 font-mono font-bold text-slate-800">{row.accountNo}</td>
-                            <td className="px-4 py-2.5 border-r border-slate-200 font-semibold text-slate-700">{row.customerName}</td>
-                            <td className="px-4 py-2.5 border-r border-slate-200 text-right font-bold text-emerald-600">
+                      <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                        {sortedResults.map((row, index) => (
+                          <tr key={index} className="hover:bg-slate-50/50 transition">
+                            <td className="p-4 border-r border-slate-200 font-medium text-slate-500">{index + 1}</td>
+                            {searchParams.lineNo === 'all' && (
+                              <td className="p-4 border-r border-slate-200 font-medium text-slate-700">Line {row.lineNumber}</td>
+                            )}
+                            <td className="p-4 border-r border-slate-200 font-mono font-bold text-slate-900">{row.accountNo}</td>
+                            <td className="p-4 border-r border-slate-200 font-semibold text-slate-800">{row.customerName}</td>
+                            <td className="p-4 border-r border-slate-200 text-right font-bold text-emerald-600">
                               {row.collectionAmt > 0 ? `₹${row.collectionAmt.toLocaleString('en-IN')}` : '0'}
                             </td>
-                            <td className="px-4 py-2.5 text-center">
+                            <td className="p-4 text-center">
                               <span
                                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                                   row.status === 'ACTIVE'
@@ -253,11 +394,25 @@ export default function CollectionEnquiry() {
                       {results.length > 0 && (
                         <tfoot className="bg-slate-100 font-bold text-slate-800 border-t border-slate-200">
                           <tr>
-                            <td className="px-4 py-3" colSpan={3}>Total Summary ({results.length} records)</td>
-                            <td className="px-4 py-3 text-right text-emerald-700">
+                            <td className="p-4" colSpan={searchParams.lineNo === 'all' ? 4 : 3}>Total</td>
+                            <td className="p-4 text-right text-emerald-700">
                               ₹{totalCollected.toLocaleString('en-IN')}
                             </td>
-                            <td className="px-4 py-3"></td>
+                            <td className="p-4 text-center">
+                              <div className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                                <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 text-[10px] font-bold">
+                                  {statusCounts.active} 
+                                </span>
+                                <span className="text-slate-400 font-normal">+</span>
+                                <span className="text-red-700 bg-red-50 px-1.5 py-0.5 rounded border border-red-200/60 text-[10px] font-bold">
+                                  {statusCounts.closed} 
+                                </span>
+                                <span className="text-slate-400 font-normal">=</span>
+                                <span className="bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded border border-slate-300 text-[10px] font-bold">
+                                  {results.length}
+                                </span>
+                              </div>
+                            </td>
                           </tr>
                         </tfoot>
                       )}

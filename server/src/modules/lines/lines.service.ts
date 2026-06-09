@@ -41,6 +41,7 @@ export class LinesService {
                 lineType: data.lineType,
                 lineEntryType: data.lineEntryType,
                 thittamType: data.thittamType,
+                weeklyDay: data.weeklyDay || null,
                 createdBy: superAdminId ?? null,
                 updatedBy: superAdminId ?? null
             }

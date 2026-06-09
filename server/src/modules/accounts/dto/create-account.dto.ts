@@ -14,7 +14,9 @@ export const CreateAccountDto = z.object({
     noOfDue: z.number().int().min(1, 'Number of due must be at least 1').max(999, 'Number of due cannot exceed 999'),
     dueAmount: z.number().positive('Due amount must be greater than 0'),
     previousCustomerAcNo: z.string().max(20).optional().nullable(),
-    collectionOrderNo: z.string().max(20).optional().nullable()
+    collectionOrderNo: z.string().max(20).optional().nullable(),
+    loanType: z.enum(['Daily', 'Weekly', 'Monthly']).optional().nullable(),
+    weeklyDay: z.string().max(50).optional().nullable()
 }).refine(
     (data) => {
         if (data.accountType === 'NEW') {

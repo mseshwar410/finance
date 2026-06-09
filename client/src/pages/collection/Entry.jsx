@@ -10,8 +10,6 @@ import {
   Banknote,
   Search,
   Save,
-  ChevronLeft,
-  ChevronRight,
   ReceiptText,
   MapPin,
   Calendar,
@@ -19,15 +17,17 @@ import {
   CreditCard,
   Wallet,
   Activity,
-  TrendingUp
+  TrendingUp,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import {
   useLazySearchAccountByNumberQuery,
   useGetLinesQuery,
-  useGetAccountsQuery,
   useLazyGetAccountCollectionsHistoryQuery,
   useLazyGetCollectionsByDateQuery,
-  useSaveCollectionEntryMutation
+  useSaveCollectionEntryMutation,
+  useGetCollectionOrderQuery
 } from '~services/apiSlice';
 
 // Modular child components
@@ -47,6 +47,7 @@ export default function CollectionEntry() {
 
   const saveBtnRef = useRef(null);
   const accountInputRef = useRef(null);
+  const lastSearchedRef = useRef('');
 
   // ── form state ──
   const [lineNo, setLineNo] = useState('');
@@ -63,12 +64,6 @@ export default function CollectionEntry() {
   // ── panel state ──
   const [showCurColPanel, setShowCurColPanel] = useState(false);
 
-  // ── queries for navigation and history ──
-  const { data: activeAccountsData } = useGetAccountsQuery(
-    { status: 'ACTIVE', lineNumber: lineNo ? parseInt(lineNo, 10) : undefined },
-    { skip: !lineNo }
-  );
-
   const [triggerHistory, { data: historyData, isFetching: isFetchingHistory }] = useLazyGetAccountCollectionsHistoryQuery();
   const historyList = Array.isArray(historyData)
     ? historyData
@@ -78,6 +73,22 @@ export default function CollectionEntry() {
 
   const [triggerCurCol, { data: curColData, isFetching: isFetchingCurCol }] = useLazyGetCollectionsByDateQuery();
   const [saveCollection, { isLoading: isSaving }] = useSaveCollectionEntryMutation();
+
+  // ── custom collection order query ──
+  const { data: activeOrderData } = useGetCollectionOrderQuery(
+    lineNo ? parseInt(lineNo, 10) : undefined,
+    { skip: !lineNo }
+  );
+  const activeAccounts = Array.isArray(activeOrderData)
+    ? activeOrderData
+    : Array.isArray(activeOrderData?.data)
+    ? activeOrderData.data
+    : [];
+  
+  // Find index of currently loaded account in the order sequence
+  const currentIdx = activeAccounts.findIndex(
+    (acc) => acc.accountNumber === accountDetails?.accountNo
+  );
 
   // ── modals state ──
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
@@ -97,60 +108,49 @@ export default function CollectionEntry() {
     }
   }, [lineOptions, lineNo]);
 
-  // Parse active accounts for line
-  const activeAccounts = Array.isArray(activeAccountsData?.data || activeAccountsData)
-    ? [...(activeAccountsData?.data || activeAccountsData)].sort((a, b) => {
-        const orderA = a.collectionOrderNo ? parseInt(a.collectionOrderNo, 10) : 99999;
-        const orderB = b.collectionOrderNo ? parseInt(b.collectionOrderNo, 10) : 99999;
-        if (orderA !== orderB) return orderA - orderB;
-        return a.accountNo.localeCompare(b.accountNo);
-      })
-    : [];
-
-  // Find index of currently loaded account
-  const currentIdx = activeAccounts.findIndex((acc) => acc.id === accountDetails?.id);
-
   // ── Date formats helper ──
   const formatDate = (dateStr) => {
     if (!dateStr) return '—';
     return dayjs(dateStr).format('DD/MM/YYYY');
   };
 
-  // ── Fetch today's collection automatically when date changes, only if the panel is open ──
-  useEffect(() => {
-    if (collectionDate && showCurColPanel) {
-      triggerCurCol(collectionDate.format('YYYY-MM-DD'));
-    }
-  }, [collectionDate, showCurColPanel, triggerCurCol]);
+  // Parse collection date list
+  const curColList = Array.isArray(curColData)
+    ? curColData
+    : Array.isArray(curColData?.data)
+    ? curColData.data
+    : [];
 
-  // ── Look up collection on selected date ──
-  const updateCollectedAmountForSelectedDate = useCallback((list, selectedDate) => {
-    if (!list || list.length === 0) {
-      setCollectedAmount('0.00');
-      return;
+  // ── Fetch collection on selected date/line automatically ──
+  useEffect(() => {
+    if (collectionDate && lineNo) {
+      triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
     }
-    const formattedDate = selectedDate.format('YYYY-MM-DD');
-    const match = list.find(
-      (col) => dayjs(col.collectionDate).format('YYYY-MM-DD') === formattedDate
-    );
-    if (match) {
-      setCollectedAmount(Number(match.collectedAmount).toFixed(2));
+  }, [collectionDate, lineNo, triggerCurCol]);
+
+  // Update collectedAmount when curColList or accountDetails changes
+  useEffect(() => {
+    if (accountDetails && accountDetails.accountNo) {
+      const match = curColList.find(
+        (col) => col.accountNo === accountDetails.accountNo
+      );
+      if (match) {
+        setCollectedAmount(Number(match.collectedAmount).toFixed(2));
+      } else {
+        setCollectedAmount('0.00');
+      }
     } else {
       setCollectedAmount('0.00');
     }
-  }, []);
-
-  // Update collectedAmount when history data or selectedDate changes
-  useEffect(() => {
-    if (accountDetails) {
-      updateCollectedAmountForSelectedDate(historyList, collectionDate);
-    } else {
-      setCollectedAmount('0.00');
-    }
-  }, [historyList, collectionDate, accountDetails, updateCollectedAmountForSelectedDate]);
+  }, [curColList, accountDetails]);
 
   // ── Load Account details ──
   const loadAccount = useCallback(async (fullAccNo, skipToast = false) => {
+    const searchKey = `${lineNo}-${fullAccNo}`;
+    if (lastSearchedRef.current === searchKey && accountDetails) {
+      return accountDetails;
+    }
+    lastSearchedRef.current = searchKey;
     try {
       const raw = await triggerSearch(fullAccNo).unwrap();
       const res = raw?.data || raw;
@@ -158,6 +158,7 @@ export default function CollectionEntry() {
       if (res.status !== 'ACTIVE') {
         setAccountDetails(null);
         setCollectionAmount('');
+        lastSearchedRef.current = '';
         setErrors((p) => ({
           ...p,
           accountNo: 'Account is not active.',
@@ -171,6 +172,7 @@ export default function CollectionEntry() {
       if (res.lineNumber !== parseInt(lineNo, 10)) {
         setAccountDetails(null);
         setCollectionAmount('');
+        lastSearchedRef.current = '';
         setErrors((p) => ({
           ...p,
           accountNo: `Account belongs to Line ${res.lineNumber}, not Line ${lineNo}.`,
@@ -188,9 +190,6 @@ export default function CollectionEntry() {
       if (res.accountNo) {
         setAccountNoSuffix(res.accountNo);
       }
-      
-      // Fetch this account's collections history
-      triggerHistory(res.id);
 
       if (!skipToast) {
         toast.success(`Account ${fullAccNo} loaded successfully!`);
@@ -199,6 +198,7 @@ export default function CollectionEntry() {
     } catch (err) {
       setAccountDetails(null);
       setCollectionAmount('');
+      lastSearchedRef.current = '';
       setErrors((p) => ({
         ...p,
         accountNo: err?.data?.message || 'Account not found.',
@@ -208,7 +208,7 @@ export default function CollectionEntry() {
       }
       return null;
     }
-  }, [triggerSearch, triggerHistory, lineNo]);
+  }, [triggerSearch, lineNo, accountDetails]);
 
   // ── fetch account on blur ──
   const handleAccountSearch = useCallback(() => {
@@ -241,26 +241,15 @@ export default function CollectionEntry() {
     setCollectionAmount('');
     setCollectedAmount('0.00');
     setErrors({});
+    lastSearchedRef.current = '';
   };
 
-  // ── Navigate Next/Prev ──
-  const handleNext = () => {
-    if (!lineNo) {
-      toast.error('Please select a line first.');
-      return;
-    }
-    if (activeAccounts.length === 0) {
-      toast.error('No accounts available on this line.');
-      return;
-    }
-    let nextIdx = 0;
-    if (accountDetails && currentIdx !== -1) {
-      nextIdx = (currentIdx + 1) % activeAccounts.length;
-    }
-    const nextAccount = activeAccounts[nextIdx];
-    if (nextAccount) {
-      setAccountNoSuffix(nextAccount.accountNo);
-      loadAccount(nextAccount.accountNo, true);
+  // ── handle Navigation ──
+  const handlePrev = () => {
+    if (currentIdx > 0) {
+      const prevAccount = activeAccounts[currentIdx - 1];
+      setAccountNoSuffix(prevAccount.accountNumber);
+      loadAccount(prevAccount.accountNumber, true);
       setTimeout(() => {
         accountInputRef.current?.focus();
         accountInputRef.current?.select();
@@ -268,23 +257,11 @@ export default function CollectionEntry() {
     }
   };
 
-  const handlePrev = () => {
-    if (!lineNo) {
-      toast.error('Please select a line first.');
-      return;
-    }
-    if (activeAccounts.length === 0) {
-      toast.error('No accounts available on this line.');
-      return;
-    }
-    let prevIdx = activeAccounts.length - 1;
-    if (accountDetails && currentIdx !== -1) {
-      prevIdx = (currentIdx - 1 + activeAccounts.length) % activeAccounts.length;
-    }
-    const prevAccount = activeAccounts[prevIdx];
-    if (prevAccount) {
-      setAccountNoSuffix(prevAccount.accountNo);
-      loadAccount(prevAccount.accountNo, true);
+  const handleNext = () => {
+    if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {
+      const nextAccount = activeAccounts[currentIdx + 1];
+      setAccountNoSuffix(nextAccount.accountNumber);
+      loadAccount(nextAccount.accountNumber, true);
       setTimeout(() => {
         accountInputRef.current?.focus();
         accountInputRef.current?.select();
@@ -315,30 +292,33 @@ export default function CollectionEntry() {
         paymentMode
       };
 
-      const res = await saveCollection(payload).unwrap();
+      await saveCollection(payload).unwrap();
       
-      // Update accountDetails metrics from response
-      setAccountDetails((prev) => ({
-        ...prev,
-        paidAmount: res.paidAmount,
-        paidDues: res.paidDues
-      }));
-
-      // Refresh account collections history and current day collections
-      triggerHistory(accountDetails.id);
-      triggerCurCol(collectionDate.format('YYYY-MM-DD'));
+      // Refresh current day collections
+      triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
 
       toast.success('Collection entry saved successfully!');
 
-      // Auto-advance to next account
-      if (activeAccounts.length > 1) {
+      // Auto-advance to next account in custom collection order
+      if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {
         setTimeout(() => {
-          handleNext();
+          const nextAccount = activeAccounts[currentIdx + 1];
+          setAccountNoSuffix(nextAccount.accountNumber);
+          loadAccount(nextAccount.accountNumber, true);
+          setTimeout(() => {
+            accountInputRef.current?.focus();
+            accountInputRef.current?.select();
+          }, 50);
         }, 800);
       } else {
+        // Reset and refocus for next account entry
+        setAccountNoSuffix('');
+        setAccountDetails(null);
+        setCollectionAmount('');
+        setCollectedAmount('0.00');
+        lastSearchedRef.current = '';
         setTimeout(() => {
           accountInputRef.current?.focus();
-          accountInputRef.current?.select();
         }, 50);
       }
     } catch (err) {
@@ -352,6 +332,7 @@ export default function CollectionEntry() {
       toast.error('Please load an account first.');
       return;
     }
+    triggerHistory(accountDetails.id);
     setIsHistoryModalOpen(true);
   };
 
@@ -429,6 +410,7 @@ export default function CollectionEntry() {
                               setAccountNoSuffix(e.target.value.replace(/\D/g, ''));
                               setErrors((p) => ({ ...p, accountNo: undefined }));
                               setAccountDetails(null);
+                              lastSearchedRef.current = '';
                             }}
                             onBlur={handleAccountSearch}
                             onKeyDown={(e) => {
@@ -527,16 +509,7 @@ export default function CollectionEntry() {
                         </div>
                       </FieldWrapper>
 
-                      {/* Address (read-only) */}
-                      <FieldWrapper label="Address" icon={MapPin}>
-                        <textarea
-                          readOnly
-                          rows={2}
-                          value={accountDetails?.address || ''}
-                          placeholder="Address will appear after account is loaded..."
-                          className="w-full px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-default resize-none"
-                        />
-                      </FieldWrapper>
+                     
                     </div>
                   </div>
                 </div>
@@ -577,64 +550,61 @@ export default function CollectionEntry() {
               </div>
 
               {/* ── Action Buttons ── */}
-              <div className="mt-6 border-t border-slate-100 pt-4">
-                <div className="flex flex-wrap justify-between gap-3">
-                  {/* Navigation */}
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={handlePrev}
-                      disabled={!lineNo || activeAccounts.length === 0}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      <ChevronLeft size={16} />
-                      Prev
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleNext}
-                      disabled={!lineNo || activeAccounts.length === 0}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      Next
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
+              <div className="mt-6 border-t border-slate-100 pt-4 flex justify-between items-center flex-wrap gap-4">
+                {/* Prev/Next buttons on the left */}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handlePrev}
+                    disabled={!accountDetails || currentIdx <= 0}
+                    className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <ChevronLeft size={14} />
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={!accountDetails || currentIdx === -1 || currentIdx >= activeAccounts.length - 1}
+                    className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Next
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
 
-                  {/* Primary actions */}
-                  <div className="flex gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={handleOpenHistory}
-                      disabled={!accountDetails}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      <ReceiptText size={16} />
-                      Pay Details
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowCurColPanel(!showCurColPanel)}
-                      className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all text-sm cursor-pointer border ${
-                        showCurColPanel
-                          ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/25'
-                          : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
-                      }`}
-                    >
-                      <Banknote size={16} />
-                      Cur Col
-                    </button>
-                    <button
-                      ref={saveBtnRef}
-                      type="button"
-                      onClick={handleSave}
-                      disabled={isSaving || !accountDetails}
-                      className="flex items-center gap-2 px-7 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
-                    >
-                      <Save size={16} />
-                      {isSaving ? 'Saving...' : 'Save'}
-                    </button>
-                  </div>
+                <div className="flex gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleOpenHistory}
+                    disabled={!accountDetails}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <ReceiptText size={16} />
+                    Pay Details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCurColPanel(!showCurColPanel)}
+                    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all text-sm cursor-pointer border ${
+                      showCurColPanel
+                        ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/25'
+                        : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                    }`}
+                  >
+                    <Banknote size={16} />
+                    Cur Col
+                  </button>
+                  <button
+                    ref={saveBtnRef}
+                    type="button"
+                    onClick={handleSave}
+                    disabled={isSaving || !accountDetails}
+                    className="flex items-center gap-2 px-7 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <Save size={16} />
+                    {isSaving ? 'Saving...' : 'Save'}
+                  </button>
                 </div>
               </div>
             </div>

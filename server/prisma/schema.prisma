@@ -70,8 +70,6 @@ model SuperAdmin {
   updatedLoanAccounts LoanAccount[] @relation("LoanAccountUpdatedBy")
   createdCollections  Collection[]  @relation("CollectionCreatedBy")
   updatedCollections  Collection[]  @relation("CollectionUpdatedBy")
-  createdAddresses    Address[]     @relation("AddressCreatedBy")
-  updatedAddresses    Address[]     @relation("AddressUpdatedBy")
   createdLines        Line[]        @relation("LineCreatedBy")
   updatedLines        Line[]        @relation("LineUpdatedBy")
 
@@ -94,7 +92,6 @@ model Client {
   status     Status @default(ACTIVE)
 
   customers    Customer[]
-  addresses    Address[]
   subscription Subscription?
   lines        Line[]
   loanAccounts LoanAccount[]
@@ -116,19 +113,30 @@ model Customer {
   email String?
   phone String?
 
-  aadhaar String? @unique
-  pan     String? @unique
-
-  creditLimit Float?
-  creditScore Int? // optional score
-
-  area    String?
-  line    String?
-  address String?
-  pincode String?
-  upi     String?
-
-  status Status @default(ACTIVE)
+  title         String?   @db.VarChar(10)
+  middleName    String    @db.VarChar(100)
+  surname       String?   @db.VarChar(100)
+  fatherTitle   String?   @db.VarChar(10)
+  dob           DateTime?
+  aadhaar       String?   @unique @db.VarChar(20)
+  pan           String?   @unique
+  address       String?   @db.Text
+  area          String?   @db.VarChar(100)
+  pincode       String?   @db.VarChar(20)
+  mobileNumber  String?   @db.VarChar(20)
+  idProof1      String?   @db.VarChar(100)
+  idProof2      String?   @db.VarChar(100)
+  addressProof1 String?   @db.VarChar(100)
+  addressProof2 String?   @db.VarChar(100)
+  shopType      String?   @db.VarChar(100)
+  shopName      String?   @db.VarChar(100)
+  custId        String?   @db.VarChar(50)
+  creditLimit   Float?
+  creditScore   Int?
+  upi           String?
+  intByCustomer String?   @db.VarChar(100)
+  intByEmployee String?   @db.VarChar(100)
+  status        Status    @default(ACTIVE)
 
   documents    Document[]
   loanAccounts LoanAccount[]
@@ -175,45 +183,6 @@ model Subscription {
   updatedAt DateTime @updatedAt
 }
 
-model Address {
-  id            String    @id @db.VarChar(50)
-  title         String?   @db.VarChar(10)
-  middleName    String    @db.VarChar(100)
-  surname       String?   @db.VarChar(100)
-  fatherTitle   String?   @db.VarChar(10)
-  dob           DateTime? // Changed dob String? to DateTime?
-  aadhaar       String?   @db.VarChar(20)
-  address       String    @db.Text
-  area          String    @db.VarChar(100)
-  pincode       String    @db.VarChar(20)
-  mobileNumber  String    @db.VarChar(20)
-  idProof1      String?   @db.VarChar(100)
-  idProof2      String?   @db.VarChar(100)
-  addressProof1 String?   @db.VarChar(100)
-  addressProof2 String?   @db.VarChar(100)
-  shopType      String?   @db.VarChar(100)
-  shopName      String?   @db.VarChar(100)
-  custId        String?   @db.VarChar(50)
-  creditLimit   Float
-  intByCustomer String?   @db.VarChar(100)
-  intByEmployee String?   @db.VarChar(100)
-  status        String    @default("Active") @db.VarChar(20)
-
-  clientId Int?
-  client   Client? @relation(fields: [clientId], references: [id])
-
-  createdBy     Int?
-  updatedBy     Int?
-  createdByUser SuperAdmin? @relation("AddressCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  updatedByUser SuperAdmin? @relation("AddressUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
-  deletedAt     DateTime? // Added for soft delete
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("addresses")
-}
-
 model Line {
   id       Int    @id @default(autoincrement())
   clientId Int
@@ -225,6 +194,7 @@ model Line {
   lineType      String   @db.VarChar(50) // Daily, Weekly, Monthly
   lineEntryType String   @db.VarChar(50) // New, Old
   thittamType   String   @db.VarChar(150) // thittam scheme type
+  weeklyDay     String?  @db.VarChar(50)
 
   createdBy     Int?
   updatedBy     Int?
@@ -268,8 +238,11 @@ model LoanAccount {
   dueAmount            Float
   previousCustomerAcNo String?
   collectionOrderNo    String?
+  collectionOrder      Int          @default(0) @map("collection_order")
   status               LoanStatus   @default(ACTIVE)
   closedDate           DateTime?
+  loanType             String?      @db.VarChar(50) // Daily, Weekly, Monthly
+  weeklyDay            String?      @db.VarChar(50) // Sunday, Monday, etc.
 
   collections          Collection[]
 

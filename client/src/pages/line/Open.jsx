@@ -15,6 +15,7 @@ export default function LineOpen() {
     return new Date().toISOString().split('T')[0];
   });
   const [lineType, setLineType] = useState('Daily');
+  const [weeklyDay, setWeeklyDay] = useState('Sunday');
   const [lineEntryType, setLineEntryType] = useState('New');
   const [thittamType, setThittamType] = useState('Daily Thittam');
   
@@ -38,7 +39,8 @@ export default function LineOpen() {
       lineOpenDate,
       lineType,
       lineEntryType,
-      thittamType
+      thittamType,
+      weeklyDay: lineType === 'Weekly' ? weeklyDay : null
     };
 
     try {
@@ -161,7 +163,17 @@ export default function LineOpen() {
                   </label>
                   <select
                     value={lineType}
-                    onChange={(e) => setLineType(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLineType(val);
+                      if (val === 'Weekly') {
+                        setThittamType('Weekly Thittam');
+                      } else if (val === 'Monthly') {
+                        setThittamType('Monthly Thittam');
+                      } else {
+                        setThittamType('Daily Thittam');
+                      }
+                    }}
                     className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-xs sm:text-sm bg-white text-slate-800"
                   >
                     <option value="Daily">Daily</option>
@@ -169,6 +181,27 @@ export default function LineOpen() {
                     <option value="Monthly">Monthly</option>
                   </select>
                 </div>
+
+                {lineType === 'Weekly' && (
+                  <div>
+                    <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                      Weekly Collection Day <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={weeklyDay}
+                      onChange={(e) => setWeeklyDay(e.target.value)}
+                      className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-xs sm:text-sm bg-white text-slate-800"
+                    >
+                      <option value="Sunday">Sunday</option>
+                      <option value="Monday">Monday</option>
+                      <option value="Tuesday">Tuesday</option>
+                      <option value="Wednesday">Wednesday</option>
+                      <option value="Thursday">Thursday</option>
+                      <option value="Friday">Friday</option>
+                      <option value="Saturday">Saturday</option>
+                    </select>
+                  </div>
+                )}
 
                 {/* Line Entry Type */}
                 <div>

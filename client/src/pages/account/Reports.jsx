@@ -122,12 +122,19 @@ export default function AccountReports() {
     let totalLoan = 0;
     let totalInterest = 0;
     let totalProcessing = 0;
+    let activeCount = 0;
+    let closedCount = 0;
     for (const item of processedData) {
       totalLoan += item.loanAmount || 0;
       totalInterest += item.interestAmount || 0;
       totalProcessing += item.processingAmount || 0;
+      if (item.status === 'ACTIVE') {
+        activeCount++;
+      } else if (item.status === 'CLOSED') {
+        closedCount++;
+      }
     }
-    return { totalLoan, totalInterest, totalProcessing };
+    return { totalLoan, totalInterest, totalProcessing, activeCount, closedCount };
   }, [processedData]);
 
   const handlePrint = () => {
@@ -555,75 +562,65 @@ export default function AccountReports() {
           <table className="w-full text-left border-collapse whitespace-nowrap md:whitespace-normal">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                <th className="p-4 cursor-pointer hover:bg-slate-100 no-print" onClick={() => handleSort('accountNo')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('accountNo')}>
                   <div className="flex items-center gap-1">
-                    Account No <ArrowUpDown size={12} />
+                    Account No <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell font-bold">Account No</th>
                 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 no-print" onClick={() => handleSort('customerCode')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('customerCode')}>
                   <div className="flex items-center gap-1">
-                    Customer ID <ArrowUpDown size={12} />
+                    Customer ID <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell font-bold">Customer ID</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 no-print" onClick={() => handleSort('customerName')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('customerName')}>
                   <div className="flex items-center gap-1">
-                    Customer Name <ArrowUpDown size={12} />
+                    Customer Name <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell font-bold">Customer Name</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 no-print" onClick={() => handleSort('lineNumber')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('lineNumber')}>
                   <div className="flex items-center gap-1">
-                    Line No <ArrowUpDown size={12} />
+                    Line No <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell font-bold">Line No</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 no-print" onClick={() => handleSort('openDate')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('openDate')}>
                   <div className="flex items-center gap-1">
-                    Open Date <ArrowUpDown size={12} />
+                    Open Date <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell font-bold">Open Date</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right no-print" onClick={() => handleSort('loanAmount')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('loanAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Loan Amount <ArrowUpDown size={12} />
+                    Loan Amount <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell text-right font-bold">Loan Amount</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right no-print" onClick={() => handleSort('interestAmount')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('interestAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Interest <ArrowUpDown size={12} />
+                    Interest <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell text-right font-bold">Interest</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right no-print" onClick={() => handleSort('processingAmount')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('processingAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Processing <ArrowUpDown size={12} />
+                    Processing <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell text-right font-bold">Processing</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-center no-print" onClick={() => handleSort('noOfDue')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100 text-center" onClick={() => handleSort('noOfDue')}>
                   <div className="flex items-center gap-1 justify-center">
-                    Dues <ArrowUpDown size={12} />
+                    Dues <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell text-center font-bold">Dues</th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right no-print" onClick={() => handleSort('dueAmount')}>
+                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('dueAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Due Amount <ArrowUpDown size={12} />
+                    Due Amount <ArrowUpDown size={12} className="no-print" />
                   </div>
                 </th>
-                <th className="p-4 hidden print:table-cell text-right font-bold">Due Amount</th>
 
                 <th className="p-4">Status</th>
               </tr>
@@ -673,7 +670,12 @@ export default function AccountReports() {
             {processedData.length > 0 && (
               <tfoot className="bg-slate-100 font-bold text-slate-800 border-t border-slate-200">
                 <tr>
-                  <td className="p-4" colSpan={5}>Total Summary</td>
+                  <td className="p-4" colSpan={5}>
+                    <div className="flex items-center gap-3 text-slate-700 font-medium">
+                      <span>Total ({processedData.length} Records)</span>
+                   
+                    </div>
+                  </td>
                   <td className="p-4 text-right">₹{totals.totalLoan.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   <td className="p-4 text-right text-amber-700">₹{totals.totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   <td className="p-4 text-right text-indigo-700">₹{totals.totalProcessing.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>

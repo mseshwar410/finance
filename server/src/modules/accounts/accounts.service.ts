@@ -111,7 +111,9 @@ export class AccountsService {
             paidAmount,
             paidDues,
             status: account.status,
-            openDate: account.openDate
+            openDate: account.openDate,
+            loanType: account.loanType,
+            weeklyDay: account.weeklyDay
         };
     }
 
@@ -188,6 +190,8 @@ export class AccountsService {
                 status: account.status,
                 openDate: account.openDate,
                 closeDate: account?.closedDate,
+                loanType: account.loanType,
+                weeklyDay: account.weeklyDay,
                 collections: collections.map(c => ({
                     id: c.id,
                     collectionDate: c.collectionDate,
@@ -297,6 +301,68 @@ export class AccountsService {
                 }
             }
 
+            // Determine collection order
+            let targetOrder = 0;
+            if (data.accountType === 'RENEWAL' && existingActive) {
+                targetOrder = existingActive.collectionOrder;
+            } else if (data.collectionOrderNo) {
+                // Find the preceding account by accountNo
+                const precedingAcc = await tx.loanAccount.findFirst({
+                    where: {
+                        clientId,
+                        lineNumber: data.lineNumber,
+                        accountNo: data.collectionOrderNo,
+                        status: 'ACTIVE'
+                    }
+                });
+
+                if (precedingAcc) {
+                    targetOrder = precedingAcc.collectionOrder + 1;
+                    // Increment collectionOrder for all subsequent accounts in this line
+                    await tx.loanAccount.updateMany({
+                        where: {
+                            clientId,
+                            lineNumber: data.lineNumber,
+                            status: 'ACTIVE',
+                            collectionOrder: {
+                                gte: targetOrder
+                            }
+                        },
+                        data: {
+                            collectionOrder: {
+                                increment: 1
+                            }
+                        }
+                    });
+                } else {
+                    // Preceding account not found, put it at the end
+                    const maxAcc = await tx.loanAccount.findFirst({
+                        where: {
+                            clientId,
+                            lineNumber: data.lineNumber,
+                            status: 'ACTIVE'
+                        },
+                        orderBy: {
+                            collectionOrder: 'desc'
+                        }
+                    });
+                    targetOrder = maxAcc ? maxAcc.collectionOrder + 1 : 0;
+                }
+            } else {
+                // Put it at the end
+                const maxAcc = await tx.loanAccount.findFirst({
+                    where: {
+                        clientId,
+                        lineNumber: data.lineNumber,
+                        status: 'ACTIVE'
+                    },
+                    orderBy: {
+                        collectionOrder: 'desc'
+                    }
+                });
+                targetOrder = maxAcc ? maxAcc.collectionOrder + 1 : 0;
+            }
+
             // Create new loan account
             const newAccount = await tx.loanAccount.create({
                 data: {
@@ -313,7 +379,10 @@ export class AccountsService {
                     dueAmount: data.dueAmount,
                     previousCustomerAcNo: data.previousCustomerAcNo || null,
                     collectionOrderNo: data.collectionOrderNo || null,
+                    collectionOrder: targetOrder,
                     status: 'ACTIVE',
+                    loanType: data.loanType || 'Daily',
+                    weeklyDay: data.weeklyDay || null,
                     createdBy: superAdminId ?? null,
                     updatedBy: superAdminId ?? null
                 }
@@ -351,7 +420,7 @@ export class AccountsService {
                 customer: true
             },
             orderBy: [
-                { collectionOrderNo: 'asc' },
+                { collectionOrder: 'asc' },
                 { accountNo: 'asc' }
             ]
         });

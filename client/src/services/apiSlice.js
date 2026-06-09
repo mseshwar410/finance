@@ -207,7 +207,17 @@ export const apiSlice = createApi({
       query: (loanAccountId) => `/collections/account/${loanAccountId}`,
     }),
     getCollectionsByDate: builder.query({
-      query: (date) => `/collections/date?date=${date}`,
+      query: (arg) => {
+        if (typeof arg === 'string') {
+          return `/collections/date?date=${arg}`;
+        }
+        const { date, lineNumber } = arg || {};
+        let url = `/collections/date?date=${date}`;
+        if (lineNumber) {
+          url += `&lineNumber=${lineNumber}`;
+        }
+        return url;
+      },
     }),
     saveCollectionEntry: builder.mutation({
       query: (body) => ({
@@ -232,6 +242,24 @@ export const apiSlice = createApi({
       query: (lineNumber) => `/accounts/next-number?lineNumber=${lineNumber}`,
       keepUnusedDataFor: 0,
     }),
+    getCollectionOrder: builder.query({
+      query: (lineNumber) => {
+        let url = '/collection/order';
+        if (lineNumber) {
+          url += `?lineNumber=${lineNumber}`;
+        }
+        return url;
+      },
+      providesTags: ['LoanAccount'],
+    }),
+    saveCollectionOrder: builder.mutation({
+      query: (body) => ({
+        url: '/collection/order',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['LoanAccount'],
+    }),
   }),
 });
 
@@ -243,6 +271,7 @@ export const {
   useGetAddressesQuery,
   useGetAddressByIdQuery,
   useCreateAddressMutation,
+  useSaveCollectionOrderMutation,
   useUpdateAddressMutation,
   useGetLinesQuery,
   useGetNextLineNumberQuery,
@@ -272,4 +301,6 @@ export const {
   useLazySearchAccountDetailsQuery,
   useGetNextAccountNumberQuery,
   useLazyGetNextAccountNumberQuery,
+  useGetCollectionOrderQuery,
+  useLazyGetCollectionOrderQuery,
 } = apiSlice;

@@ -25,6 +25,7 @@ export const CreateAddressDto = z.object({
     creditLimit: z.number().positive('Credit limit must be positive'),
     intByCustomer: z.string().optional().nullable(),
     intByEmployee: z.string().optional().nullable(),
+    status: z.string().optional().nullable(),
     clientId: z.number().int().positive().optional().nullable()
 });
 

@@ -1,6 +1,32 @@
 import React from 'react';
-import { User, Search } from 'lucide-react';
+import { User, Search, Clock } from 'lucide-react';
 import { InfoRow } from './Shared';
+
+const getDurationString = (openDateStr) => {
+  if (!openDateStr) return '';
+  const openDate = new Date(openDateStr);
+  const currentDate = new Date();
+  
+  const openTime = new Date(openDate.getFullYear(), openDate.getMonth(), openDate.getDate()).getTime();
+  const currentTime = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate()).getTime();
+  
+  const diffTime = currentTime - openTime;
+  const diffDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+  
+  const diffWeeks = Math.max(0, Math.floor(diffDays / 7));
+  
+  let diffMonths = (currentDate.getFullYear() - openDate.getFullYear()) * 12 + (currentDate.getMonth() - openDate.getMonth());
+  if (currentDate.getDate() < openDate.getDate()) {
+    diffMonths--;
+  }
+  const finalMonths = Math.max(0, diffMonths);
+  
+  const daysStr = `${diffDays} ${diffDays === 1 ? 'DAY' : 'DAYS'}`;
+  const weeksStr = `${diffWeeks} ${diffWeeks === 1 ? 'WEEK' : 'WEEKS'}`;
+  const monthsStr = `${finalMonths} ${finalMonths === 1 ? 'MONTH' : 'MONTHS'}`;
+  
+  return `${daysStr} / ${weeksStr} / ${monthsStr}`;
+};
 
 export default function LoanSummary({
   accountDetails,
@@ -27,26 +53,32 @@ export default function LoanSummary({
 
   return (
     <div className="space-y-2.5">
-      {/* Total Loan, Paid Amount & Balance Amount banner */}
-      <div className="bg-gradient-to-r flex justify-between from-blue-600 to-indigo-600 rounded-xl p-4 text-white shadow-sm space-y-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-blue-100">Total Loan Amount</p>
-          <p className="text-2xl font-extrabold mt-0.5">₹{fmt(totalLoan)}</p>
-        </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Paid Amount</p>
-          <p className="text-base font-extrabold mt-0.5">₹{fmt(paidAmountVal)}</p>
-        </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Balance Amount</p>
-          <p className="text-base font-extrabold mt-0.5">₹{fmt(balanceVal)}</p>
-        </div>
-      </div>
-
       {/* Detail grid */}
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-0.5">
+        {/* Key Amounts Summary Row */}
+        <div className="grid grid-cols-3 gap-2 py-2 border-b border-slate-200 text-center mb-2.5">
+          <div>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Total Loan</p>
+            <p className="text-base font-extrabold text-slate-800 mt-0.5">₹{fmt(totalLoan)}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide">Paid Amount</p>
+            <p className="text-base font-extrabold text-emerald-700 mt-0.5">₹{fmt(paidAmountVal)}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold text-rose-500 uppercase tracking-wide">Balance</p>
+            <p className="text-base font-extrabold text-rose-600 mt-0.5">₹{fmt(balanceVal)}</p>
+          </div>
+        </div>
+
         <InfoRow label="Loan Amount" value={`₹${fmt(accountDetails.loanAmount)}`} />
         <InfoRow label="Interest Amount" value={`₹${fmt(accountDetails.interestAmount)}`} />
+        {accountDetails.loanType && (
+          <InfoRow label="Loan Type" value={accountDetails.loanType} />
+        )}
+        {accountDetails.weeklyDay && (
+          <InfoRow label="Collection Day" value={accountDetails.weeklyDay} />
+        )}
 
         {/* Dates row */}
         <div className="grid grid-cols-2 gap-4 py-2 border-b border-slate-100">
@@ -70,28 +102,31 @@ export default function LoanSummary({
                 style={{
                   width: `${Math.min(
                     100,
-                    ((accountDetails.paidDues ?? 0) / (accountDetails.noOfDue ?? 1)) * 100
+                    ((accountDetails.dueAmount > 0 ? (paidAmountVal / accountDetails.dueAmount) : 0) / (accountDetails.noOfDue ?? 1)) * 100
                   )}%`,
                 }}
               />
             </div>
             <span className="text-sm font-bold text-slate-700 whitespace-nowrap">
-              {accountDetails.paidDues ?? 0} / {accountDetails.noOfDue ?? 0}
+              {accountDetails.dueAmount > 0 ? Number((paidAmountVal / accountDetails.dueAmount).toFixed(2)) : 0} / {accountDetails.noOfDue ?? 0} Dues
             </span>
           </div>
         </div>
 
-        {/* Col Prev/Next */}
-        <div className="grid grid-cols-2 gap-4 pt-2">
-          <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">COL Order</p>
-            <p className="text-sm font-bold text-slate-800 mt-0.5">{accountDetails.collectionOrderNo ?? '—'}</p>
+        {/* Duration / Age since Open Date */}
+        {accountDetails.openDate && (
+          <div className="py-2 border-b border-slate-100 flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+              Duration (Age)
+            </span>
+            <div className="flex items-center gap-1.5 bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg border border-blue-100 text-xs font-bold font-mono shadow-xs">
+              <Clock size={12} className="text-blue-500" />
+              <span>{getDurationString(accountDetails.openDate)}</span>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Prev Acct</p>
-            <p className="text-sm font-bold text-slate-800 mt-0.5">{accountDetails.previousCustomerAcNo ?? '—'}</p>
-          </div>
-        </div>
+        )}
+
+   
       </div>
 
       {/* Customer Info */}
@@ -103,6 +138,9 @@ export default function LoanSummary({
         <p className="text-xs font-semibold text-emerald-800 mt-0.5">Customer ID: {accountDetails.customerCode}</p>
         {accountDetails.phone && (
           <p className="text-xs text-slate-500 mt-0.5">{accountDetails.phone}</p>
+        )}
+        {accountDetails.address && (
+          <p className="text-xs text-slate-600 mt-1">{accountDetails.address}</p>
         )}
       </div>
     </div>

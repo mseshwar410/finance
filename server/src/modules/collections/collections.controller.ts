@@ -54,7 +54,11 @@ export class CollectionsController {
     }
 
     @Get('date')
-    async getCollectionsByDate(@Query('date') date: string, @Request() req: RequestX) {
+    async getCollectionsByDate(
+        @Query('date') date: string,
+        @Query('lineNumber') lineNumber: string,
+        @Request() req: RequestX
+    ) {
         if (!date) {
             throw new BadRequestException('Date is required');
         }
@@ -67,6 +71,7 @@ export class CollectionsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.collectionsService.getCollectionsByDate(clientId, date);
+        const parsedLineNumber = lineNumber ? Number.parseInt(lineNumber, 10) : undefined;
+        return this.collectionsService.getCollectionsByDate(clientId, date, parsedLineNumber);
     }
 }

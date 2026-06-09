@@ -10,7 +10,8 @@ export const CreateLineDto = z.object({
         errorMap: () => ({ message: 'Line entry type must be New or Old' })
     }),
     thittamType: z.string().min(1, 'Thittam type is required'),
-    clientId: z.number().int().positive().optional().nullable()
+    clientId: z.number().int().positive().optional().nullable(),
+    weeklyDay: z.string().max(50).optional().nullable()
 });
 
 export type CreateLineDto = z.infer<typeof CreateLineDto>;

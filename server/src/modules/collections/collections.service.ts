@@ -157,14 +157,22 @@ export class CollectionsService {
         });
     }
 
-    async getCollectionsByDate(clientId: number, dateStr: string) {
+    async getCollectionsByDate(clientId: number, dateStr: string, lineNumber?: number) {
         const parsedDate = this.normalizeDate(dateStr);
 
+        const whereClause: any = {
+            clientId,
+            collectionDate: parsedDate
+        };
+
+        if (lineNumber !== undefined && lineNumber !== null) {
+            whereClause.loanAccount = {
+                lineNumber: lineNumber
+            };
+        }
+
         const collections = await this.prisma.collection.findMany({
-            where: {
-                clientId,
-                collectionDate: parsedDate
-            },
+            where: whereClause,
             include: {
                 loanAccount: {
                     include: {
@@ -189,5 +197,43 @@ export class CollectionsService {
             lineNumber: col.loanAccount.lineNumber,
             status: col.loanAccount.status
         }));
+    }
+
+    async getActiveAccountsForOrdering(clientId: number, lineNumber?: number) {
+        const whereClause: any = {
+            clientId,
+            status: 'ACTIVE'
+        };
+        if (lineNumber !== undefined && lineNumber !== null) {
+            whereClause.lineNumber = lineNumber;
+        }
+
+        return this.prisma.loanAccount.findMany({
+            where: whereClause,
+            include: {
+                customer: true
+            },
+            orderBy: [
+                { collectionOrder: 'asc' },
+                { accountNo: 'asc' }
+            ]
+        });
+    }
+
+    async updateCollectionOrder(clientId: number, accounts: string[]) {
+        return this.prisma.$transaction(async (tx) => {
+            for (let i = 0; i < accounts.length; i++) {
+                await tx.loanAccount.updateMany({
+                    where: {
+                        clientId,
+                        accountNo: accounts[i],
+                        status: 'ACTIVE'
+                    },
+                    data: {
+                        collectionOrder: i + 1
+                    }
+                });
+            }
+        });
     }
 }

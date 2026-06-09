@@ -26,7 +26,8 @@ import {
   useLazyCheckCustomerQuery,
   useLazySearchAccountByNumberQuery,
   useLazyCheckAccountAvailabilityQuery,
-  useCreateLoanAccountMutation
+  useCreateLoanAccountMutation,
+  useGetLinesQuery
 } from '~services/apiSlice';
 
 // Subcomponents
@@ -52,6 +53,53 @@ function AccountFormContent({ handleBack }) {
   const interestAmount = watch('interestAmount');
   const processingAmount = watch('processingAmount');
   const noOfDue = watch('noOfDue');
+  const loanType = watch('loanType');
+  const weeklyDay = watch('weeklyDay');
+
+  const { data: dbLines } = useGetLinesQuery();
+  const rawLines = dbLines?.data || dbLines;
+
+  const selectedLineObj = React.useMemo(() => {
+    if (!lineNo || !Array.isArray(rawLines)) return null;
+    return rawLines.find(l => String(l.lineNumber) === String(lineNo));
+  }, [lineNo, rawLines]);
+
+  const loanTypeOptions = React.useMemo(() => {
+    if (!selectedLineObj) {
+      return [
+        { value: 'Daily', label: 'Daily' },
+        { value: 'Weekly', label: 'Weekly' },
+        { value: 'Monthly', label: 'Monthly' }
+      ];
+    }
+    const type = selectedLineObj.lineType;
+    if (type === 'Weekly') {
+      return [
+        { value: 'Weekly', label: 'Weekly' },
+        { value: 'Monthly', label: 'Monthly' }
+      ];
+    }
+    if (type === 'Monthly') {
+      return [
+        { value: 'Monthly', label: 'Monthly' }
+      ];
+    }
+    return [
+      { value: 'Daily', label: 'Daily' },
+      { value: 'Weekly', label: 'Weekly' },
+      { value: 'Monthly', label: 'Monthly' }
+    ];
+  }, [selectedLineObj]);
+
+  // Sync loanType value to match available options
+  useEffect(() => {
+    if (loanTypeOptions.length > 0) {
+      const hasCurrent = loanTypeOptions.some(o => o.value === loanType);
+      if (!hasCurrent) {
+        setValue('loanType', loanTypeOptions[0].value, { shouldValidate: true });
+      }
+    }
+  }, [loanTypeOptions, loanType, setValue]);
 
   const [triggerCheckCustomer, { isFetching: isCheckingCustomer }] = useLazyCheckCustomerQuery();
   const [triggerSearchAccount, { isFetching: isSearchingAccount }] = useLazySearchAccountByNumberQuery();
@@ -97,6 +145,8 @@ function AccountFormContent({ handleBack }) {
     setValue('dueAmount', '');
     setValue('previousCustomerAcNo', '');
     setValue('collectionOrderNo', '');
+    setValue('loanType', 'Daily');
+    setValue('weeklyDay', '');
     setValue('openDate', dayjs().format('DD-MM-YYYY'));
     setCustomerDetails(null);
     clearErrors();
@@ -267,6 +317,61 @@ function AccountFormContent({ handleBack }) {
     }
   };
 
+  const handlePreviousAccountNoBlur = async () => {
+    const prevAcc = watch('previousCustomerAcNo');
+    if (!prevAcc) {
+      clearErrors('previousCustomerAcNo');
+      setValue('collectionOrderNo', '');
+      return;
+    }
+
+    if (!lineNo) {
+      setError('previousCustomerAcNo', {
+        type: 'manual',
+        message: 'Please select a line first.'
+      });
+      setValue('collectionOrderNo', '');
+      return;
+    }
+
+    try {
+      const rawRes = await triggerSearchAccount(prevAcc).unwrap();
+      const res = rawRes?.data || rawRes;
+
+      if (res.status !== 'ACTIVE') {
+        setError('previousCustomerAcNo', {
+          type: 'manual',
+          message: 'Previous Account No not available'
+        });
+        setValue('collectionOrderNo', '');
+        toast.error('Previous Account No is not active.');
+        return;
+      }
+
+      if (res.lineNumber !== parseInt(lineNo, 10)) {
+        setError('previousCustomerAcNo', {
+          type: 'manual',
+          message: `Account belongs to Line ${res.lineNumber}, not Line ${lineNo}`
+        });
+        setValue('collectionOrderNo', '');
+        toast.error(`Account belongs to Line ${res.lineNumber}.`);
+        return;
+      }
+
+      // Valid and active preceding account found!
+      clearErrors('previousCustomerAcNo');
+      setValue('collectionOrderNo', prevAcc, { shouldValidate: true });
+      toast.success('Previous account validated successfully.');
+    } catch (err) {
+      setError('previousCustomerAcNo', {
+        type: 'manual',
+        message: 'Previous Account No not available'
+      });
+      setValue('collectionOrderNo', '');
+      toast.error('Previous Account No not found.');
+    }
+  };
+
   // Check generated account number range validation (NEW account type) on line or number changes
   useEffect(() => {
     if (accountType === 'NEW' && lineNo && accountNo) {
@@ -422,6 +527,35 @@ function AccountFormContent({ handleBack }) {
               required
             />
 
+            {/* Loan Type */}
+            <SelectField
+              name="loanType"
+              label="Loan Type"
+              options={loanTypeOptions}
+              disabled={accountType === 'NEW' ? !lineNo : true}
+              compact
+              required
+            />
+
+            {/* Weekly Collection Day */}
+            {loanType === 'Weekly' && selectedLineObj?.lineType !== 'Weekly' && (
+              <SelectField
+                name="weeklyDay"
+                label="Weekly Collection Day"
+                options={[
+                  { value: 'Sunday', label: 'Sunday' },
+                  { value: 'Monday', label: 'Monday' },
+                  { value: 'Tuesday', label: 'Tuesday' },
+                  { value: 'Wednesday', label: 'Wednesday' },
+                  { value: 'Thursday', label: 'Thursday' },
+                  { value: 'Friday', label: 'Friday' },
+                  { value: 'Saturday', label: 'Saturday' }
+                ]}
+                compact
+                required
+              />
+            )}
+
             {/* Open Date */}
             <DatePickerField
               name="openDate"
@@ -527,7 +661,12 @@ function AccountFormContent({ handleBack }) {
               onChange={(e) => {
                 const val = e.target.value.replace(/\D/g, '');
                 setValue('previousCustomerAcNo', val, { shouldValidate: true });
+                if (!val) {
+                  setValue('collectionOrderNo', '');
+                  clearErrors('previousCustomerAcNo');
+                }
               }}
+              onBlur={handlePreviousAccountNoBlur}
               icon={FileText}
               compact
             />
@@ -536,11 +675,9 @@ function AccountFormContent({ handleBack }) {
             <InputField
               name="collectionOrderNo"
               label="Collection Order No"
-              placeholder="Enter collection order"
-              onChange={(e) => {
-                const val = e.target.value.replace(/\D/g, '');
-                setValue('collectionOrderNo', val, { shouldValidate: true });
-              }}
+              placeholder="Auto-filled from Previous Account"
+              readOnly
+              className="bg-slate-50 cursor-not-allowed opacity-75"
               icon={FileText}
               compact
             />
@@ -584,6 +721,9 @@ export default function AccountOpen() {
   const navigate = useNavigate();
   const [createLoanAccount] = useCreateLoanAccountMutation();
 
+  const { data: dbLines } = useGetLinesQuery();
+  const rawLines = dbLines?.data || dbLines;
+
   const defaultValues = {
     accountType: 'NEW',
     customerId: '',
@@ -597,10 +737,20 @@ export default function AccountOpen() {
     dueAmount: '',
     previousCustomerAcNo: '',
     collectionOrderNo: '',
+    loanType: 'Daily',
+    weeklyDay: '',
     submitType: 'OPEN'
   };
 
   const handleSubmit = async (data, methods) => {
+    const selectedLineObj = Array.isArray(rawLines)
+      ? rawLines.find(l => String(l.lineNumber) === String(data.lineNo))
+      : null;
+
+    const finalWeeklyDay = selectedLineObj?.lineType === 'Weekly'
+      ? selectedLineObj.weeklyDay
+      : (data.loanType === 'Weekly' ? data.weeklyDay : null);
+
     // Format payload for backend DTO validation
     const payload = {
       accountType: data.accountType,
@@ -614,7 +764,9 @@ export default function AccountOpen() {
       noOfDue: parseInt(data.noOfDue, 10),
       dueAmount: parseFloat(data.dueAmount),
       previousCustomerAcNo: data.previousCustomerAcNo || null,
-      collectionOrderNo: data.collectionOrderNo || null
+      collectionOrderNo: data.collectionOrderNo || null,
+      loanType: data.loanType || 'Daily',
+      weeklyDay: finalWeeklyDay || null
     };
 
     try {
@@ -640,6 +792,8 @@ export default function AccountOpen() {
           dueAmount: '',
           previousCustomerAcNo: '',
           collectionOrderNo: '',
+          loanType: 'Daily',
+          weeklyDay: '',
           submitType: 'NEXT'
         });
 

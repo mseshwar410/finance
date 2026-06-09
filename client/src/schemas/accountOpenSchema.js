@@ -76,5 +76,7 @@ export const accountOpenSchema = yup.object().shape({
     .transform((value, originalValue) => originalValue === '' ? null : value)
     .matches(/^\d+$/, { message: 'Only numbers allowed', excludeEmptyString: true })
     .max(20, 'Max length 20 characters')
-    .optional()
+    .optional(),
+  loanType: yup.string().oneOf(['Daily', 'Weekly', 'Monthly']).optional(),
+  weeklyDay: yup.string().nullable().optional()
 });
