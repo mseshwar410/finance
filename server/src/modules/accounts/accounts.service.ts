@@ -39,7 +39,7 @@ export class AccountsService {
         return {
             customerCode: customer.customerCode,
             name: customer.name,
-            phone: customer.phone,
+            phone: customer.mobileNumber || customer.phone,
             address: customer.address,
             creditLimit: customer.creditLimit || 0
         };
@@ -98,7 +98,7 @@ export class AccountsService {
             customerCode: account.customerCode,
             customerName: account.customer.name,
             address: account.customer.address,
-            phone: account.customer.phone,
+            phone: account.customer.mobileNumber || account.customer.phone,
             creditLimit: account.customer.creditLimit || 0,
             lineNumber: account.lineNumber,
             loanAmount: account.loanAmount,
@@ -149,7 +149,10 @@ export class AccountsService {
             whereClause.customerCode = { contains: query };
         } else if (type === 'mobileNumber') {
             whereClause.customer = {
-                phone: { contains: query }
+                OR: [
+                    { phone: { contains: query } },
+                    { mobileNumber: { contains: query } }
+                ]
             };
         } else {
             throw new BadRequestException('Invalid search type');
@@ -178,7 +181,7 @@ export class AccountsService {
                 accountNo: account.accountNo,
                 customerCode: account.customerCode,
                 customerName: account.customer.name,
-                phone: account.customer.phone || 'N/A',
+                phone: account.customer.mobileNumber || account.customer.phone || 'N/A',
                 lineNumber: account.lineNumber,
                 loanAmount: account.loanAmount,
                 interestAmount: account.interestAmount,

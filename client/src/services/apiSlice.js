@@ -270,6 +270,7 @@ export const {
   useCheckUniqueCodeMutation,
   useGetAddressesQuery,
   useGetAddressByIdQuery,
+  useLazyGetAddressByIdQuery,
   useCreateAddressMutation,
   useSaveCollectionOrderMutation,
   useUpdateAddressMutation,

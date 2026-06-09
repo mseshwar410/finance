@@ -5,14 +5,15 @@ import { useFormContext } from 'react-hook-form';
 import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '~components/forms';
 import { addressSchema } from '~src/schemas/addressSchema';
 import { useGetPincodeDetailsQuery } from '~services/pincodeApi';
-import { useCreateAddressMutation } from '~services/apiSlice';
+import { useCreateAddressMutation, useLazyGetAddressByIdQuery } from '~services/apiSlice';
 import { toast } from 'sonner';
 
 const defaultValues = {
   title: '',
-  middleName: '',
+  name: '',
   surname: '',
   fatherTitle: '',
+  fatherName: '',
   dob: '',
   aadhaar: '',
   address: '',
@@ -25,10 +26,8 @@ const defaultValues = {
   addressProof2: '',
   shopType: '',
   shopName: '',
-  custId: '',
   creditLimit: '',
-  intByCustomer: '',
-  intByEmployee: ''
+  guarantorCode: ''
 };
 
 const handleBack = () => {
@@ -53,6 +52,57 @@ function AddressFormFields({ isSubmitting }) {
   const [activeTab, setActiveTab] = useState('personal');
   const [areaOptions, setAreaOptions] = useState([{ value: '', label: 'Select Area' }]);
   const [isLoadingAreas, setIsLoadingAreas] = useState(false);
+  const [guarantorInfo, setGuarantorInfo] = useState(null);
+  const [guarantorLoading, setGuarantorLoading] = useState(false);
+
+  const guarantorCode = watch('guarantorCode');
+  const [triggerGetAddress] = useLazyGetAddressByIdQuery();
+
+  // Fetch guarantor details on mount if guarantorCode is present
+  useEffect(() => {
+    const initialCode = getValues('guarantorCode');
+    if (initialCode && initialCode.trim().length >= 4) {
+      setGuarantorLoading(true);
+      triggerGetAddress(initialCode.trim())
+        .unwrap()
+        .then((res) => {
+          if (res) {
+            setGuarantorInfo(res);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          setGuarantorLoading(false);
+        });
+    }
+  }, [triggerGetAddress, getValues]);
+
+  const handleGuarantorBlur = async () => {
+    const code = watch('guarantorCode');
+    if (!code || code.trim().length < 4) {
+      setGuarantorInfo(null);
+      return;
+    }
+    if (guarantorLoading) return;
+    if (guarantorInfo && guarantorInfo.customerCode === code.trim()) {
+      return;
+    }
+
+    try {
+      setGuarantorLoading(true);
+      const rawRes = await triggerGetAddress(code.trim()).unwrap();
+      const res = rawRes?.data || rawRes;
+      if (res) {
+        setGuarantorInfo(res);
+      } else {
+        setGuarantorInfo(null);
+      }
+    } catch (err) {
+      setGuarantorInfo(null);
+    } finally {
+      setGuarantorLoading(false);
+    }
+  };
 
   const pincode = watch('pincode');
 
@@ -125,13 +175,13 @@ function AddressFormFields({ isSubmitting }) {
   const hasTabErrors = (tabId) => {
     switch (tabId) {
       case 'personal':
-        return !!(errors.title || errors.middleName || errors.surname || errors.mobileNumber || errors.pincode || errors.area || errors.creditLimit || errors.address);
+        return !!(errors.title || errors.name || errors.surname || errors.mobileNumber || errors.pincode || errors.area || errors.creditLimit || errors.address || errors.guarantorCode);
       case 'other_personal':
-        return !!(errors.fatherTitle || errors.dob || errors.aadhaar);
+        return !!(errors.fatherTitle || errors.fatherName || errors.dob || errors.aadhaar);
       case 'contact_docs':
         return !!(errors.idProof1 || errors.idProof2 || errors.addressProof1 || errors.addressProof2);
       case 'business':
-        return !!(errors.shopType || errors.shopName || errors.custId || errors.intByCustomer || errors.intByEmployee);
+        return !!(errors.shopType || errors.shopName);
       default:
         return false;
     }
@@ -183,12 +233,46 @@ function AddressFormFields({ isSubmitting }) {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               <SelectField name="title" label="Title" options={titleOptions} />
-              <InputField name="middleName" label="First Name" placeholder="First name" required />
+              <InputField name="name" label="First Name" placeholder="First name" required />
               <InputField name="surname" label="Surname" placeholder="Surname" />
               <InputField name="mobileNumber" label="Mobile Number" type="tel" placeholder="10-digit mobile" required />
               <InputField name="pincode" label="PIN Code" placeholder="6-digit PIN" required />
               <SelectField name="area" label="Area" options={areaOptions} required />
               <InputField name="creditLimit" label="Credit Limit" placeholder="0.00" icon={CreditCard} required />
+              <div className="flex flex-col justify-end">
+                <InputField
+                  name="guarantorCode"
+                  label="Guarantor Customer ID"
+                  placeholder="e.g. RVE0001"
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setValue('guarantorCode', val, { shouldValidate: true });
+                    setGuarantorInfo(null);
+                  }}
+                  onBlur={handleGuarantorBlur}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Tab' || e.key === 'Enter') {
+                      if (guarantorLoading) {
+                        e.preventDefault();
+                        return;
+                      }
+                      if (guarantorCode && !guarantorInfo) {
+                        e.preventDefault();
+                        handleGuarantorBlur();
+                      }
+                    }
+                  }}
+                  isLoading={guarantorLoading}
+                />
+                {!guarantorLoading && guarantorCode && guarantorCode.trim().length >= 4 && !guarantorInfo && (
+                  <p className="text-xs text-rose-500 mt-1 pl-1">Guarantor not found</p>
+                )}
+                {!guarantorLoading && guarantorInfo && (
+                  <p className="text-xs text-emerald-600 font-medium mt-1 pl-1">
+                    Guarantor: {guarantorInfo.name} {guarantorInfo.surname || ''} ({guarantorInfo.mobileNumber || guarantorInfo.phone || ''})
+                  </p>
+                )}
+              </div>
             </div>
             <div className="mt-3 sm:mt-4">
               <TextAreaField name="address" label="Full Address" placeholder="Enter complete address" rows={2} required />
@@ -206,6 +290,7 @@ function AddressFormFields({ isSubmitting }) {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               <SelectField name="fatherTitle" label="Father's Title" options={fatherTitleOptions} />
+              <InputField name="fatherName" label="Father's Name" placeholder="Father's name" />
               <InputField name="dob" label="Date of Birth" type="date" />
               <InputField name="aadhaar" label="Aadhaar Number" placeholder="12-digit Aadhaar" />
             </div>
@@ -237,12 +322,9 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="cyan"
             className="mb-0"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 border-slate-100 pb-2">
               <InputField name="shopType" label="Shop Type" placeholder="e.g. Retail" />
               <InputField name="shopName" label="Shop Name" placeholder="Shop name" />
-              <InputField name="custId" label="Customer ID" placeholder="Customer ID" />
-              <InputField name="intByCustomer" label="Interest by Customer" placeholder="Interest rate" />
-              <InputField name="intByEmployee" label="Interest by Employee" placeholder="Interest rate" />
             </div>
           </FormSection>
         </div>

@@ -39,6 +39,11 @@ export default function ViewAddress() {
 
   const address = addressResponse.data || addressResponse;
 
+  const { data: guarantorResponse } = useGetAddressByIdQuery(address?.guarantorCode, {
+    skip: !address?.guarantorCode,
+  });
+  const guarantor = guarantorResponse?.data || guarantorResponse;
+
   const tabs = [
     { id: 'personal', label: 'Personal Info', icon: User, color: 'blue' },
     { id: 'address', label: 'Address Info', icon: MapPin, color: 'green' },
@@ -65,9 +70,9 @@ export default function ViewAddress() {
               </div>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">
-                  {[address.title, address.middleName, address.surname].filter(Boolean).join(' ')}
+                  {[address.title, address.name, address.surname].filter(Boolean).join(' ')}
                 </h1>
-                <p className="text-slate-500 text-[11px] sm:text-xs">Customer ID: {address.custId || address.id}</p>
+                <p className="text-slate-500 text-[11px] sm:text-xs">Customer ID: {address.customerCode || address.id}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -127,13 +132,28 @@ export default function ViewAddress() {
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   <DetailItem label="Title" value={address.title} />
-                  <DetailItem label="First Name" value={address.middleName} />
+                  <DetailItem label="First Name" value={address.name} />
                   <DetailItem label="Surname" value={address.surname} />
                   <DetailItem label="Father's Title" value={address.fatherTitle} />
+                  <DetailItem label="Father's Name" value={address.fatherName} />
                   <DetailItem label="Date of Birth" value={address.dob ? new Date(address.dob).toLocaleDateString('en-IN') : '—'} />
                   <DetailItem label="Aadhaar Number" value={address.aadhaar} />
-                  <DetailItem label="Mobile Number" value={address.mobileNumber} />
+                  <DetailItem label="Mobile Number" value={address.phone || address.mobileNumber} />
                   <DetailItem label="Credit Limit" value={address.creditLimit !== null ? `₹${Number(address.creditLimit).toLocaleString()}` : ''} />
+                  <DetailItem
+                    label="Guarantor"
+                    value={
+                      address.guarantorCode ? (
+                        guarantor ? (
+                          `${guarantor.name} ${guarantor.surname || ''} (${address.guarantorCode})`
+                        ) : (
+                          address.guarantorCode
+                        )
+                      ) : (
+                        '—'
+                      )
+                    }
+                  />
                 </div>
                 <div className="mt-4">
                   <DetailItem label="Full Address" value={address.address} />
@@ -181,9 +201,7 @@ export default function ViewAddress() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   <DetailItem label="Shop Type" value={address.shopType} />
                   <DetailItem label="Shop Name" value={address.shopName} />
-                  <DetailItem label="Customer ID" value={address.custId} />
-                  <DetailItem label="Interest by Customer" value={address.intByCustomer} />
-                  <DetailItem label="Interest by Employee" value={address.intByEmployee} />
+                  <DetailItem label="Customer ID" value={address.customerCode} />
                   <DetailItem label="Status" value={address.status} />
                 </div>
               </div>

@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 export const CreateAddressDto = z.object({
     title: z.string().optional().nullable(),
-    middleName: z.string().min(2, 'Middle name must be at least 2 characters'),
+    name: z.string().min(2, 'First name must be at least 2 characters'),
     surname: z.string().optional().nullable(),
     fatherTitle: z.string().optional().nullable(),
+    fatherName: z.string().optional().nullable(),
     dob: z.string().optional().nullable(),
     aadhaar: z
         .string()
@@ -21,10 +22,8 @@ export const CreateAddressDto = z.object({
     addressProof2: z.string().optional().nullable(),
     shopType: z.string().optional().nullable(),
     shopName: z.string().optional().nullable(),
-    custId: z.string().optional().nullable(),
     creditLimit: z.number().positive('Credit limit must be positive'),
-    intByCustomer: z.string().optional().nullable(),
-    intByEmployee: z.string().optional().nullable(),
+    guarantorCode: z.string().optional().nullable(),
     status: z.string().optional().nullable(),
     clientId: z.number().int().positive().optional().nullable()
 });

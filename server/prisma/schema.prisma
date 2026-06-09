@@ -103,53 +103,48 @@ model Client {
 }
 
 model Customer {
-  id           Int    @id @default(autoincrement())
-  customerCode String @unique // RVE0001, RVE0002
-
-  clientId Int
-  client   Client @relation(fields: [clientId], references: [id])
-
-  name  String
-  email String?
-  phone String?
-
+  id            Int       @id @default(autoincrement())
+  customerCode  String    @unique // RVE0001, RVE0002
+  clientId      Int
   title         String?   @db.VarChar(10)
-  middleName    String    @db.VarChar(100)
+  name          String
   surname       String?   @db.VarChar(100)
-  fatherTitle   String?   @db.VarChar(10)
-  dob           DateTime?
-  aadhaar       String?   @unique @db.VarChar(20)
-  pan           String?   @unique
-  address       String?   @db.Text
-  area          String?   @db.VarChar(100)
-  pincode       String?   @db.VarChar(20)
   mobileNumber  String?   @db.VarChar(20)
-  idProof1      String?   @db.VarChar(100)
-  idProof2      String?   @db.VarChar(100)
-  addressProof1 String?   @db.VarChar(100)
-  addressProof2 String?   @db.VarChar(100)
-  shopType      String?   @db.VarChar(100)
-  shopName      String?   @db.VarChar(100)
-  custId        String?   @db.VarChar(50)
+  area          String?   @db.VarChar(100)
+
+  email         String?
+  address       String?   @db.Text
+  pan           String?   @unique
+  aadhaar       String?   @unique @db.VarChar(20)
   creditLimit   Float?
+  fatherName    String?   @db.VarChar(100)
   creditScore   Int?
+  pincode       String?   @db.VarChar(20)
   upi           String?
-  intByCustomer String?   @db.VarChar(100)
-  intByEmployee String?   @db.VarChar(100)
   status        Status    @default(ACTIVE)
 
-  documents    Document[]
-  loanAccounts LoanAccount[]
-  guarantors   Guarantor[]
-
+  phone         String?
+  addressProof1 String?   @db.VarChar(100)
+  addressProof2 String?   @db.VarChar(100)
   createdBy     Int?
+  dob           DateTime?
+  fatherTitle   String?   @db.VarChar(10)
+  idProof1      String?   @db.VarChar(100)
+  idProof2      String?   @db.VarChar(100)
+  shopName      String?   @db.VarChar(100)
+  shopType      String?   @db.VarChar(100)
+
   updatedBy     Int?
+  guarantorCode String?   @db.VarChar(50)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  client        Client    @relation(fields: [clientId], references: [id])
+  documents     Document[]
+  loanAccounts  LoanAccount[]
   createdByUser SuperAdmin? @relation("CustomerCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   updatedByUser SuperAdmin? @relation("CustomerUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
-  deletedAt     DateTime? // Added for soft delete
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 
   @@index([customerCode])
   @@index([phone])
@@ -301,23 +296,6 @@ enum PaymentMode {
   CASH
   UPI
   BANK
-}
-
-model Guarantor {
-  id           Int      @id @default(autoincrement())
-  customerId   Int
-  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  
-  name         String   @db.VarChar(150)
-  mobileNumber String   @db.VarChar(20)
-  address      String   @db.Text
-  relationship String   @db.VarChar(100)
-  remarks      String?  @db.Text
-
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  @@map("guarantors")
 }
 
 model LoanRenewalHistory {

@@ -23,14 +23,14 @@ export default function AddressList() {
   const formattedData = useMemo(() => {
     return addresses.map(item => ({
       id: item.id,
-      name: [item.title, item.middleName, item.surname].filter(Boolean).join(' '),
-      mobile: item.mobileNumber,
+      name: [item.title, item.name, item.surname].filter(Boolean).join(' '),
+      mobile: item.mobileNumber || item.phone,
       address: item.address,
       area: item.area,
       city: item.city,
       state: item.state,
       pincode: item.pincode,
-      customerId: item.custId || item.id,
+      customerId: item.customerCode || item.id,
       status: item.status || 'Active',
       createdDate: item.createdAt ? new Date(item.createdAt).toISOString().split('T')[0] : ''
     }));
@@ -58,6 +58,74 @@ export default function AddressList() {
 
     return filtered;
   }, [searchTerm, sortConfig, formattedData]);
+
+  const containerRef = React.useRef(null);
+  const mobileContainerRef = React.useRef(null);
+
+  const [scrollTop, setScrollTop] = useState(0);
+  const [containerHeight, setContainerHeight] = useState(400);
+
+  const [mobileScrollTop, setMobileScrollTop] = useState(0);
+  const [mobileContainerHeight, setMobileContainerHeight] = useState(400);
+
+  const handleScroll = (e) => {
+    setScrollTop(e.target.scrollTop);
+  };
+
+  const handleMobileScroll = (e) => {
+    setMobileScrollTop(e.target.scrollTop);
+  };
+
+  React.useEffect(() => {
+    const tableEl = containerRef.current;
+    if (tableEl) {
+      setContainerHeight(tableEl.clientHeight);
+      const resizeObserver = new ResizeObserver((entries) => {
+        for (let entry of entries) {
+          setContainerHeight(entry.contentRect.height);
+        }
+      });
+      resizeObserver.observe(tableEl);
+      return () => resizeObserver.disconnect();
+    }
+  }, [containerRef]);
+
+  React.useEffect(() => {
+    const mobileEl = mobileContainerRef.current;
+    if (mobileEl) {
+      setMobileContainerHeight(mobileEl.clientHeight);
+      const resizeObserver = new ResizeObserver((entries) => {
+        for (let entry of entries) {
+          setMobileContainerHeight(entry.contentRect.height);
+        }
+      });
+      resizeObserver.observe(mobileEl);
+      return () => resizeObserver.disconnect();
+    }
+  }, [mobileContainerRef]);
+
+  React.useEffect(() => {
+    if (containerRef.current) {
+      containerRef.current.scrollTop = 0;
+    }
+    if (mobileContainerRef.current) {
+      mobileContainerRef.current.scrollTop = 0;
+    }
+    setScrollTop(0);
+    setMobileScrollTop(0);
+  }, [searchTerm, sortConfig]);
+
+  const rowHeight = 72; // estimated row height
+  const tableTotal = filteredData.length;
+  const tableStartIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - 3);
+  const tableEndIndex = Math.min(tableTotal, Math.ceil((scrollTop + containerHeight) / rowHeight) + 3);
+  const tableVisibleData = filteredData.slice(tableStartIndex, tableEndIndex);
+
+  const mobileCardHeight = 180; // estimated mobile card height
+  const mobileTotal = filteredData.length;
+  const mobileStartIndex = Math.max(0, Math.floor(mobileScrollTop / mobileCardHeight) - 3);
+  const mobileEndIndex = Math.min(mobileTotal, Math.ceil((mobileScrollTop + mobileContainerHeight) / mobileCardHeight) + 3);
+  const mobileVisibleData = filteredData.slice(mobileStartIndex, mobileEndIndex);
 
   const handleSort = (key) => {
     setSortConfig(prev => ({
@@ -151,8 +219,13 @@ export default function AddressList() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3 min-h-[300px] max-h-[calc(100vh-240px)] overflow-y-auto pb-4 pr-1">
-              {filteredData.map((item) => (
+            <div
+              ref={mobileContainerRef}
+              onScroll={handleMobileScroll}
+              className="space-y-3 min-h-[300px] max-h-[calc(100vh-240px)] overflow-y-auto pb-4 pr-1"
+            >
+              {mobileStartIndex > 0 && <div style={{ height: mobileStartIndex * mobileCardHeight }} />}
+              {mobileVisibleData.map((item) => (
                 <div key={item.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
@@ -207,13 +280,18 @@ export default function AddressList() {
                   </div>
                 </div>
               ))}
+              {mobileEndIndex < mobileTotal && <div style={{ height: (mobileTotal - mobileEndIndex) * mobileCardHeight }} />}
             </div>
           )}
         </div>
 
         {/* Table Layout (sm and above) */}
         <div className="hidden sm:block bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto min-h-[300px] max-h-[calc(100vh-280px)] overflow-y-auto">
+          <div
+            ref={containerRef}
+            onScroll={handleScroll}
+            className="overflow-x-auto min-h-[300px] max-h-[calc(100vh-280px)] overflow-y-auto"
+          >
             <table className="w-full">
               <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10 shadow-[0_1px_0_0_rgba(226,232,240,1)]">
                 <tr>
@@ -268,7 +346,12 @@ export default function AddressList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {filteredData.map((item) => (
+                {tableStartIndex > 0 && (
+                  <tr style={{ height: tableStartIndex * rowHeight }}>
+                    <td colSpan={6} style={{ padding: 0 }} />
+                  </tr>
+                )}
+                {tableVisibleData.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50 transition-colors duration-200">
                     <td className="px-4 py-4 whitespace-nowrap">
                       <span className="text-xs font-bold text-slate-800 font-mono bg-slate-100 px-2 py-1 rounded border border-slate-200">
@@ -328,6 +411,11 @@ export default function AddressList() {
                     </td>
                   </tr>
                 ))}
+                {tableEndIndex < tableTotal && (
+                  <tr style={{ height: (tableTotal - tableEndIndex) * rowHeight }}>
+                    <td colSpan={6} style={{ padding: 0 }} />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

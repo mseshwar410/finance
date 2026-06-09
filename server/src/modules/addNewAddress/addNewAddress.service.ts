@@ -54,20 +54,18 @@ export class AddNewAddressService {
             const nextSeq = lastCustomerSeq + 1;
             customId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
 
-            const customerName = [addressData.middleName, addressData.surname].filter(Boolean).join(' ');
-
             // Create matching Customer record
             const customer = await tx.customer.create({
                 data: {
                     customerCode: customId,
                     clientId,
-                    name: customerName || 'Unnamed Customer',
+                    name: addressData.name || 'Unnamed Customer',
                     email: null,
                     phone: addressData.mobileNumber,
                     title: addressData.title ?? null,
-                    middleName: addressData.middleName,
                     surname: addressData.surname ?? null,
                     fatherTitle: addressData.fatherTitle ?? null,
+                    fatherName: addressData.fatherName ?? null,
                     dob: addressData.dob ? new Date(addressData.dob) : null,
                     aadhaar: addressData.aadhaar ?? null,
                     address: addressData.address ?? null,
@@ -80,10 +78,8 @@ export class AddNewAddressService {
                     addressProof2: addressData.addressProof2 ?? null,
                     shopType: addressData.shopType ?? null,
                     shopName: addressData.shopName ?? null,
-                    custId: customId,
                     creditLimit: addressData.creditLimit ?? null,
-                    intByCustomer: addressData.intByCustomer ?? null,
-                    intByEmployee: addressData.intByEmployee ?? null,
+                    guarantorCode: addressData.guarantorCode ?? null,
                     status: 'ACTIVE',
                     createdBy: superAdminId ?? null,
                     updatedBy: superAdminId ?? null
@@ -151,16 +147,15 @@ export class AddNewAddressService {
         }
 
         return this.prisma.$transaction(async tx => {
-            const customerName = [addressData.middleName, addressData.surname].filter(Boolean).join(' ');
             const updatedCustomer = await tx.customer.update({
                 where: { id: customer.id },
                 data: {
-                    name: customerName || 'Unnamed Customer',
+                    name: addressData.name || 'Unnamed Customer',
                     phone: addressData.mobileNumber,
                     title: addressData.title ?? null,
-                    middleName: addressData.middleName,
                     surname: addressData.surname ?? null,
                     fatherTitle: addressData.fatherTitle ?? null,
+                    fatherName: addressData.fatherName ?? null,
                     dob: addressData.dob ? new Date(addressData.dob) : null,
                     aadhaar: addressData.aadhaar ?? null,
                     address: addressData.address,
@@ -173,10 +168,8 @@ export class AddNewAddressService {
                     addressProof2: addressData.addressProof2 ?? null,
                     shopType: addressData.shopType ?? null,
                     shopName: addressData.shopName ?? null,
-                    custId: addressData.custId ?? id,
                     creditLimit: addressData.creditLimit,
-                    intByCustomer: addressData.intByCustomer ?? null,
-                    intByEmployee: addressData.intByEmployee ?? null,
+                    guarantorCode: addressData.guarantorCode ?? null,
                     status: updateAddressDto.status === 'Inactive' ? 'INACTIVE' : 'ACTIVE',
                     updatedBy: superAdminId ?? null
                 }

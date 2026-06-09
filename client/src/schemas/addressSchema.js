@@ -3,12 +3,13 @@ import * as yup from 'yup';
 export const addressSchema = yup.object().shape({
   // Personal Information
   title: yup.string(),
-  middleName: yup
+  name: yup
     .string()
-    .required('Middle name is required')
+    .required('First name is required')
     .min(2, 'Must be at least 2 characters'),
   surname: yup.string().nullable().optional(),
   fatherTitle: yup.string(),
+  fatherName: yup.string().nullable().optional(),
   dob: yup
     .date()
     .nullable()
@@ -44,14 +45,12 @@ export const addressSchema = yup.object().shape({
   // Business Information
   shopType: yup.string(),
   shopName: yup.string(),
-  custId: yup.string(),
   creditLimit: yup
     .number()
     .typeError('Credit limit must be a number')
     .required('Credit limit is required')
     .positive('Must be a positive number'),
-  intByCustomer: yup.string(),
-  intByEmployee: yup.string()
+  guarantorCode: yup.string().nullable().optional()
 });
 
 export default addressSchema;
