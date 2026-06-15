@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Search, Clock } from 'lucide-react';
+import { Search, Clock } from 'lucide-react';
 import { InfoRow } from './Shared';
 
 const getDurationString = (openDateStr) => {
@@ -39,7 +39,7 @@ export default function LoanSummary({
 }) {
   if (!accountDetails) {
     return (
-      <div className="flex flex-col items-center justify-center h-80 rounded-xl border-2 border-dashed border-slate-200 text-center p-5">
+      <div className="flex flex-col items-center justify-center h-full min-h-[320px] rounded-xl border-2 border-dashed border-slate-200 text-center p-5">
         <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-3">
           <Search className="text-slate-400" size={22} />
         </div>
@@ -127,21 +127,6 @@ export default function LoanSummary({
         )}
 
    
-      </div>
-
-      {/* Customer Info */}
-      <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-        <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5 mb-1.5">
-          <User size={12} /> Customer
-        </p>
-        <p className="font-bold text-slate-800 text-sm">{accountDetails.customerName}</p>
-        <p className="text-xs font-semibold text-emerald-800 mt-0.5">Customer ID: {accountDetails.customerCode}</p>
-        {accountDetails.phone && (
-          <p className="text-xs text-slate-500 mt-0.5">{accountDetails.phone}</p>
-        )}
-        {accountDetails.address && (
-          <p className="text-xs text-slate-600 mt-1">{accountDetails.address}</p>
-        )}
       </div>
     </div>
   );

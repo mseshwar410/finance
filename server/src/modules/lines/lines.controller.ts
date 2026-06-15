@@ -1,22 +1,13 @@
-import {
-    BadRequestException,
-    Body,
-    Controller,
-    Get,
-    HttpCode,
-    Post,
-    Request,
-    UseGuards
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Post, Request, UseGuards } from '@nestjs/common';
 import { RequestX } from '~/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { LinesService } from './lines.service';
 import { CreateLineDto } from './dto/create-line.dto';
+import { LinesService } from './lines.service';
 
 @Controller('lines')
 @UseGuards(JwtAuthGuard)
 export class LinesController {
-    constructor(private readonly linesService: LinesService) { }
+    constructor(private readonly linesService: LinesService) {}
 
     @Get('next-number')
     async getNextLineNumber(@Request() req: RequestX) {

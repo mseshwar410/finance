@@ -6,6 +6,7 @@ const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [tokens, setTokens] = useState(() => {
     const savedTokens = localStorage.getItem("tokens");
     return savedTokens ? JSON.parse(savedTokens) : null;
@@ -159,9 +160,11 @@ export const AuthProvider = ({ children }) => {
       if (isTokenValid(parsedTokens.accessToken)) {
         setTokens(parsedTokens);
         setUser(parsedUser);
+        setLoading(false);
       } else {
         if (localStorage.getItem("originalTokens")) {
           exitImpersonation();
+          setLoading(false);
         } else {
           // Try to refresh token from cookie
           refreshAccessToken().then((newToken) => {
@@ -173,9 +176,12 @@ export const AuthProvider = ({ children }) => {
               // Refresh failed, logout
               logout();
             }
+            setLoading(false);
           });
         }
       }
+    } else {
+      setLoading(false);
     }
   }, []);
 
@@ -204,7 +210,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, apiCall, getValidAccessToken, isImpersonating, impersonate, exitImpersonation }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, apiCall, getValidAccessToken, isImpersonating, impersonate, exitImpersonation }}>
       {children}
     </AuthContext.Provider>
   );

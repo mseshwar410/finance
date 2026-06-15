@@ -9,6 +9,12 @@ export default function ViewAddress() {
   const { data: addressResponse, isLoading, error } = useGetAddressByIdQuery(id);
   const [activeTab, setActiveTab] = useState('personal');
 
+  const guarantorCode = addressResponse?.data?.guarantorCode || addressResponse?.guarantorCode;
+  const { data: guarantorResponse } = useGetAddressByIdQuery(guarantorCode, {
+    skip: !guarantorCode,
+  });
+  const guarantor = guarantorResponse?.data || guarantorResponse;
+
   if (isLoading) {
     return (
       <div className="p-3 sm:p-4 md:p-6 text-center">
@@ -38,11 +44,6 @@ export default function ViewAddress() {
   }
 
   const address = addressResponse.data || addressResponse;
-
-  const { data: guarantorResponse } = useGetAddressByIdQuery(address?.guarantorCode, {
-    skip: !address?.guarantorCode,
-  });
-  const guarantor = guarantorResponse?.data || guarantorResponse;
 
   const tabs = [
     { id: 'personal', label: 'Personal Info', icon: User, color: 'blue' },

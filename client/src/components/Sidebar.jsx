@@ -26,6 +26,7 @@ import { NavLink } from "react-router-dom";
 export default function Sidebar({ isMobile = false, onToggle }) {
   const { user, logout } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [open, setOpen] = useState(false);
   const menuData = useAdminMenu();
 
   const handleToggle = () => {
@@ -37,9 +38,10 @@ export default function Sidebar({ isMobile = false, onToggle }) {
   };
 
   const employeeMenu = [
-    { label: "Dashboard", link: "/employee-dashboard" },
-    { label: "My Customers", link: "/customers/my" },
-    { label: "Collections", link: "/collections" },
+    { label: "Dashboard", link: "/" },
+    { label: "Collection Entry", link: "/collection/entry" },
+    { label: "Account Details", link: "/account/details" },
+    { label: "My Profile", link: "/users/add" },
   ];
 
   const superadminMenu = [
@@ -167,7 +169,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                 <NavLink
                   key={i}
                   to={item.link}
-                  end={item.link === '/superadmin'} // Only exact match for dashboard
+                  end={item.link === '/superadmin' || item.link === '/'} // Only exact match for dashboards
                   className={({ isActive }) =>
                     `flex items-center px-3 py-3 rounded-xl transition-all duration-200 ${
                       isActive
@@ -210,7 +212,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
 
   // ------------------- MOBILE -------------------
   const MobileSidebar = (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button variant="ghost" className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200">
           <Menu size={24} />
@@ -248,6 +250,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                       <NavLink
                         key={i}
                         to={group.link}
+                        onClick={() => setOpen(false)}
                         className={({ isActive }) =>
                           `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
                             isActive
@@ -282,6 +285,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                             <NavLink
                               key={j}
                               to={item.link}
+                              onClick={() => setOpen(false)}
                               className={({ isActive }) =>
                                 `flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${
                                   isActive
@@ -303,21 +307,22 @@ export default function Sidebar({ isMobile = false, onToggle }) {
             ) : (
               <div className="space-y-2">
                 {getMenuData().map((item, i) => (
-                <NavLink
-                  key={i}
-                  to={item.link}
-                  end={item.link === '/superadmin'} // Only exact match for dashboard
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
-                      isActive
-                        ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                        : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
-                    }`
-                  }
-                >
-                  <ChevronRight size={17} className="text-gray-400" />
-                  <span className="font-semibold">{item.label}</span>
-                </NavLink>
+                  <NavLink
+                    key={i}
+                    to={item.link}
+                    end={item.link === '/superadmin' || item.link === '/'} // Only exact match for dashboard
+                    onClick={() => setOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                        isActive
+                          ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                          : "text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 hover:text-gray-900 hover:shadow-sm"
+                      }`
+                    }
+                  >
+                    <ChevronRight size={17} className="text-gray-400" />
+                    <span className="font-semibold">{item.label}</span>
+                  </NavLink>
                 ))}
               </div>
             )}
@@ -327,7 +332,10 @@ export default function Sidebar({ isMobile = false, onToggle }) {
         {/* Fixed Logout Footer */}
         <div className="flex-shrink-0 p-4 border-t border-gray-100 bg-gray-50">
           <Button
-            onClick={logout}
+            onClick={() => {
+              logout();
+              setOpen(false);
+            }}
             className="w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white flex items-center justify-center gap-2 py-3 rounded-lg shadow-md transition-all duration-200 hover:shadow-lg"
           >
             <LogOut size={18} />

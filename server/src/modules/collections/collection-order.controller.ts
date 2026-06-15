@@ -1,13 +1,4 @@
-import {
-    BadRequestException,
-    Body,
-    Controller,
-    Get,
-    Post,
-    Request,
-    Query,
-    UseGuards
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { RequestX } from '~/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CollectionsService } from './collections.service';
@@ -15,7 +6,7 @@ import { CollectionsService } from './collections.service';
 @Controller('collection/order')
 @UseGuards(JwtAuthGuard)
 export class CollectionOrderController {
-    constructor(private readonly collectionsService: CollectionsService) { }
+    constructor(private readonly collectionsService: CollectionsService) {}
 
     @Get()
     async getCollectionOrder(@Request() req: RequestX, @Query('lineNumber') lineNumber?: string) {

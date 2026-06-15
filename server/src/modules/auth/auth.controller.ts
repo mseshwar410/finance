@@ -1,8 +1,7 @@
-import { Body, Controller, HttpCode, Post, Get, Request, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Request, Res, UseGuards } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
-import { RequestX, Sanitize } from '~/common';
+import { RequestX } from '~/common';
 import { AuthService } from './auth.service';
-import { ProfileImageDto } from './dto/profile.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @Controller('auth')

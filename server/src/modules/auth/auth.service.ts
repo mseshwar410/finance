@@ -24,7 +24,8 @@ export class AuthService {
             },
             include: {
                 role: true,
-                clients: true
+                clients: true,
+                client: true
             }
         });
 
@@ -38,16 +39,25 @@ export class AuthService {
             throw new UnauthorizedException('Invalid credentials');
         }
 
-        // Determine role and check client status
+        // Check organization (client) status
+        const targetClient = superAdmin.client || (superAdmin.clients.length > 0 ? superAdmin.clients[0] : null);
+        if (targetClient && targetClient.status === 'INACTIVE') {
+            throw new UnauthorizedException(
+                'Your organztion is inactive. Please contact system administrator.'
+            );
+        }
+
+        // Check user account status
+        if (superAdmin.status === 'INACTIVE') {
+            throw new UnauthorizedException(
+                'Your Accoun is inactive. Please contact your Owner.'
+            );
+        }
+
+        // Determine role
         const isDbSuperAdmin = superAdmin.role?.code === 'SUPER_ADMIN';
-        let role = isDbSuperAdmin ? 'super_admin' : (superAdmin.role?.code.toLowerCase() || 'admin');
+        let role = isDbSuperAdmin ? 'super_admin' : superAdmin.role?.code.toLowerCase() || 'admin';
         if (superAdmin.clients.length > 0) {
-            const client = superAdmin.clients[0];
-            if (client.status === 'INACTIVE') {
-                throw new UnauthorizedException(
-                    'Your client account is inactive. Please contact system administrator.'
-                );
-            }
             if (!isDbSuperAdmin) {
                 role = 'admin';
             }
@@ -57,9 +67,10 @@ export class AuthService {
 
         let uniqueCode = null;
         let companyName = null;
-        if (superAdmin.clients.length > 0) {
-            uniqueCode = superAdmin.clients[0].uniqueCode;
-            companyName = superAdmin.clients[0].name;
+        const activeClient = superAdmin.clients.length > 0 ? superAdmin.clients[0] : superAdmin.client;
+        if (activeClient) {
+            uniqueCode = activeClient.uniqueCode;
+            companyName = activeClient.name;
         }
 
         // Generate tokens
@@ -131,6 +142,12 @@ export class AuthService {
                 uniqueCode: finalUniqueCode,
                 status: 'ACTIVE'
             }
+        });
+
+        // Link the user to the organization
+        await this.prisma.superAdmin.update({
+            where: { id: user.id },
+            data: { clientId: client.id }
         });
 
         return {
@@ -232,7 +249,8 @@ export class AuthService {
                 where: { id: payload.sub },
                 include: {
                     role: true,
-                    clients: true
+                    clients: true,
+                    client: true
                 }
             });
 
@@ -240,16 +258,25 @@ export class AuthService {
                 throw new UnauthorizedException('Invalid refresh token');
             }
 
-            // Determine role and check client status
+            // Check organization (client) status
+            const targetClient = superAdmin.client || (superAdmin.clients.length > 0 ? superAdmin.clients[0] : null);
+            if (targetClient && targetClient.status === 'INACTIVE') {
+                throw new UnauthorizedException(
+                    'Your organztion is inactive. Please contact system administrator.'
+                );
+            }
+
+            // Check user account status
+            if (superAdmin.status === 'INACTIVE') {
+                throw new UnauthorizedException(
+                    'Your Accoun is inactive. Please contact your Owner.'
+                );
+            }
+
+            // Determine role
             const isDbSuperAdmin = superAdmin.role?.code === 'SUPER_ADMIN';
-            let role = isDbSuperAdmin ? 'super_admin' : (superAdmin.role?.code.toLowerCase() || 'admin');
+            let role = isDbSuperAdmin ? 'super_admin' : superAdmin.role?.code.toLowerCase() || 'admin';
             if (superAdmin.clients.length > 0) {
-                const client = superAdmin.clients[0];
-                if (client.status === 'INACTIVE') {
-                    throw new UnauthorizedException(
-                        'Your client account is inactive. Please contact system administrator.'
-                    );
-                }
                 if (!isDbSuperAdmin) {
                     role = 'admin';
                 }
@@ -259,9 +286,10 @@ export class AuthService {
 
             let uniqueCode = null;
             let companyName = null;
-            if (superAdmin.clients.length > 0) {
-                uniqueCode = superAdmin.clients[0].uniqueCode;
-                companyName = superAdmin.clients[0].name;
+            const activeClient = superAdmin.clients.length > 0 ? superAdmin.clients[0] : superAdmin.client;
+            if (activeClient) {
+                uniqueCode = activeClient.uniqueCode;
+                companyName = activeClient.name;
             }
 
             const newPayload = { sub: superAdmin.id, email: superAdmin.email, role, uniqueCode, companyName };
@@ -282,6 +310,11 @@ export class AuthService {
             where: { id: userId },
             include: {
                 role: true,
+                client: {
+                    include: {
+                        subscription: true
+                    }
+                },
                 clients: {
                     include: {
                         subscription: true
@@ -294,7 +327,22 @@ export class AuthService {
             throw new UnauthorizedException('User not found');
         }
 
-        const client = user.clients[0] || null;
+        // Check organization (client) status
+        const targetClient = user.client || (user.clients.length > 0 ? user.clients[0] : null);
+        if (targetClient && targetClient.status === 'INACTIVE') {
+            throw new UnauthorizedException(
+                'Your organztion is inactive. Please contact system administrator.'
+            );
+        }
+
+        // Check user account status
+        if (user.status === 'INACTIVE') {
+            throw new UnauthorizedException(
+                'Your Accoun is inactive. Please contact your Owner.'
+            );
+        }
+
+        const client = user.clients[0] || user.client || null;
         const subscription = client?.subscription || null;
 
         return {
@@ -304,19 +352,23 @@ export class AuthService {
             phone: user.phone || 'N/A',
             role: user.role?.code.toLowerCase() || 'user',
             createdAt: user.createdAt,
-            client: client ? {
-                id: client.id,
-                name: client.name,
-                uniqueCode: client.uniqueCode,
-                status: client.status,
-            } : null,
-            subscription: subscription ? {
-                planName: subscription.planName,
-                amount: subscription.amount,
-                startDate: subscription.startDate,
-                endDate: subscription.endDate,
-                status: subscription.status
-            } : null
+            client: client
+                ? {
+                      id: client.id,
+                      name: client.name,
+                      uniqueCode: client.uniqueCode,
+                      status: client.status
+                  }
+                : null,
+            subscription: subscription
+                ? {
+                      planName: subscription.planName,
+                      amount: subscription.amount,
+                      startDate: subscription.startDate,
+                      endDate: subscription.endDate,
+                      status: subscription.status
+                  }
+                : null
         };
     }
 }

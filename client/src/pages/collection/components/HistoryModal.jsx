@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, ReceiptText, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, ReceiptText, Clock, CheckCircle2, AlertCircle, Wallet, CreditCard } from 'lucide-react';
 
 export default function HistoryModal({
   isOpen,
@@ -56,6 +56,7 @@ export default function HistoryModal({
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <th className="px-4 py-3 text-xs uppercase tracking-wide">Sl No</th>
                     <th className="px-4 py-3 text-xs uppercase tracking-wide">Paid Date</th>
+                    <th className="px-4 py-3 text-xs uppercase tracking-wide text-center">Mode</th>
                     <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Expected</th>
                     <th className="px-4 py-3 text-xs uppercase tracking-wide text-right">Collected</th>
                     <th className="px-4 py-3 text-xs uppercase tracking-wide text-center">Status</th>
@@ -65,10 +66,21 @@ export default function HistoryModal({
                   {historyList.map((col, i) => {
                     const isFull = col.collectedAmount >= col.collectionAmount;
                     const isZero = col.collectedAmount <= 0;
+                    const isUPI = col.paymentMode === 'UPI';
                     return (
                       <tr key={col.id} className="hover:bg-slate-50/50 text-slate-700">
                         <td className="px-4 py-3.5 font-medium text-slate-400">{i + 1}</td>
                         <td className="px-4 py-3.5 font-semibold text-slate-600">{formatDate(col.collectionDate)}</td>
+                        <td className="px-4 py-3.5 text-center">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                            isUPI
+                              ? 'bg-blue-50 text-blue-700 border border-blue-100'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                          }`}>
+                            {isUPI ? <CreditCard size={10} /> : <Wallet size={10} />}
+                            {col.paymentMode || 'CASH'}
+                          </span>
+                        </td>
                         <td className="px-4 py-3.5 text-right font-medium text-slate-500">₹{fmt(col.collectionAmount)}</td>
                         <td className="px-4 py-3.5 text-right font-bold text-slate-800">₹{fmt(col.collectedAmount)}</td>
                         <td className="px-4 py-3.5 text-center">
