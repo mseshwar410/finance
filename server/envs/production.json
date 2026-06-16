@@ -94,6 +94,7 @@
             "username": "your-db-username",
             "password": "your-db-password",
             "database": "your-production-database",
+            "allowSeed": false,
             "performance": {
                 "poolTimeout": 60,
                 "socketTimeout": 60,

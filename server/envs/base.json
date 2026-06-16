@@ -87,6 +87,7 @@
     },
     "database": {
         "sql": {
+            "allowSeed": false,
             "performance": {
                 "poolTimeout": 20,
                 "socketTimeout": 30,
