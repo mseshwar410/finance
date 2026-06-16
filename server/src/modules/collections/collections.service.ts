@@ -122,6 +122,15 @@ export class CollectionsService {
                 });
             }
 
+            // Update parent LoanAccount's cached paidAmount and balanceAmount
+            await tx.loanAccount.update({
+                where: { id: data.loanAccountId },
+                data: {
+                    paidAmount: runningTotalPaid,
+                    balanceAmount: totalLoan - runningTotalPaid
+                }
+            });
+
             return col;
         });
 

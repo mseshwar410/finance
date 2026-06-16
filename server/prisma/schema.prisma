@@ -244,11 +244,16 @@ model LoanAccount {
   processingAmount     Float
   noOfDue              Int
   dueAmount            Float
+  overDueDays          Int          @default(100)
   previousCustomerAcNo String?
-  collectionOrderNo    String?
   collectionOrder      Int          @default(0) @map("collection_order")
   status               LoanStatus   @default(ACTIVE)
   closedDate           DateTime?
+  noOfDays             Int?
+  discount             Float?
+  penalty              Float?
+  paidAmount           Float        @default(0)
+  balanceAmount        Float        @default(0)
   loanType             String?      @db.VarChar(50) // Daily, Weekly, Monthly
   weeklyDay            String?      @db.VarChar(50) // Sunday, Monday, etc.
 

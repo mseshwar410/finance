@@ -22,7 +22,13 @@ export class AccountsController {
     constructor(private readonly accountsService: AccountsService) {}
 
     @Get()
-    async findAll(@Query('status') status: string, @Query('lineNumber') lineNumber: string, @Request() req: RequestX) {
+    async findAll(
+        @Query('status') status: string,
+        @Query('lineNumber') lineNumber: string,
+        @Query('fromDate') fromDate: string,
+        @Query('toDate') toDate: string,
+        @Request() req: RequestX
+    ) {
         const user = req.user as any;
         const superAdminId = user.sub || user.id;
 
@@ -32,7 +38,7 @@ export class AccountsController {
         }
 
         const parsedLineNumber = lineNumber ? Number.parseInt(lineNumber, 10) : undefined;
-        return this.accountsService.findAll(clientId, status, parsedLineNumber);
+        return this.accountsService.findAll(clientId, status, parsedLineNumber, fromDate, toDate);
     }
 
     @Get('next-number')
@@ -121,7 +127,11 @@ export class AccountsController {
     }
 
     @Patch(':id/close')
-    async closeAccount(@Param('id') id: string, @Request() req: RequestX) {
+    async closeAccount(
+        @Param('id') id: string,
+        @Body() body: { discount?: number; penalty?: number },
+        @Request() req: RequestX
+    ) {
         const user = req.user as any;
         const superAdminId = user.sub || user.id;
 
@@ -130,7 +140,13 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.accountsService.closeAccount(clientId, Number.parseInt(id, 10), Number.parseInt(superAdminId));
+        return this.accountsService.closeAccount(
+            clientId,
+            Number.parseInt(id, 10),
+            Number.parseInt(superAdminId),
+            body.discount,
+            body.penalty
+        );
     }
 
     @HttpCode(201)

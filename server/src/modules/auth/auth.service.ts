@@ -42,16 +42,12 @@ export class AuthService {
         // Check organization (client) status
         const targetClient = superAdmin.client || (superAdmin.clients.length > 0 ? superAdmin.clients[0] : null);
         if (targetClient && targetClient.status === 'INACTIVE') {
-            throw new UnauthorizedException(
-                'Your organztion is inactive. Please contact system administrator.'
-            );
+            throw new UnauthorizedException('Your organztion is inactive. Please contact system administrator.');
         }
 
         // Check user account status
         if (superAdmin.status === 'INACTIVE') {
-            throw new UnauthorizedException(
-                'Your Accoun is inactive. Please contact your Owner.'
-            );
+            throw new UnauthorizedException('Your Accoun is inactive. Please contact your Owner.');
         }
 
         // Determine role
@@ -261,16 +257,12 @@ export class AuthService {
             // Check organization (client) status
             const targetClient = superAdmin.client || (superAdmin.clients.length > 0 ? superAdmin.clients[0] : null);
             if (targetClient && targetClient.status === 'INACTIVE') {
-                throw new UnauthorizedException(
-                    'Your organztion is inactive. Please contact system administrator.'
-                );
+                throw new UnauthorizedException('Your organztion is inactive. Please contact system administrator.');
             }
 
             // Check user account status
             if (superAdmin.status === 'INACTIVE') {
-                throw new UnauthorizedException(
-                    'Your Accoun is inactive. Please contact your Owner.'
-                );
+                throw new UnauthorizedException('Your Accoun is inactive. Please contact your Owner.');
             }
 
             // Determine role
@@ -330,16 +322,12 @@ export class AuthService {
         // Check organization (client) status
         const targetClient = user.client || (user.clients.length > 0 ? user.clients[0] : null);
         if (targetClient && targetClient.status === 'INACTIVE') {
-            throw new UnauthorizedException(
-                'Your organztion is inactive. Please contact system administrator.'
-            );
+            throw new UnauthorizedException('Your organztion is inactive. Please contact system administrator.');
         }
 
         // Check user account status
         if (user.status === 'INACTIVE') {
-            throw new UnauthorizedException(
-                'Your Accoun is inactive. Please contact your Owner.'
-            );
+            throw new UnauthorizedException('Your Accoun is inactive. Please contact your Owner.');
         }
 
         const client = user.clients[0] || user.client || null;

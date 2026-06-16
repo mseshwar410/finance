@@ -1,13 +1,4 @@
-import {
-    BadRequestException,
-    Body,
-    Controller,
-    Get,
-    Post,
-    Query,
-    Request,
-    UseGuards
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CashInHandService } from './cash-in-hand.service';
 
@@ -17,11 +8,7 @@ export class CashInHandController {
     constructor(private readonly cashInHandService: CashInHandService) {}
 
     @Get()
-    async getEntry(
-        @Query('lineNumber') lineNumber: string,
-        @Query('date') date: string,
-        @Request() req: any
-    ) {
+    async getEntry(@Query('lineNumber') lineNumber: string, @Query('date') date: string, @Request() req: any) {
         if (!lineNumber || !date) {
             throw new BadRequestException('lineNumber and date are required');
         }

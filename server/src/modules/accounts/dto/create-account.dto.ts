@@ -15,6 +15,7 @@ export const CreateAccountDto = z
         loanAmount: z.number().positive('Loan amount must be greater than 0'),
         interestAmount: z.number().nonnegative('Interest amount must be non-negative'),
         processingAmount: z.number().nonnegative('Processing amount must be non-negative'),
+        overDueDays: z.number().int().min(1, 'Overdue Days must be at least 1').default(100),
         noOfDue: z
             .number()
             .int()

@@ -4,7 +4,7 @@ import { CreateAccountDto } from './dto/create-account.dto';
 
 @Injectable()
 export class AccountsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService) { }
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
         const user = await this.prisma.superAdmin.findUnique({
@@ -113,18 +113,27 @@ export class AccountsService {
             processingAmount: account.processingAmount,
             noOfDue: account.noOfDue,
             dueAmount: account.dueAmount,
-            collectionOrderNo: account.collectionOrderNo,
             previousCustomerAcNo: account.previousCustomerAcNo,
             paidAmount,
             paidDues,
             status: account.status,
             openDate: account.openDate,
             loanType: account.loanType,
-            weeklyDay: account.weeklyDay
+            weeklyDay: account.weeklyDay,
+            balanceAmount: account.balanceAmount,
+            noOfDays: account.noOfDays ?? 0,
+            overDueDays: account.overDueDays,
+
         };
     }
 
-    async closeAccount(clientId: number, accountId: number, superAdminId?: number) {
+    async closeAccount(
+        clientId: number,
+        accountId: number,
+        superAdminId?: number,
+        discount?: number,
+        penalty?: number
+    ) {
         const account = await this.prisma.loanAccount.findFirst({
             where: {
                 id: accountId,
@@ -137,11 +146,21 @@ export class AccountsService {
             throw new NotFoundException('Active account not found.');
         }
 
+        const closedDate = new Date();
+        const openDate = new Date(account.openDate);
+        const d1 = new Date(openDate.getFullYear(), openDate.getMonth(), openDate.getDate());
+        const d2 = new Date(closedDate.getFullYear(), closedDate.getMonth(), closedDate.getDate());
+        const diffTime = d2.getTime() - d1.getTime();
+        const noOfDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+
         return this.prisma.loanAccount.update({
             where: { id: accountId },
             data: {
                 status: 'CLOSED',
-                closedDate: new Date(),
+                closedDate,
+                noOfDays,
+                discount: discount !== undefined && discount !== null ? discount : null,
+                penalty: penalty !== undefined && penalty !== null ? penalty : null,
                 updatedBy: superAdminId ?? null
             }
         });
@@ -199,6 +218,7 @@ export class AccountsService {
                 closeDate: account?.closedDate,
                 loanType: account.loanType,
                 weeklyDay: account.weeklyDay,
+                noOfDays: account.noOfDays ?? 0,
                 collections: collections.map(c => ({
                     id: c.id,
                     collectionDate: c.collectionDate,
@@ -389,10 +409,12 @@ export class AccountsService {
                         processingAmount: data.processingAmount,
                         noOfDue: data.noOfDue,
                         dueAmount: data.dueAmount,
+                        overDueDays: data.overDueDays,
                         previousCustomerAcNo: data.previousCustomerAcNo || null,
-                        collectionOrderNo: data.collectionOrderNo || null,
                         collectionOrder: targetOrder,
                         status: 'ACTIVE',
+                        paidAmount: 0,
+                        balanceAmount: data.loanAmount + data.interestAmount,
                         loanType: data.loanType || 'Daily',
                         weeklyDay: data.weeklyDay || null,
                         createdBy: superAdminId ?? null,
@@ -419,13 +441,29 @@ export class AccountsService {
         );
     }
 
-    async findAll(clientId: number, status?: string, lineNumber?: number) {
+    async findAll(clientId: number, status?: string, lineNumber?: number, fromDate?: string, toDate?: string) {
         const whereClause: any = { clientId };
         if (status) {
             whereClause.status = status;
         }
         if (lineNumber !== undefined && !isNaN(lineNumber)) {
             whereClause.lineNumber = lineNumber;
+        }
+
+        const validFrom = fromDate && fromDate.trim() !== '' ? new Date(fromDate) : null;
+        const validTo = toDate && toDate.trim() !== '' ? new Date(toDate) : null;
+
+        if ((validFrom && !isNaN(validFrom.getTime())) || (validTo && !isNaN(validTo.getTime()))) {
+            const dateField = status === 'CLOSED' ? 'closedDate' : 'openDate';
+            whereClause[dateField] = {};
+            if (validFrom && !isNaN(validFrom.getTime())) {
+                validFrom.setHours(0, 0, 0, 0);
+                whereClause[dateField].gte = validFrom;
+            }
+            if (validTo && !isNaN(validTo.getTime())) {
+                validTo.setHours(23, 59, 59, 999);
+                whereClause[dateField].lte = validTo;
+            }
         }
 
         return this.prisma.loanAccount.findMany({
