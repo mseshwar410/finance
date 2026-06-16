@@ -45,6 +45,8 @@ export default function AccountClose() {
   const [accountNoSuffix, setAccountNoSuffix] = useState('');
   const [accountDetails, setAccountDetails] = useState(null);
   const [errors, setErrors] = useState({});
+  const [adjType, setAdjType] = useState('discount');
+  const [adjAmount, setAdjAmount] = useState('');
 
   // ── Confirmation Modal State ──
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -54,6 +56,8 @@ export default function AccountClose() {
     setAccountNoSuffix('');
     setAccountDetails(null);
     setErrors({});
+    setAdjType('discount');
+    setAdjAmount('');
   };
 
   const handleSearch = useCallback(async () => {
@@ -79,11 +83,15 @@ export default function AccountClose() {
         setAccountNoSuffix(res.accountNo);
       }
       setErrors({});
+      setAdjType('discount');
+      setAdjAmount('');
       toast.success(`Account ${accountNoSuffix} loaded successfully!`);
     } catch (err) {
       setAccountDetails(null);
       setErrors({ accountNo: err?.data?.message || 'Account not found.' });
       toast.error('Account not found.');
+      setAdjType('discount');
+      setAdjAmount('');
     }
   }, [lineNo, accountNoSuffix, triggerSearch]);
 
@@ -92,16 +100,28 @@ export default function AccountClose() {
     setIsConfirmOpen(true);
   };
 
+  const adjAmountNum = parseInt(adjAmount, 10) || 0;
+
   const handleConfirmClose = async () => {
     setIsConfirmOpen(false);
     try {
-      await closeAccount(accountDetails.id).unwrap();
+      const payload = { id: accountDetails.id };
+      if (adjAmountNum > 0) {
+        if (adjType === 'discount') {
+          payload.discount = adjAmountNum;
+        } else {
+          payload.penalty = adjAmountNum;
+        }
+      }
+      await closeAccount(payload).unwrap();
       toast.success(`Account ${accountDetails.accountNo} closed successfully!`);
       // Reset form
       setLineNo('');
       setAccountNoSuffix('');
       setAccountDetails(null);
       setErrors({});
+      setAdjType('discount');
+      setAdjAmount('');
     } catch (err) {
       toast.error(err?.data?.message || 'Failed to close account.');
     }
@@ -116,6 +136,9 @@ export default function AccountClose() {
 
   const paidAmountVal = accountDetails?.paidAmount ?? 0;
   const balanceVal = accountDetails ? totalLoan - paidAmountVal : 0;
+  const adjustedBalance = adjType === 'discount'
+    ? Math.max(0, balanceVal - adjAmountNum)
+    : balanceVal + adjAmountNum;
 
   const openDateStr = accountDetails?.openDate ? dayjs(accountDetails.openDate).format('DD/MM/YYYY') : '—';
   const closeDateStr = accountDetails?.openDate
@@ -231,6 +254,54 @@ export default function AccountClose() {
                 <SummaryRow label="Total Loan Amount" value={`₹${fmt(totalLoan)}`} />
                 <SummaryRow label="Paid Amount" value={`₹${fmt(paidAmountVal)}`} highlight />
                 <SummaryRow label="Balance Amount" value={`₹${fmt(balanceVal)}`} alert={balanceVal > 0} />
+              </div>
+
+              {/* Adjustment Details (Optional) */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <span>Adjustment Details</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-200/50 text-slate-600 border border-slate-300/30">Optional</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Adjustment Type</label>
+                    <select
+                      value={adjType}
+                      onChange={(e) => {
+                        setAdjType(e.target.value);
+                        setAdjAmount('');
+                      }}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold"
+                    >
+                      <option value="discount">Discount (Reduction)</option>
+                      <option value="penalty">Penalty (Addition)</option>
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Amount</label>
+                    <input
+                      type="text"
+                      value={adjAmount}
+                      placeholder="0"
+                      onKeyDown={(e) => {
+                        if (e.key === '.') e.preventDefault();
+                      }}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        setAdjAmount(val);
+                      }}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-bold"
+                    />
+                  </div>
+                </div>
+                {adjAmountNum > 0 && (
+                  <div className="pt-2.5 border-t border-slate-200/60 flex justify-between items-center text-xs font-semibold">
+                    <span className="text-slate-500 uppercase tracking-wide">Adjusted Balance:</span>
+                    <span className={`font-extrabold text-sm ${adjustedBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      ₹{fmt(adjustedBalance)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}

@@ -350,7 +350,7 @@ export default function CollectionEntry() {
     : 0;
 
   const paidAmountVal = accountDetails?.paidAmount ?? 0;
-  const balanceVal = accountDetails ? totalLoan - paidAmountVal : 0;
+  const balanceVal = accountDetails?.balanceAmount ?? 0;
 
   // close date: openDate + noOfDue days
   const closeDateStr = accountDetails?.openDate
@@ -376,17 +376,16 @@ export default function CollectionEntry() {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                {accountDetails && (
-                  <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
-                    <Activity size={12} />
-                    Account Loaded
-                  </span>
-                )}
+        
                 <button
                   type="button"
                   onClick={handleOpenHistory}
                   disabled={!accountDetails}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs border ${
+                    accountDetails
+                      ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 shadow-md shadow-amber-600/20 cursor-pointer'
+                      : 'bg-slate-100 text-slate-400 border-slate-200 opacity-50 cursor-not-allowed'
+                  }`}
                 >
                   <ReceiptText size={14} />
                   Pay Details
@@ -396,8 +395,8 @@ export default function CollectionEntry() {
                   onClick={() => setShowCurColPanel(!showCurColPanel)}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border ${
                     showCurColPanel
-                      ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/25'
-                      : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                      ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-100/70'
                   }`}
                 >
                   <Banknote size={14} />

@@ -183,11 +183,13 @@ export const apiSlice = createApi({
       keepUnusedDataFor: 0,
     }),
     getAccounts: builder.query({
-      query: ({ status, lineNumber } = {}) => {
+      query: ({ status, lineNumber, fromDate, toDate } = {}) => {
         let url = '/accounts';
         const params = [];
         if (status) params.push(`status=${status}`);
         if (lineNumber) params.push(`lineNumber=${lineNumber}`);
+        if (fromDate) params.push(`fromDate=${fromDate}`);
+        if (toDate) params.push(`toDate=${toDate}`);
         if (params.length > 0) {
           url += `?${params.join('&')}`;
         }
@@ -228,9 +230,10 @@ export const apiSlice = createApi({
       invalidatesTags: ['LoanAccount'],
     }),
     closeLoanAccount: builder.mutation({
-      query: (id) => ({
+      query: ({ id, ...body }) => ({
         url: `/accounts/${id}/close`,
         method: 'PATCH',
+        body,
       }),
       invalidatesTags: ['LoanAccount'],
     }),

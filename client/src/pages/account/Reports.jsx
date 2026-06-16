@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -14,7 +14,38 @@ import {
   FileSpreadsheet,
   FileText
 } from 'lucide-react';
-import { useGetAccountsQuery, useGetLinesQuery } from '~services/apiSlice';
+import dayjs from 'dayjs';
+import { useLazyGetAccountsQuery, useGetLinesQuery } from '~services/apiSlice';
+import { useVirtual } from '~components/useVirtual';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+
+const datePickerSx = {
+  '& .MuiOutlinedInput-root': {
+    height: '40px',
+    borderRadius: '8px',
+    fontFamily: 'inherit',
+    backgroundColor: '#ffffff',
+    fontSize: '0.875rem',
+    color: '#1e293b',
+    '& fieldset': {
+      borderColor: '#e2e8f0', // slate-200
+      borderWidth: '1px',
+    },
+    '&:hover fieldset': {
+      borderColor: '#3b82f6', // blue-500
+    },
+    '&.Mui-focused fieldset': {
+      borderColor: '#3b82f6',
+      borderWidth: '1px',
+    }
+  },
+  '& .MuiInputBase-input': {
+    padding: '8px 12px',
+    fontFamily: 'inherit',
+  }
+};
 
 export default function AccountReports() {
   const navigate = useNavigate();
@@ -22,24 +53,27 @@ export default function AccountReports() {
   // Filter input states
   const [filterStatus, setFilterStatus] = useState('ACTIVE'); // default: Open (ACTIVE)
   const [filterLine, setFilterLine] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [fromDate, setFromDate] = useState(dayjs());
+  const [toDate, setToDate] = useState(dayjs());
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
 
   // Applied filter state (only changes when Search button is clicked)
   const [appliedFilters, setAppliedFilters] = useState({
     status: 'ACTIVE',
     line: '',
-    fromDate: '',
-    toDate: ''
+    fromDate: dayjs().format('YYYY-MM-DD'),
+    toDate: dayjs().format('YYYY-MM-DD')
   });
 
   const [sortConfig, setSortConfig] = useState({ key: 'accountNo', direction: 'asc' });
 
-  // Query ALL accounts (we filter client-side based on appliedFilters)
-  const { data: accountsResponse, isLoading, error } = useGetAccountsQuery();
+  // Lazy query for accounts, triggered on search
+  const [triggerGetAccounts, { data: accountsResponse, isFetching: isFetchingAccounts, error }] = useLazyGetAccountsQuery();
+  
   // Query lines for Line No filter selection
-  const { data: linesResponse } = useGetLinesQuery();
+  const { data: linesResponse, isLoading: isLoadingLines } = useGetLinesQuery();
 
   const accounts = useMemo(() => {
     return Array.isArray(accountsResponse) ? accountsResponse : (accountsResponse?.data || []);
@@ -59,41 +93,29 @@ export default function AccountReports() {
 
   // Trigger search / apply filters
   const handleApplyFilters = () => {
+    setHasSearched(true);
+    const fromStr = fromDate ? fromDate.format('YYYY-MM-DD') : undefined;
+    const toStr = toDate ? toDate.format('YYYY-MM-DD') : undefined;
+
+    triggerGetAccounts({
+      status: filterStatus || undefined,
+      lineNumber: filterLine || undefined,
+      fromDate: fromStr,
+      toDate: toStr
+    });
     setAppliedFilters({
       status: filterStatus,
       line: filterLine,
-      fromDate,
-      toDate
+      fromDate: fromStr,
+      toDate: toStr
     });
   };
 
   // Filter and Sort data based on appliedFilters
   const processedData = useMemo(() => {
-    let filtered = accounts.filter(item => {
-      // 1. Status Filter
-      if (appliedFilters.status && item.status !== appliedFilters.status) {
-        return false;
-      }
-      // 2. Line Number Filter
-      if (appliedFilters.line && String(item.lineNumber) !== String(appliedFilters.line)) {
-        return false;
-      }
-      // 3. Date Filters
-      if (appliedFilters.fromDate || appliedFilters.toDate) {
-        const itemDate = new Date(item.openDate);
-        const itemTime = new Date(itemDate.getFullYear(), itemDate.getMonth(), itemDate.getDate()).getTime();
-        
-        if (appliedFilters.fromDate) {
-          const fromTime = new Date(appliedFilters.fromDate).getTime();
-          if (itemTime < fromTime) return false;
-        }
-        if (appliedFilters.toDate) {
-          const toTime = new Date(appliedFilters.toDate).getTime();
-          if (itemTime > toTime) return false;
-        }
-      }
-      return true;
-    });
+    if (!hasSearched) return [];
+
+    let filtered = [...accounts];
 
     // Sort data
     filtered.sort((a, b) => {
@@ -115,7 +137,7 @@ export default function AccountReports() {
     });
 
     return filtered;
-  }, [accounts, appliedFilters, sortConfig]);
+  }, [accounts, sortConfig, hasSearched]);
 
   // Totals of all currently filtered records
   const totals = useMemo(() => {
@@ -137,18 +159,40 @@ export default function AccountReports() {
     return { totalLoan, totalInterest, totalProcessing, activeCount, closedCount };
   }, [processedData]);
 
+  const showClosedDateColumn = appliedFilters.status !== 'ACTIVE';
+
+  // Virtualization Setup
+  const {
+    containerRef,
+    handleScroll,
+    visibleItems: visibleData,
+    topSpacerHeight,
+    bottomSpacerHeight
+  } = useVirtual({
+    items: processedData,
+    rowHeight: 52,
+    buffer: 8,
+    isPrinting,
+    initialContainerHeight: 500
+  });
+
+  // Handle PDF Print
   const handlePrint = () => {
-    window.print();
+    setIsPrinting(true);
+    setTimeout(() => {
+      window.print();
+      setIsPrinting(false);
+    }, 200);
   };
 
   const handleExportExcel = () => {
-    // Define CSV Headers
     const headers = [
       'Account No',
       'Customer ID',
       'Customer Name',
       'Line No',
       'Open Date',
+      'Closed Date',
       'Loan Amount',
       'Interest Amount',
       'Processing Amount',
@@ -157,13 +201,13 @@ export default function AccountReports() {
       'Status'
     ];
 
-    // Map rows
     const rows = processedData.map(item => [
       item.accountNo,
       item.customerCode,
       item.customer?.name || '',
       `Line ${item.lineNumber}`,
-      new Date(item.openDate).toLocaleDateString('en-GB'),
+      dayjs(item.openDate).format('DD/MM/YYYY'),
+      item.closedDate ? dayjs(item.closedDate).format('DD/MM/YYYY') : '-',
       item.loanAmount,
       item.interestAmount,
       item.processingAmount,
@@ -172,9 +216,9 @@ export default function AccountReports() {
       item.status
     ]);
 
-    // Add Totals row
     rows.push([
       'Total Summary',
+      '',
       '',
       '',
       '',
@@ -196,14 +240,14 @@ export default function AccountReports() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `Loan_Accounts_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Loan_Accounts_Report_${dayjs().format('YYYY-MM-DD')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
   const handleExportWord = () => {
-    const dateStr = new Date().toLocaleDateString('en-GB');
+    const dateStr = dayjs().format('DD/MM/YYYY');
     let html = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
       <head>
@@ -231,6 +275,7 @@ export default function AccountReports() {
               <th>Customer Name</th>
               <th>Line No</th>
               <th>Open Date</th>
+              <th>Closed Date</th>
               <th class="text-right">Loan Amount</th>
               <th class="text-right">Interest</th>
               <th class="text-right">Processing</th>
@@ -249,7 +294,8 @@ export default function AccountReports() {
           <td>${item.customerCode}</td>
           <td>${item.customer?.name || ''}</td>
           <td class="text-center">Line ${item.lineNumber}</td>
-          <td>${new Date(item.openDate).toLocaleDateString('en-GB')}</td>
+          <td>${dayjs(item.openDate).format('DD/MM/YYYY')}</td>
+          <td>${item.closedDate ? dayjs(item.closedDate).format('DD/MM/YYYY') : '-'}</td>
           <td class="text-right">₹${item.loanAmount.toFixed(2)}</td>
           <td class="text-right">₹${item.interestAmount.toFixed(2)}</td>
           <td class="text-right">₹${item.processingAmount.toFixed(2)}</td>
@@ -262,7 +308,7 @@ export default function AccountReports() {
 
     html += `
         <tr class="totals">
-          <td colspan="5">Total Summary</td>
+          <td colspan="6">Total Summary</td>
           <td class="text-right">₹${totals.totalLoan.toFixed(2)}</td>
           <td class="text-right">₹${totals.totalInterest.toFixed(2)}</td>
           <td class="text-right">₹${totals.totalProcessing.toFixed(2)}</td>
@@ -278,7 +324,7 @@ export default function AccountReports() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `Loan_Accounts_Report_${new Date().toISOString().slice(0, 10)}.doc`);
+    link.setAttribute('download', `Loan_Accounts_Report_${dayjs().format('YYYY-MM-DD')}.doc`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -288,12 +334,12 @@ export default function AccountReports() {
     navigate(-1);
   };
 
-  if (isLoading) {
+  if (isLoadingLines) {
     return (
       <div className="p-3 sm:p-4 md:p-6 text-center">
         <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200 max-w-7xl mx-auto">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading account reports...</p>
+          <p className="text-gray-600">Loading configurations...</p>
         </div>
       </div>
     );
@@ -308,10 +354,16 @@ export default function AccountReports() {
             <span>Error: {error?.data?.message || error?.message || 'Failed to load accounts'}</span>
           </div>
           <button
-            onClick={handleBack}
+            onClick={() => {
+              setHasSearched(false);
+              triggerGetAccounts({
+                status: filterStatus || undefined,
+                lineNumber: filterLine || undefined
+              });
+            }}
             className="px-4 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition"
           >
-            Go Back
+            Retry Search
           </button>
         </div>
       </div>
@@ -319,71 +371,25 @@ export default function AccountReports() {
   }
 
   return (
-    <div className="p-3 sm:p-4 md:p-6 max-w-7xl mx-auto space-y-6 print-container">
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <div className="p-3 sm:p-4 md:p-6 max-w-7xl mx-auto space-y-6 print:max-w-full print:p-0 print:m-0 print:shadow-none">
       
-      {/* Styles for clean PDF printing */}
-      <style dangerouslySetInnerHTML={{__html: `
-        @media print {
-          /* Hide all UI layout elements */
-          aside, nav, header, .no-print, button, input, select, .topbar-class {
-            display: none !important;
-          }
-          
-          /* Full page utilization */
-          body, html, #root, main, .print-container, div {
-            overflow: visible !important;
-            height: auto !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: white !important;
-            box-shadow: none !important;
-            border: none !important;
-          }
-          
-          main {
-            margin-left: 0 !important;
-            padding: 0 !important;
-          }
-
-          .print-header {
-            display: block !important;
-            margin-bottom: 20px;
-          }
-
-          table {
-            border-collapse: collapse !important;
-            width: 100% !important;
-          }
-
-          th, td {
-            border: 1px solid #cbd5e1 !important;
-            padding: 6px 8px !important;
-            font-size: 11px !important;
-          }
-
-          tfoot {
-            background-color: #f1f5f9 !important;
-            font-weight: bold !important;
-          }
-        }
-      `}} />
-
       {/* Print-Only Header */}
-      <div className="hidden print-header text-center border-b pb-4">
+      <div className="hidden print:block text-center border-b pb-4 print:mb-6">
         <h2 className="text-xl font-bold text-slate-900">LOAN ACCOUNT REPORT</h2>
         <p className="text-xs text-slate-500">
-          Generated on: {new Date().toLocaleDateString('en-GB')} {new Date().toLocaleTimeString()}
+          Generated on: {dayjs().format('DD/MM/YYYY')} {dayjs().format('hh:mm A')}
         </p>
         <div className="mt-2 text-xs flex justify-center gap-6">
           <span><strong>Status:</strong> {appliedFilters.status || 'All'}</span>
           {appliedFilters.line && <span><strong>Line No:</strong> Line {appliedFilters.line}</span>}
-          {appliedFilters.fromDate && <span><strong>From Date:</strong> {appliedFilters.fromDate}</span>}
-          {appliedFilters.toDate && <span><strong>To Date:</strong> {appliedFilters.toDate}</span>}
+          {appliedFilters.fromDate && <span><strong>From Date:</strong> {dayjs(appliedFilters.fromDate).format('DD/MM/YYYY')}</span>}
+          {appliedFilters.toDate && <span><strong>To Date:</strong> {dayjs(appliedFilters.toDate).format('DD/MM/YYYY')}</span>}
         </div>
       </div>
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 no-print">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 print:hidden">
         <div className="flex items-center gap-3">
           <button 
             onClick={handleBack}
@@ -397,32 +403,27 @@ export default function AccountReports() {
             <p className="text-slate-500 text-sm">Filter and generate PDF reports for loan accounts</p>
           </div>
         </div>
-        
-     
       </div>
 
-      {/* Filters Form Block (no-print) */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4 no-print">
-        <div className="flex justify-between  gap-2 text-slate-700 font-semibold text-sm border-b pb-2">
-        <div className="flex items-center gap-2">  <Filter size={16} />
-          <span>Filter Criteria</span>
-  </div>
+      {/* Filters Form Block */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4 print:hidden">
+        <div className="flex justify-between gap-2 text-slate-700 font-semibold text-sm border-b pb-2">
+          <div className="flex items-center gap-2">
+            <Filter size={16} />
+            <span>Filter Criteria</span>
+          </div>
 
-             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-full pl-1.5 pr-3 py-1 shadow-sm transition-all duration-200">
-               <span className="h-6 min-w-[24px] px-1.5 flex items-center justify-center text-xs font-extrabold text-white bg-blue-600 rounded-full shadow-sm">
-                 {processedData?.length || 0}
-               </span>
-               <span className="text-xs font-semibold text-slate-600 tracking-wide">
-                 Accounts Found
-               </span>
-             </div>
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-full pl-1.5 pr-3 py-1 shadow-sm">
+            <span className="h-6 min-w-[24px] px-1.5 flex items-center justify-center text-xs font-extrabold text-white bg-blue-600 rounded-full shadow-sm">
+              {processedData?.length || 0}
+            </span>
+            <span className="text-xs font-semibold text-slate-600 tracking-wide">
+              Accounts Found
+            </span>
+          </div>
         </div>
 
-
-        
-        
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-12 gap-3 items-end">
-          
           {/* Status Dropdown */}
           <div className="flex flex-col gap-1.5 lg:col-span-3">
             <label className="text-xs font-semibold text-slate-600">Account Status/Type</label>
@@ -432,7 +433,6 @@ export default function AccountReports() {
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="w-full px-3 py-2 pr-10 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 text-sm text-slate-800 appearance-none bg-white cursor-pointer h-10"
               >
-                <option value="">All Statuses</option>
                 <option value="ACTIVE">Open (Active)</option>
                 <option value="CLOSED">Close (Closed)</option>
                 <option value="RENEWED">Renewal Check (Renewed)</option>
@@ -464,22 +464,34 @@ export default function AccountReports() {
           {/* Date Range - From */}
           <div className="flex flex-col gap-1.5 lg:col-span-2">
             <label className="text-xs font-semibold text-slate-600">From Date</label>
-            <input
-              type="date"
+            <DatePicker
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 text-sm text-slate-800 h-10"
+              format="DD/MM/YYYY"
+              onChange={(newValue) => setFromDate(newValue)}
+              slotProps={{
+                textField: {
+                  size: 'small',
+                  fullWidth: true,
+                  sx: datePickerSx,
+                },
+              }}
             />
           </div>
 
           {/* Date Range - To */}
           <div className="flex flex-col gap-1.5 lg:col-span-2">
             <label className="text-xs font-semibold text-slate-600">To Date</label>
-            <input
-              type="date"
+            <DatePicker
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 text-sm text-slate-800 h-10"
+              format="DD/MM/YYYY"
+              onChange={(newValue) => setToDate(newValue)}
+              slotProps={{
+                textField: {
+                  size: 'small',
+                  fullWidth: true,
+                  sx: datePickerSx,
+                },
+              }}
             />
           </div>
 
@@ -487,10 +499,11 @@ export default function AccountReports() {
           <div className="lg:col-span-2">
             <button
               onClick={handleApplyFilters}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-sm transition shadow-sm h-10"
+              disabled={isFetchingAccounts}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded-lg font-semibold text-sm transition shadow-sm h-10 cursor-pointer"
             >
               <Search size={16} />
-              Search
+              {isFetchingAccounts ? 'Loading...' : 'Search'}
             </button>
           </div>
 
@@ -498,7 +511,7 @@ export default function AccountReports() {
           <div className="relative lg:col-span-1">
             <button
               onClick={() => setIsExportOpen(!isExportOpen)}
-              className="w-full flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition shadow-sm h-10"
+              className="w-full flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition shadow-sm h-10 cursor-pointer"
               title="Download / Export"
             >
               <Download size={18} />
@@ -511,14 +524,13 @@ export default function AccountReports() {
                   onClick={() => setIsExportOpen(false)}
                 />
                 <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-40">
-                  
                   {/* Print / PDF */}
                   <button
                     onClick={() => {
                       setIsExportOpen(false);
                       handlePrint();
                     }}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left"
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <Printer size={16} className="text-slate-500" />
                     Print / PDF
@@ -530,7 +542,7 @@ export default function AccountReports() {
                       setIsExportOpen(false);
                       handleExportExcel();
                     }}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left"
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <FileSpreadsheet size={16} className="text-emerald-600" />
                     Excel (CSV)
@@ -542,125 +554,169 @@ export default function AccountReports() {
                       setIsExportOpen(false);
                       handleExportWord();
                     }}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left"
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <FileText size={16} className="text-indigo-600" />
                     Word (DOC)
                   </button>
-
                 </div>
               </>
             )}
           </div>
-
         </div>
       </div>
 
       {/* Table Section */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap md:whitespace-normal">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('accountNo')}>
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden print:border-0 print:shadow-none">
+        <div 
+          ref={containerRef}
+          onScroll={handleScroll}
+          className="overflow-auto max-h-[600px] print:max-h-none print:overflow-visible"
+        >
+          <table className="w-full text-left border-collapse whitespace-nowrap md:whitespace-normal print:w-full print:border-collapse">
+            <thead className="sticky top-0 bg-slate-50 z-10 shadow-xs print:static print:bg-white">
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider print:bg-white">
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('accountNo')}>
                   <div className="flex items-center gap-1">
-                    Account No <ArrowUpDown size={12} className="no-print" />
+                    Account No <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
                 
-                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('customerCode')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('customerCode')}>
                   <div className="flex items-center gap-1">
-                    Customer ID <ArrowUpDown size={12} className="no-print" />
+                    Customer ID <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('customerName')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 print:border print:border-slate-300 print:p-1.5 print:text-[11px] whitespace-normal min-w-[120px]" onClick={() => handleSort('customerName')}>
                   <div className="flex items-center gap-1">
-                    Customer Name <ArrowUpDown size={12} className="no-print" />
+                    Customer Name <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('lineNumber')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('lineNumber')}>
                   <div className="flex items-center gap-1">
-                    Line No <ArrowUpDown size={12} className="no-print" />
+                    Line No <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100" onClick={() => handleSort('openDate')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('openDate')}>
                   <div className="flex items-center gap-1">
-                    Open Date <ArrowUpDown size={12} className="no-print" />
+                    Open Date <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('loanAmount')}>
+                {showClosedDateColumn && (
+                  <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('closedDate')}>
+                    <div className="flex items-center gap-1">
+                      Closed Date <ArrowUpDown size={12} className="print:hidden" />
+                    </div>
+                  </th>
+                )}
+
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 text-right print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('loanAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Loan Amount <ArrowUpDown size={12} className="no-print" />
+                    Loan Amount <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('interestAmount')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 text-right print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('interestAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Interest <ArrowUpDown size={12} className="no-print" />
+                    Interest <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('processingAmount')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 text-right print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('processingAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Processing <ArrowUpDown size={12} className="no-print" />
+                    Processing <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-center" onClick={() => handleSort('noOfDue')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 text-center print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('noOfDue')}>
                   <div className="flex items-center gap-1 justify-center">
-                    Dues <ArrowUpDown size={12} className="no-print" />
+                    Dues <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4 cursor-pointer hover:bg-slate-100 text-right" onClick={() => handleSort('dueAmount')}>
+                <th className="px-2.5 py-3 cursor-pointer hover:bg-slate-100 text-right print:border print:border-slate-300 print:p-1.5 print:text-[11px]" onClick={() => handleSort('dueAmount')}>
                   <div className="flex items-center gap-1 justify-end">
-                    Due Amount <ArrowUpDown size={12} className="no-print" />
+                    Due Amount <ArrowUpDown size={12} className="print:hidden" />
                   </div>
                 </th>
 
-                <th className="p-4">Status</th>
+                <th className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
-              {processedData.length > 0 ? (
-                processedData.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/50 transition">
-                    <td className="p-4 font-mono font-bold text-slate-900">{item.accountNo}</td>
-                    <td className="p-4 font-semibold text-blue-600">{item.customerCode}</td>
-                    <td className="p-4">{item.customer?.name}</td>
-                    <td className="p-4 text-center font-medium">Line {item.lineNumber}</td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2 text-slate-600">
-                        {new Date(item.openDate).toLocaleDateString('en-GB')}
-                      </div>
-                    </td>
-                    <td className="p-4 text-right font-semibold text-slate-800">
-                      ₹{item.loanAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="p-4 text-right font-medium text-amber-600">
-                      ₹{item.interestAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="p-4 text-right font-medium text-indigo-600">
-                      ₹{item.processingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="p-4 text-center font-medium text-slate-500">{item.noOfDue}</td>
-                    <td className="p-4 text-right font-bold text-green-700">
-                      ₹{item.dueAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${item.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
-                        {item.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
+              {isFetchingAccounts ? (
+                <tr>
+                  <td colSpan={showClosedDateColumn ? 12 : 11} className="p-12 text-center text-slate-400 print:hidden">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-3"></div>
+                    <p className="text-sm text-slate-600 font-medium">Fetching accounts...</p>
+                  </td>
+                </tr>
+              ) : !hasSearched ? (
+                <tr>
+                  <td colSpan={showClosedDateColumn ? 12 : 11} className="p-12 text-center text-slate-400 print:hidden">
+                    <Search className="mx-auto mb-2 text-slate-300 animate-pulse" size={32} />
+                    <p className="font-semibold text-slate-700">Ready to Search Accounts</p>
+                    <p className="text-xs text-slate-400 mt-1">Select filters above and click Search to load data.</p>
+                  </td>
+                </tr>
+              ) : visibleData.length > 0 ? (
+                <>
+                  {topSpacerHeight > 0 && (
+                    <tr style={{ height: `${topSpacerHeight}px` }}>
+                      <td colSpan={showClosedDateColumn ? 12 : 11} className="p-0 border-0" />
+                    </tr>
+                  )}
+                  {visibleData.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50/50 transition print:break-inside-avoid text-xs md:text-sm">
+                      <td className="px-2.5 py-3 font-mono font-bold text-slate-900 print:border print:border-slate-300 print:p-1.5 print:text-[11px]">{item.accountNo}</td>
+                      <td className="px-2.5 py-3 font-semibold text-blue-600 print:border print:border-slate-300 print:p-1.5 print:text-[11px]">{item.customerCode}</td>
+                      <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px] whitespace-normal max-w-[150px] break-words">{item.customer?.name}</td>
+                      <td className="px-2.5 py-3 text-center font-medium print:border print:border-slate-300 print:p-1.5 print:text-[11px]">Line {item.lineNumber}</td>
+                      <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]">
+                        <div className="flex items-center gap-2 text-slate-600 print:text-black font-semibold">
+                          {dayjs(item.openDate).format('DD/MM/YYYY')}
+                        </div>
+                      </td>
+                      {showClosedDateColumn && (
+                        <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]">
+                          <div className="flex items-center gap-2 text-slate-600 print:text-black">
+                            {item.closedDate ? dayjs(item.closedDate).format('DD/MM/YYYY') : '-'}
+                          </div>
+                        </td>
+                      )}
+                      <td className="px-2.5 py-3 text-right font-semibold text-slate-800 print:border print:border-slate-300 print:p-1.5 print:text-[11px]">
+                        ₹{item.loanAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-2.5 py-3 text-right font-medium text-amber-600 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">
+                        ₹{item.interestAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-2.5 py-3 text-right font-medium text-indigo-600 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">
+                        ₹{item.processingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-2.5 py-3 text-center font-medium text-slate-500 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">{item.noOfDue}</td>
+                      <td className="px-2.5 py-3 text-right font-bold text-green-700 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">
+                        ₹{item.dueAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold print:text-black print:border-0 print:p-0 ${item.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {bottomSpacerHeight > 0 && (
+                    <tr style={{ height: `${bottomSpacerHeight}px` }}>
+                      <td colSpan={showClosedDateColumn ? 12 : 11} className="p-0 border-0" />
+                    </tr>
+                  )}
+                </>
               ) : (
                 <tr>
-                  <td colSpan={11} className="p-8 text-center text-slate-400">
+                  <td colSpan={showClosedDateColumn ? 12 : 11} className="p-8 text-center text-slate-400 print:border-0">
                     <BookOpen className="mx-auto mb-2 text-slate-300" size={32} />
                     No matching records found. Modify filters and click Search.
                   </td>
@@ -668,18 +724,17 @@ export default function AccountReports() {
               )}
             </tbody>
             {processedData.length > 0 && (
-              <tfoot className="bg-slate-100 font-bold text-slate-800 border-t border-slate-200">
+              <tfoot className="bg-slate-100 font-bold text-slate-800 border-t border-slate-200 sticky bottom-0 z-10 print:static print:bg-slate-50 text-xs md:text-sm">
                 <tr>
-                  <td className="p-4" colSpan={5}>
+                  <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" colSpan={showClosedDateColumn ? 6 : 5}>
                     <div className="flex items-center gap-3 text-slate-700 font-medium">
                       <span>Total ({processedData.length} Records)</span>
-                   
                     </div>
                   </td>
-                  <td className="p-4 text-right">₹{totals.totalLoan.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                  <td className="p-4 text-right text-amber-700">₹{totals.totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                  <td className="p-4 text-right text-indigo-700">₹{totals.totalProcessing.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                  <td className="p-4" colSpan={3}></td>
+                  <td className="px-2.5 py-3 text-right print:border print:border-slate-300 print:p-1.5 print:text-[11px]">₹{totals.totalLoan.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td className="px-2.5 py-3 text-right text-amber-700 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">₹{totals.totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td className="px-2.5 py-3 text-right text-indigo-700 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">₹{totals.totalProcessing.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" colSpan={3}></td>
                 </tr>
               </tfoot>
             )}
@@ -688,5 +743,6 @@ export default function AccountReports() {
       </div>
 
     </div>
+    </LocalizationProvider>
   );
 }
