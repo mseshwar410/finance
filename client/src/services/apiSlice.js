@@ -65,7 +65,7 @@ const customBaseQuery = async (args, api, extraOptions) => {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: customBaseQuery,
-  tagTypes: ['Address', 'Line', 'Client', 'ClientStats', 'LoanAccount'],
+  tagTypes: ['Address', 'Line', 'Client', 'ClientStats', 'LoanAccount', 'ExpenseMaster', 'CashInHand', 'User'],
   endpoints: (builder) => ({
     // Auth endpoints
     login: builder.mutation({
@@ -183,11 +183,13 @@ export const apiSlice = createApi({
       keepUnusedDataFor: 0,
     }),
     getAccounts: builder.query({
-      query: ({ status, lineNumber } = {}) => {
+      query: ({ status, lineNumber, fromDate, toDate } = {}) => {
         let url = '/accounts';
         const params = [];
         if (status) params.push(`status=${status}`);
         if (lineNumber) params.push(`lineNumber=${lineNumber}`);
+        if (fromDate) params.push(`fromDate=${fromDate}`);
+        if (toDate) params.push(`toDate=${toDate}`);
         if (params.length > 0) {
           url += `?${params.join('&')}`;
         }
@@ -228,9 +230,10 @@ export const apiSlice = createApi({
       invalidatesTags: ['LoanAccount'],
     }),
     closeLoanAccount: builder.mutation({
-      query: (id) => ({
+      query: ({ id, ...body }) => ({
         url: `/accounts/${id}/close`,
         method: 'PATCH',
+        body,
       }),
       invalidatesTags: ['LoanAccount'],
     }),
@@ -259,6 +262,85 @@ export const apiSlice = createApi({
         body,
       }),
       invalidatesTags: ['LoanAccount'],
+    }),
+    // Expense Master endpoints
+    getExpenseMasters: builder.query({
+      query: () => '/expense-masters',
+      providesTags: ['ExpenseMaster'],
+    }),
+    createExpenseMaster: builder.mutation({
+      query: (body) => ({
+        url: '/expense-masters',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ExpenseMaster'],
+    }),
+    updateExpenseMaster: builder.mutation({
+      query: ({ id, body }) => ({
+        url: `/expense-masters/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['ExpenseMaster'],
+    }),
+    getCashInHand: builder.query({
+      query: ({ lineNumber, date }) => `/cash-in-hand?lineNumber=${lineNumber}&date=${date}`,
+      providesTags: (result, error, { lineNumber, date }) => [{ type: 'CashInHand', id: `${lineNumber}_${date}` }],
+    }),
+    saveCashInHand: builder.mutation({
+      query: (body) => ({
+        url: '/cash-in-hand',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, body) => ['CashInHand', { type: 'CashInHand', id: `${body.lineNumber}_${body.date}` }],
+    }),
+    getUsers: builder.query({
+      query: () => '/users',
+      providesTags: ['User'],
+    }),
+    createUser: builder.mutation({
+      query: (body) => ({
+        url: '/users',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['User'],
+    }),
+    changePassword: builder.mutation({
+      query: ({ id, password }) => ({
+        url: `/users/${id}/password`,
+        method: 'PATCH',
+        body: { password },
+      }),
+      invalidatesTags: ['User'],
+    }),
+    updateUserRole: builder.mutation({
+      query: ({ id, roleId }) => ({
+        url: `/users/${id}/role`,
+        method: 'PATCH',
+        body: { roleId },
+      }),
+      invalidatesTags: ['User'],
+    }),
+    toggleUserStatus: builder.mutation({
+      query: ({ id, status }) => ({
+        url: `/users/${id}/status`,
+        method: 'PATCH',
+        body: { status },
+      }),
+      invalidatesTags: ['User'],
+    }),
+    deleteUser: builder.mutation({
+      query: (id) => ({
+        url: `/users/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['User'],
+    }),
+    getRoles: builder.query({
+      query: () => '/roles?limit=100',
     }),
   }),
 });
@@ -304,4 +386,18 @@ export const {
   useLazyGetNextAccountNumberQuery,
   useGetCollectionOrderQuery,
   useLazyGetCollectionOrderQuery,
+  useGetExpenseMastersQuery,
+  useLazyGetExpenseMastersQuery,
+  useCreateExpenseMasterMutation,
+  useUpdateExpenseMasterMutation,
+  useGetCashInHandQuery,
+  useLazyGetCashInHandQuery,
+  useSaveCashInHandMutation,
+  useGetUsersQuery,
+  useCreateUserMutation,
+  useChangePasswordMutation,
+  useUpdateUserRoleMutation,
+  useToggleUserStatusMutation,
+  useDeleteUserMutation,
+  useGetRolesQuery,
 } = apiSlice;

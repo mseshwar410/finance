@@ -57,12 +57,15 @@ model SuperAdmin {
   id       Int     @id @default(autoincrement())
   name     String
   email    String  @unique
-  phone    String? @unique
+  phone    String? @unique @map("mobilenumber")
   password String
-  roleId   String?
+  status   Status  @default(ACTIVE)
+  roleId   String? @map("roleid")
+  clientId Int?    @map("orgazation_id")
 
   role    Role?    @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  clients Client[]
+  client  Client?  @relation("ClientToUsers", fields: [clientId], references: [id], onDelete: Cascade)
+  clients Client[] @relation("ClientSuperAdmin")
 
   createdCustomers    Customer[]    @relation("CustomerCreatedBy")
   updatedCustomers    Customer[]    @relation("CustomerUpdatedBy")
@@ -72,15 +75,19 @@ model SuperAdmin {
   updatedCollections  Collection[]  @relation("CollectionUpdatedBy")
   createdLines        Line[]        @relation("LineCreatedBy")
   updatedLines        Line[]        @relation("LineUpdatedBy")
+  createdCashInHands  CashInHand[]  @relation("CashInHandCreatedBy")
+  updatedCashInHands  CashInHand[]  @relation("CashInHandUpdatedBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@map("organztion_users")
 }
 
 model Client {
   id           Int        @id @default(autoincrement())
-  superAdminId Int
-  superAdmin   SuperAdmin @relation(fields: [superAdminId], references: [id])
+  superAdminId Int        @map("super_admin_id")
+  superAdmin   SuperAdmin @relation("ClientSuperAdmin", fields: [superAdminId], references: [id])
   roleId       String?
   role         Role?      @relation(fields: [roleId], references: [id], onDelete: SetNull)
 
@@ -91,15 +98,21 @@ model Client {
   uniqueCode String @unique // Example: RVE
   status     Status @default(ACTIVE)
 
+  users        SuperAdmin[] @relation("ClientToUsers")
+
   customers    Customer[]
   subscription Subscription?
   lines        Line[]
   loanAccounts LoanAccount[]
   collections  Collection[]
+  expenseMasters ExpenseMaster[]
+  cashInHands  CashInHand[]
   deletedAt    DateTime? // Added for soft delete
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@map("organztion")
 }
 
 model Customer {
@@ -231,11 +244,16 @@ model LoanAccount {
   processingAmount     Float
   noOfDue              Int
   dueAmount            Float
+  overDueDays          Int          @default(100)
   previousCustomerAcNo String?
-  collectionOrderNo    String?
   collectionOrder      Int          @default(0) @map("collection_order")
   status               LoanStatus   @default(ACTIVE)
   closedDate           DateTime?
+  noOfDays             Int?
+  discount             Float?
+  penalty              Float?
+  paidAmount           Float        @default(0)
+  balanceAmount        Float        @default(0)
   loanType             String?      @db.VarChar(50) // Daily, Weekly, Monthly
   weeklyDay            String?      @db.VarChar(50) // Sunday, Monday, etc.
 
@@ -312,3 +330,48 @@ model LoanRenewalHistory {
 
   @@map("loan_renewal_history")
 }
+
+model ExpenseMaster {
+  id          Int      @id @default(autoincrement())
+  clientId    Int
+  client      Client   @relation(fields: [clientId], references: [id])
+  lineNumber  Int
+  expenseName String   @db.VarChar(150)
+  status      Status   @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("expense_masters")
+}
+
+model CashInHand {
+  id          Int      @id @default(autoincrement())
+  clientId    Int
+  client      Client   @relation(fields: [clientId], references: [id])
+  lineNumber  Int
+
+  c2000       Int      @default(0)
+  c500        Int      @default(0)
+  c200        Int      @default(0)
+  c100        Int      @default(0)
+  c50         Int      @default(0)
+  c20         Int      @default(0)
+  c10         Int      @default(0)
+  bankAmount  Float    @default(0)
+  c1          Int      @default(0)
+  totalAmount Float    @default(0)
+  date        DateTime
+
+
+  createdByUser SuperAdmin? @relation("CashInHandCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser SuperAdmin? @relation("CashInHandUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  createdBy     Int?
+  updatedBy     Int?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([clientId, lineNumber, date])
+  @@map("cash_in_hand")
+}
+

@@ -56,7 +56,18 @@ body {
 }
 
 /* Smooth Transitions for Theme Switching */
-* {
+body,
+header,
+aside,
+main,
+footer,
+nav,
+button,
+input,
+select,
+textarea,
+.card,
+a {
   transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
@@ -142,8 +153,13 @@ body {
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideUp {
@@ -151,6 +167,7 @@ body {
     opacity: 0;
     transform: translateY(20px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -162,13 +179,16 @@ body {
     opacity: 0;
     transform: scale(0.3);
   }
+
   50% {
     opacity: 1;
     transform: scale(1.05);
   }
+
   70% {
     transform: scale(0.9);
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
@@ -180,6 +200,7 @@ body {
     opacity: 0;
     transform: scale(0.95);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -195,8 +216,13 @@ body {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* Button Styles */
@@ -282,7 +308,9 @@ body {
   text-wrap: balance;
 }
 
-.prose-custom h1, .prose-custom h2, .prose-custom h3 {
+.prose-custom h1,
+.prose-custom h2,
+.prose-custom h3 {
   color: var(--text-primary);
 }
 

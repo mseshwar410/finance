@@ -30,7 +30,12 @@ export class RoleService {
     async listRoles(dto: ListRolesDto) {
         const { searchTerm, sortBy, sortOrder, page, limit, includePermissions = false } = dto;
 
-        const where: Prisma.RoleWhereInput = searchTerm ? { name: { contains: searchTerm } } : {};
+        const where: Prisma.RoleWhereInput = {
+            code: {
+                not: 'SUPER_ADMIN'
+            },
+            ...(searchTerm ? { name: { contains: searchTerm } } : {})
+        };
 
         const [items, total] = await Promise.all([
             this.prisma.role.findMany({

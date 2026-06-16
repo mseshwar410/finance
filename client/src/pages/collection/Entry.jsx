@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -19,7 +18,9 @@ import {
   Activity,
   TrendingUp,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ChevronDown,
+  User
 } from 'lucide-react';
 import {
   useLazySearchAccountByNumberQuery,
@@ -41,7 +42,6 @@ import { LineSelect } from '~components/forms';
 dayjs.extend(customParseFormat);
 
 export default function CollectionEntry() {
-  const navigate = useNavigate();
   const [triggerSearch, { isFetching: isSearching }] = useLazySearchAccountByNumberQuery();
   const { data: dbLines } = useGetLinesQuery();
 
@@ -136,11 +136,17 @@ export default function CollectionEntry() {
       );
       if (match) {
         setCollectedAmount(Number(match.collectedAmount).toFixed(2));
+        setCollectionAmount(String(match.collectedAmount));
+        setPaymentMode(match.paymentMode || 'CASH');
       } else {
         setCollectedAmount('0.00');
+        setCollectionAmount(String(accountDetails.dueAmount));
+        setPaymentMode('CASH');
       }
     } else {
       setCollectedAmount('0.00');
+      setCollectionAmount('');
+      setPaymentMode('CASH');
     }
   }, [curColList, accountDetails]);
 
@@ -344,7 +350,7 @@ export default function CollectionEntry() {
     : 0;
 
   const paidAmountVal = accountDetails?.paidAmount ?? 0;
-  const balanceVal = accountDetails ? totalLoan - paidAmountVal : 0;
+  const balanceVal = accountDetails?.balanceAmount ?? 0;
 
   // close date: openDate + noOfDue days
   const closeDateStr = accountDetails?.openDate
@@ -358,7 +364,7 @@ export default function CollectionEntry() {
           {/* ── Body ── */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             {/* Sub-header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50/60">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50/60 flex-wrap gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="bg-gradient-to-r from-emerald-500 to-teal-500 p-2 rounded-xl text-white">
                   <ReceiptText size={16} />
@@ -368,12 +374,35 @@ export default function CollectionEntry() {
                   <p className="text-slate-400 text-xs">Search account to load loan details</p>
                 </div>
               </div>
-              {accountDetails && (
-                <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
-                  <Activity size={12} />
-                  Account Loaded
-                </span>
-              )}
+
+              <div className="flex items-center gap-2 flex-wrap">
+        
+                <button
+                  type="button"
+                  onClick={handleOpenHistory}
+                  disabled={!accountDetails}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs border ${
+                    accountDetails
+                      ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 shadow-md shadow-amber-600/20 cursor-pointer'
+                      : 'bg-slate-100 text-slate-400 border-slate-200 opacity-50 cursor-not-allowed'
+                  }`}
+                >
+                  <ReceiptText size={14} />
+                  Pay Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCurColPanel(!showCurColPanel)}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border ${
+                    showCurColPanel
+                      ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-100/70'
+                  }`}
+                >
+                  <Banknote size={14} />
+                  Cur Col
+                </button>
+              </div>
             </div>
 
             <div className="p-4 sm:p-5">
@@ -386,7 +415,7 @@ export default function CollectionEntry() {
                       Collection Input
                     </h3>
                     
-                    <div className="space-y-3 mt-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5 mt-3 max-w-2xl">
                       {/* Line No */}
                       <FieldWrapper label="Line No" icon={Hash} required error={errors.lineNo}>
                         <LineSelect
@@ -478,18 +507,38 @@ export default function CollectionEntry() {
 
                       {/* Payment Mode */}
                       <FieldWrapper label="Payment Mode" icon={CreditCard} required error={errors.paymentMode}>
-                        <select
-                          value={paymentMode}
-                          onChange={(e) => {
-                            setPaymentMode(e.target.value);
-                            setErrors((p) => ({ ...p, paymentMode: undefined }));
-                          }}
-                          className={inputClass(errors.paymentMode)}
-                        >
-                          <option value="CASH">CASH</option>
-                          <option value="UPI">UPI</option>
-                          <option value="BANK">BANK</option>
-                        </select>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaymentMode('CASH');
+                              setErrors((p) => ({ ...p, paymentMode: undefined }));
+                            }}
+                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
+                              paymentMode === 'CASH'
+                                ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
+                            }`}
+                          >
+                            <Wallet size={14} />
+                            CASH
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaymentMode('UPI');
+                              setErrors((p) => ({ ...p, paymentMode: undefined }));
+                            }}
+                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
+                              paymentMode === 'UPI'
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
+                            }`}
+                          >
+                            <CreditCard size={14} />
+                            UPI
+                          </button>
+                        </div>
                       </FieldWrapper>
 
                       {/* Collected Amount (Read-only status for that date) */}
@@ -508,19 +557,105 @@ export default function CollectionEntry() {
                           )}
                         </div>
                       </FieldWrapper>
+                    </div>
 
-                     
+                    {accountDetails && (
+                      <div className="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 mt-4 max-w-2xl h-[180px] animate-in fade-in duration-200">
+                        <div className="flex gap-4 items-start h-full">
+                          {/* Left Side: Details */}
+                          <div className="flex-1 flex flex-col justify-between h-full">
+                            <div>
+                              <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5 border-b border-emerald-100/60 pb-1.5 mb-2 flex-none">
+                                <User size={13} className="text-emerald-600" /> Customer Info
+                              </p>
+                              
+                              <div className="space-y-1.5 text-xs">
+                                {accountDetails.customerName && (
+                                  <div className="flex items-start">
+                                    <span className="w-20 font-semibold text-slate-500 flex-none">Name:</span>
+                                    <span className="flex-1 font-bold text-slate-800 truncate">{accountDetails.customerName}</span>
+                                  </div>
+                                )}
+                                {accountDetails.customerCode && (
+                                  <div className="flex items-start">
+                                    <span className="w-20 font-semibold text-slate-500 flex-none">ID:</span>
+                                    <span className="flex-1 font-semibold text-emerald-800">{accountDetails.customerCode}</span>
+                                  </div>
+                                )}
+                                {accountDetails.phone && (
+                                  <div className="flex items-start">
+                                    <span className="w-20 font-semibold text-slate-500 flex-none">Mobile:</span>
+                                    <span className="flex-1 font-semibold text-slate-700">{accountDetails.phone}</span>
+                                  </div>
+                                )}
+                                {accountDetails.guarantorCode && (
+                                  <div className="flex items-start">
+                                    <span className="w-20 font-semibold text-slate-500 flex-none">Guarantor:</span>
+                                    <span className="flex-1 font-semibold text-slate-700">{accountDetails.guarantorCode}</span>
+                                  </div>
+                                )}
+                                {accountDetails.address && (
+                                  <div className="flex items-start">
+                                    <span className="w-20 font-semibold text-slate-500 flex-none">Address:</span>
+                                    <span className="flex-1 font-medium text-slate-600 leading-normal max-h-[36px] overflow-y-auto pr-1 scrollbar-thin">{accountDetails.address}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Right Side: Future Photo Box */}
+                          <div className="w-24 h-28 flex-none bg-slate-100 border border-slate-200 rounded-xl flex flex-col items-center justify-center text-slate-400 gap-1 shadow-xs select-none self-center">
+                            <User size={24} className="text-slate-300" />
+                            <span className="text-[9px] font-bold uppercase tracking-wider">No Photo</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── Action Buttons ── */}
+                  <div className="mt-6 border-t border-slate-100 pt-4 flex justify-between items-center gap-4 max-w-2xl">
+                    {/* Prev/Next buttons on the left */}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handlePrev}
+                        disabled={!accountDetails || currentIdx <= 0}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <ChevronLeft size={14} />
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNext}
+                        disabled={!accountDetails || currentIdx === -1 || currentIdx >= activeAccounts.length - 1}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        Next
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        ref={saveBtnRef}
+                        type="button"
+                        onClick={handleSave}
+                        disabled={isSaving || !accountDetails}
+                        className="flex items-center gap-2 px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
+                      >
+                        <Save size={16} />
+                        {isSaving ? 'Saving...' : 'Save'}
+                      </button>
                     </div>
                   </div>
                 </div>
 
                 {/* ── COLUMN 2: Loan Detail Summary (spans 3 columns if panel open, otherwise 5) ── */}
                 <div className={`${showCurColPanel ? 'lg:col-span-3' : 'lg:col-span-5'} space-y-3 flex flex-col transition-all duration-300`}>
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 border-b border-slate-100 pb-1.5">
-                      Loan Summary
-                    </h3>
-                  </div>
+                
                   <div className="flex-1 mt-3">
                     <LoanSummary
                       accountDetails={accountDetails}
@@ -549,64 +684,7 @@ export default function CollectionEntry() {
                 )}
               </div>
 
-              {/* ── Action Buttons ── */}
-              <div className="mt-6 border-t border-slate-100 pt-4 flex justify-between items-center flex-wrap gap-4">
-                {/* Prev/Next buttons on the left */}
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={handlePrev}
-                    disabled={!accountDetails || currentIdx <= 0}
-                    className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    <ChevronLeft size={14} />
-                    Prev
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    disabled={!accountDetails || currentIdx === -1 || currentIdx >= activeAccounts.length - 1}
-                    className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    Next
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
 
-                <div className="flex gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={handleOpenHistory}
-                    disabled={!accountDetails}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    <ReceiptText size={16} />
-                    Pay Details
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowCurColPanel(!showCurColPanel)}
-                    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all text-sm cursor-pointer border ${
-                      showCurColPanel
-                        ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/25'
-                        : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
-                    }`}
-                  >
-                    <Banknote size={16} />
-                    Cur Col
-                  </button>
-                  <button
-                    ref={saveBtnRef}
-                    type="button"
-                    onClick={handleSave}
-                    disabled={isSaving || !accountDetails}
-                    className="flex items-center gap-2 px-7 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
-                  >
-                    <Save size={16} />
-                    {isSaving ? 'Saving...' : 'Save'}
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
         </div>

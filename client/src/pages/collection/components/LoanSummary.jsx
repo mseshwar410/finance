@@ -1,32 +1,20 @@
 import React from 'react';
-import { User, Search, Clock } from 'lucide-react';
+import { Search, Clock } from 'lucide-react';
 import { InfoRow } from './Shared';
 
-const getDurationString = (openDateStr) => {
-  if (!openDateStr) return '';
-  const openDate = new Date(openDateStr);
-  const currentDate = new Date();
+const getDurationString = (noOfDays) => {
+  if (noOfDays === undefined || noOfDays === null) return '';
+  const diffDays = Math.max(0, noOfDays);
+  const diffWeeks = Math.floor(diffDays / 7);
+  const finalMonths = Math.floor(diffDays / 30);
   
-  const openTime = new Date(openDate.getFullYear(), openDate.getMonth(), openDate.getDate()).getTime();
-  const currentTime = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate()).getTime();
-  
-  const diffTime = currentTime - openTime;
-  const diffDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
-  
-  const diffWeeks = Math.max(0, Math.floor(diffDays / 7));
-  
-  let diffMonths = (currentDate.getFullYear() - openDate.getFullYear()) * 12 + (currentDate.getMonth() - openDate.getMonth());
-  if (currentDate.getDate() < openDate.getDate()) {
-    diffMonths--;
-  }
-  const finalMonths = Math.max(0, diffMonths);
-  
-  const daysStr = `${diffDays} ${diffDays === 1 ? 'DAY' : 'DAYS'}`;
-  const weeksStr = `${diffWeeks} ${diffWeeks === 1 ? 'WEEK' : 'WEEKS'}`;
-  const monthsStr = `${finalMonths} ${finalMonths === 1 ? 'MONTH' : 'MONTHS'}`;
+  const daysStr = `${diffDays}D`;
+  const weeksStr = `${diffWeeks}W`;
+  const monthsStr = `${finalMonths}M`;
   
   return `${daysStr} / ${weeksStr} / ${monthsStr}`;
 };
+
 
 export default function LoanSummary({
   accountDetails,
@@ -39,7 +27,7 @@ export default function LoanSummary({
 }) {
   if (!accountDetails) {
     return (
-      <div className="flex flex-col items-center justify-center h-80 rounded-xl border-2 border-dashed border-slate-200 text-center p-5">
+      <div className="flex flex-col items-center justify-center h-full min-h-[320px] rounded-xl border-2 border-dashed border-slate-200 text-center p-5">
         <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-3">
           <Search className="text-slate-400" size={22} />
         </div>
@@ -51,12 +39,28 @@ export default function LoanSummary({
     );
   }
 
+  const noOfDays = accountDetails?.noOfDays ?? 0;
+  const overDueDays = accountDetails?.overDueDays ?? 100;
+  const isOverdue = noOfDays > overDueDays;
+
+  const containerBgClass = isOverdue
+    ? 'bg-red-50/70 border-red-200'
+    : 'bg-emerald-50/40 border-emerald-200/50';
+
+  const borderClass = isOverdue
+    ? 'border-red-100'
+    : 'border-emerald-100/50';
+
+  const badgeClass = isOverdue
+    ? 'bg-red-100 text-red-800 border-red-200'
+    : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+
   return (
     <div className="space-y-2.5">
       {/* Detail grid */}
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-0.5">
+      <div className={`border rounded-xl p-3.5 space-y-0.5 transition-colors duration-300 ${containerBgClass}`}>
         {/* Key Amounts Summary Row */}
-        <div className="grid grid-cols-3 gap-2 py-2 border-b border-slate-200 text-center mb-2.5">
+        <div className={`grid grid-cols-3 gap-2 py-2 border-b text-center mb-2.5 ${isOverdue ? 'border-red-200' : 'border-emerald-200/50'}`}>
           <div>
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Total Loan</p>
             <p className="text-base font-extrabold text-slate-800 mt-0.5">₹{fmt(totalLoan)}</p>
@@ -81,7 +85,7 @@ export default function LoanSummary({
         )}
 
         {/* Dates row */}
-        <div className="grid grid-cols-2 gap-4 py-2 border-b border-slate-100">
+        <div className={`grid grid-cols-2 gap-4 py-2 border-b ${borderClass}`}>
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Open Date</p>
             <p className="text-sm font-bold text-slate-800 mt-0.5">{formatDate(accountDetails.openDate)}</p>
@@ -93,7 +97,7 @@ export default function LoanSummary({
         </div>
 
         {/* Dues Paid row */}
-        <div className="py-2 border-b border-slate-100">
+        <div className={`py-2 border-b ${borderClass}`}>
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">No of Dues Paid</p>
           <div className="flex items-center gap-3">
             <div className="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden">
@@ -115,33 +119,18 @@ export default function LoanSummary({
 
         {/* Duration / Age since Open Date */}
         {accountDetails.openDate && (
-          <div className="py-2 border-b border-slate-100 flex items-center justify-between">
+          <div className={`py-2 border-b ${borderClass} flex items-center justify-between`}>
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
               Duration (Age)
             </span>
-            <div className="flex items-center gap-1.5 bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg border border-blue-100 text-xs font-bold font-mono shadow-xs">
-              <Clock size={12} className="text-blue-500" />
-              <span>{getDurationString(accountDetails.openDate)}</span>
+            <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold font-mono shadow-xs transition-colors duration-300 ${badgeClass}`}>
+              <Clock size={12} className={isOverdue ? 'text-red-500' : 'text-emerald-500'} />
+              <span>{getDurationString(accountDetails.noOfDays)}</span>
             </div>
           </div>
         )}
 
    
-      </div>
-
-      {/* Customer Info */}
-      <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-        <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5 mb-1.5">
-          <User size={12} /> Customer
-        </p>
-        <p className="font-bold text-slate-800 text-sm">{accountDetails.customerName}</p>
-        <p className="text-xs font-semibold text-emerald-800 mt-0.5">Customer ID: {accountDetails.customerCode}</p>
-        {accountDetails.phone && (
-          <p className="text-xs text-slate-500 mt-0.5">{accountDetails.phone}</p>
-        )}
-        {accountDetails.address && (
-          <p className="text-xs text-slate-600 mt-1">{accountDetails.address}</p>
-        )}
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ export const SaveCollectionDto = z.object({
     collectionDate: z.string().min(1, 'Collection date is required'),
     collectionAmount: z.number().nonnegative('Collection amount must be non-negative'),
     collectedAmount: z.number().nonnegative('Collected amount must be non-negative'),
-    paymentMode: z.enum(['CASH', 'UPI', 'BANK']).default('CASH')
+    paymentMode: z.enum(['CASH', 'UPI']).default('CASH')
 });
 
 export type SaveCollectionDto = z.infer<typeof SaveCollectionDto>;

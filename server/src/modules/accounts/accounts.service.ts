@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 
@@ -7,6 +7,12 @@ export class AccountsService {
     constructor(private readonly prisma: PrismaService) { }
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
+        const user = await this.prisma.superAdmin.findUnique({
+            where: { id: superAdminId }
+        });
+        if (user?.clientId) {
+            return user.clientId;
+        }
         const client = await this.prisma.client.findFirst({
             where: { superAdminId }
         });
@@ -99,6 +105,7 @@ export class AccountsService {
             customerName: account.customer.name,
             address: account.customer.address,
             phone: account.customer.mobileNumber || account.customer.phone,
+            guarantorCode: account.customer.guarantorCode,
             creditLimit: account.customer.creditLimit || 0,
             lineNumber: account.lineNumber,
             loanAmount: account.loanAmount,
@@ -106,18 +113,27 @@ export class AccountsService {
             processingAmount: account.processingAmount,
             noOfDue: account.noOfDue,
             dueAmount: account.dueAmount,
-            collectionOrderNo: account.collectionOrderNo,
             previousCustomerAcNo: account.previousCustomerAcNo,
             paidAmount,
             paidDues,
             status: account.status,
             openDate: account.openDate,
             loanType: account.loanType,
-            weeklyDay: account.weeklyDay
+            weeklyDay: account.weeklyDay,
+            balanceAmount: account.balanceAmount,
+            noOfDays: account.noOfDays ?? 0,
+            overDueDays: account.overDueDays,
+
         };
     }
 
-    async closeAccount(clientId: number, accountId: number, superAdminId?: number) {
+    async closeAccount(
+        clientId: number,
+        accountId: number,
+        superAdminId?: number,
+        discount?: number,
+        penalty?: number
+    ) {
         const account = await this.prisma.loanAccount.findFirst({
             where: {
                 id: accountId,
@@ -130,18 +146,28 @@ export class AccountsService {
             throw new NotFoundException('Active account not found.');
         }
 
+        const closedDate = new Date();
+        const openDate = new Date(account.openDate);
+        const d1 = new Date(openDate.getFullYear(), openDate.getMonth(), openDate.getDate());
+        const d2 = new Date(closedDate.getFullYear(), closedDate.getMonth(), closedDate.getDate());
+        const diffTime = d2.getTime() - d1.getTime();
+        const noOfDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+
         return this.prisma.loanAccount.update({
             where: { id: accountId },
             data: {
                 status: 'CLOSED',
-                closedDate: new Date(),
+                closedDate,
+                noOfDays,
+                discount: discount !== undefined && discount !== null ? discount : null,
+                penalty: penalty !== undefined && penalty !== null ? penalty : null,
                 updatedBy: superAdminId ?? null
             }
         });
     }
 
     async searchDetails(clientId: number, type: string, query: string) {
-        let whereClause: any = { clientId };
+        const whereClause: any = { clientId };
 
         if (type === 'accountNo') {
             whereClause.accountNo = { contains: query };
@@ -149,10 +175,7 @@ export class AccountsService {
             whereClause.customerCode = { contains: query };
         } else if (type === 'mobileNumber') {
             whereClause.customer = {
-                OR: [
-                    { phone: { contains: query } },
-                    { mobileNumber: { contains: query } }
-                ]
+                OR: [{ phone: { contains: query } }, { mobileNumber: { contains: query } }]
             };
         } else {
             throw new BadRequestException('Invalid search type');
@@ -195,6 +218,7 @@ export class AccountsService {
                 closeDate: account?.closedDate,
                 loanType: account.loanType,
                 weeklyDay: account.weeklyDay,
+                noOfDays: account.noOfDays ?? 0,
                 collections: collections.map(c => ({
                     id: c.id,
                     collectionDate: c.collectionDate,
@@ -249,12 +273,16 @@ export class AccountsService {
         if (data.accountType === 'NEW') {
             const prefix = String(data.lineNumber);
             if (!data.enteredAccountNo.startsWith(prefix) || data.enteredAccountNo.length !== prefix.length + 3) {
-                throw new BadRequestException(`For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`);
+                throw new BadRequestException(
+                    `For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`
+                );
             }
             const suffix = data.enteredAccountNo.substring(prefix.length);
-            const suffixVal = parseInt(suffix, 10);
+            const suffixVal = Number.parseInt(suffix, 10);
             if (isNaN(suffixVal) || suffixVal < 1 || suffixVal > 999) {
-                throw new BadRequestException(`For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`);
+                throw new BadRequestException(
+                    `For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`
+                );
             }
             accountNo = data.enteredAccountNo;
         } else {
@@ -266,9 +294,9 @@ export class AccountsService {
         let parsedOpenDate: Date;
         const parts = data.openDate.split('-');
         if (parts.length === 3) {
-            const day = parseInt(parts[0], 10);
-            const month = parseInt(parts[1], 10) - 1;
-            const year = parseInt(parts[2], 10);
+            const day = Number.parseInt(parts[0], 10);
+            const month = Number.parseInt(parts[1], 10) - 1;
+            const year = Number.parseInt(parts[2], 10);
             parsedOpenDate = new Date(year, month, day);
         } else {
             parsedOpenDate = new Date(data.openDate);
@@ -279,66 +307,81 @@ export class AccountsService {
         }
 
         // 5. Use transaction to process renewal and creation
-        return this.prisma.$transaction(async (tx) => {
-            // Check for duplicate active loan accounts
-            const existingActive = await tx.loanAccount.findFirst({
-                where: {
-                    clientId,
-                    accountNo,
-                    status: 'ACTIVE'
-                }
-            });
-
-            if (existingActive) {
-                // If it is a RENEWAL, we can mark the old one as RENEWED, so we don't throw duplicate error
-                if (data.accountType === 'RENEWAL') {
-                    await tx.loanAccount.update({
-                        where: { id: existingActive.id },
-                        data: {
-                            status: 'RENEWED',
-                            updatedBy: superAdminId ?? null
-                        }
-                    });
-                } else {
-                    throw new BadRequestException('Account Number already exists.');
-                }
-            }
-
-            // Determine collection order
-            let targetOrder = 0;
-            if (data.accountType === 'RENEWAL' && existingActive) {
-                targetOrder = existingActive.collectionOrder;
-            } else if (data.collectionOrderNo) {
-                // Find the preceding account by accountNo
-                const precedingAcc = await tx.loanAccount.findFirst({
+        return this.prisma.$transaction(
+            async tx => {
+                // Check for duplicate active loan accounts
+                const existingActive = await tx.loanAccount.findFirst({
                     where: {
                         clientId,
-                        lineNumber: data.lineNumber,
-                        accountNo: data.collectionOrderNo,
+                        accountNo,
                         status: 'ACTIVE'
                     }
                 });
 
-                if (precedingAcc) {
-                    targetOrder = precedingAcc.collectionOrder + 1;
-                    // Increment collectionOrder for all subsequent accounts in this line
-                    await tx.loanAccount.updateMany({
+                if (existingActive) {
+                    // If it is a RENEWAL, we can mark the old one as RENEWED, so we don't throw duplicate error
+                    if (data.accountType === 'RENEWAL') {
+                        await tx.loanAccount.update({
+                            where: { id: existingActive.id },
+                            data: {
+                                status: 'RENEWED',
+                                updatedBy: superAdminId ?? null
+                            }
+                        });
+                    } else {
+                        throw new BadRequestException('Account Number already exists.');
+                    }
+                }
+
+                // Determine collection order
+                let targetOrder = 0;
+                if (data.accountType === 'RENEWAL' && existingActive) {
+                    targetOrder = existingActive.collectionOrder;
+                } else if (data.collectionOrderNo) {
+                    // Find the preceding account by accountNo
+                    const precedingAcc = await tx.loanAccount.findFirst({
                         where: {
                             clientId,
                             lineNumber: data.lineNumber,
-                            status: 'ACTIVE',
-                            collectionOrder: {
-                                gte: targetOrder
-                            }
-                        },
-                        data: {
-                            collectionOrder: {
-                                increment: 1
-                            }
+                            accountNo: data.collectionOrderNo,
+                            status: 'ACTIVE'
                         }
                     });
+
+                    if (precedingAcc) {
+                        targetOrder = precedingAcc.collectionOrder + 1;
+                        // Increment collectionOrder for all subsequent accounts in this line
+                        await tx.loanAccount.updateMany({
+                            where: {
+                                clientId,
+                                lineNumber: data.lineNumber,
+                                status: 'ACTIVE',
+                                collectionOrder: {
+                                    gte: targetOrder
+                                }
+                            },
+                            data: {
+                                collectionOrder: {
+                                    increment: 1
+                                }
+                            }
+                        });
+                    } else {
+                        // Preceding account not found, put it at the end
+                        const maxAcc = await tx.loanAccount.findFirst({
+                            where: {
+                                clientId,
+                                lineNumber: data.lineNumber,
+                                status: 'ACTIVE'
+                            },
+                            orderBy: {
+                                collectionOrder: 'desc'
+                            }
+                        });
+                        targetOrder = maxAcc ? maxAcc.collectionOrder + 1 : 0;
+                    }
                 } else {
-                    // Preceding account not found, put it at the end
+                    // Put it at the end
                     const maxAcc = await tx.loanAccount.findFirst({
                         where: {
                             clientId,
@@ -351,64 +394,54 @@ export class AccountsService {
                     });
                     targetOrder = maxAcc ? maxAcc.collectionOrder + 1 : 0;
                 }
-            } else {
-                // Put it at the end
-                const maxAcc = await tx.loanAccount.findFirst({
-                    where: {
-                        clientId,
-                        lineNumber: data.lineNumber,
-                        status: 'ACTIVE'
-                    },
-                    orderBy: {
-                        collectionOrder: 'desc'
-                    }
-                });
-                targetOrder = maxAcc ? maxAcc.collectionOrder + 1 : 0;
-            }
 
-            // Create new loan account
-            const newAccount = await tx.loanAccount.create({
-                data: {
-                    clientId,
-                    customerCode: finalCustomerCode,
-                    accountType: data.accountType,
-                    lineNumber: data.lineNumber,
-                    openDate: parsedOpenDate,
-                    accountNo,
-                    loanAmount: data.loanAmount,
-                    interestAmount: data.interestAmount,
-                    processingAmount: data.processingAmount,
-                    noOfDue: data.noOfDue,
-                    dueAmount: data.dueAmount,
-                    previousCustomerAcNo: data.previousCustomerAcNo || null,
-                    collectionOrderNo: data.collectionOrderNo || null,
-                    collectionOrder: targetOrder,
-                    status: 'ACTIVE',
-                    loanType: data.loanType || 'Daily',
-                    weeklyDay: data.weeklyDay || null,
-                    createdBy: superAdminId ?? null,
-                    updatedBy: superAdminId ?? null
-                }
-            });
-
-            // Write renewal history if renewal
-            if (data.accountType === 'RENEWAL' && existingActive) {
-                await tx.loanRenewalHistory.create({
+                // Create new loan account
+                const newAccount = await tx.loanAccount.create({
                     data: {
-                        previousAccountId: existingActive.id,
-                        newAccountId: newAccount.id,
-                        remarks: `Renewed from Account No: ${existingActive.accountNo}`
+                        clientId,
+                        customerCode: finalCustomerCode,
+                        accountType: data.accountType,
+                        lineNumber: data.lineNumber,
+                        openDate: parsedOpenDate,
+                        accountNo,
+                        loanAmount: data.loanAmount,
+                        interestAmount: data.interestAmount,
+                        processingAmount: data.processingAmount,
+                        noOfDue: data.noOfDue,
+                        dueAmount: data.dueAmount,
+                        overDueDays: data.overDueDays,
+                        previousCustomerAcNo: data.previousCustomerAcNo || null,
+                        collectionOrder: targetOrder,
+                        status: 'ACTIVE',
+                        paidAmount: 0,
+                        balanceAmount: data.loanAmount + data.interestAmount,
+                        loanType: data.loanType || 'Daily',
+                        weeklyDay: data.weeklyDay || null,
+                        createdBy: superAdminId ?? null,
+                        updatedBy: superAdminId ?? null
                     }
                 });
-            }
 
-            return newAccount;
-        }, {
-            isolationLevel: 'Serializable'
-        });
+                // Write renewal history if renewal
+                if (data.accountType === 'RENEWAL' && existingActive) {
+                    await tx.loanRenewalHistory.create({
+                        data: {
+                            previousAccountId: existingActive.id,
+                            newAccountId: newAccount.id,
+                            remarks: `Renewed from Account No: ${existingActive.accountNo}`
+                        }
+                    });
+                }
+
+                return newAccount;
+            },
+            {
+                isolationLevel: 'Serializable'
+            }
+        );
     }
 
-    async findAll(clientId: number, status?: string, lineNumber?: number) {
+    async findAll(clientId: number, status?: string, lineNumber?: number, fromDate?: string, toDate?: string) {
         const whereClause: any = { clientId };
         if (status) {
             whereClause.status = status;
@@ -417,15 +450,28 @@ export class AccountsService {
             whereClause.lineNumber = lineNumber;
         }
 
+        const validFrom = fromDate && fromDate.trim() !== '' ? new Date(fromDate) : null;
+        const validTo = toDate && toDate.trim() !== '' ? new Date(toDate) : null;
+
+        if ((validFrom && !isNaN(validFrom.getTime())) || (validTo && !isNaN(validTo.getTime()))) {
+            const dateField = status === 'CLOSED' ? 'closedDate' : 'openDate';
+            whereClause[dateField] = {};
+            if (validFrom && !isNaN(validFrom.getTime())) {
+                validFrom.setHours(0, 0, 0, 0);
+                whereClause[dateField].gte = validFrom;
+            }
+            if (validTo && !isNaN(validTo.getTime())) {
+                validTo.setHours(23, 59, 59, 999);
+                whereClause[dateField].lte = validTo;
+            }
+        }
+
         return this.prisma.loanAccount.findMany({
             where: whereClause,
             include: {
                 customer: true
             },
-            orderBy: [
-                { collectionOrder: 'asc' },
-                { accountNo: 'asc' }
-            ]
+            orderBy: [{ collectionOrder: 'asc' }, { accountNo: 'asc' }]
         });
     }
 

@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { SaveCollectionDto } from './dto/collections.dto';
 
@@ -7,6 +7,12 @@ export class CollectionsService {
     constructor(private readonly prisma: PrismaService) {}
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
+        const user = await this.prisma.superAdmin.findUnique({
+            where: { id: superAdminId }
+        });
+        if (user?.clientId) {
+            return user.clientId;
+        }
         const client = await this.prisma.client.findFirst({
             where: { superAdminId }
         });
@@ -20,9 +26,9 @@ export class CollectionsService {
         let parsedDate: Date;
 
         if (parts.length === 3) {
-            const part1 = parseInt(parts[0], 10);
-            const part2 = parseInt(parts[1], 10);
-            const part3 = parseInt(parts[2], 10);
+            const part1 = Number.parseInt(parts[0], 10);
+            const part2 = Number.parseInt(parts[1], 10);
+            const part3 = Number.parseInt(parts[2], 10);
 
             if (parts[0].length === 4) {
                 // YYYY-MM-DD
@@ -61,7 +67,7 @@ export class CollectionsService {
             throw new BadRequestException('Loan account not found');
         }
 
-        const collection = await this.prisma.$transaction(async (tx) => {
+        const collection = await this.prisma.$transaction(async tx => {
             // Check if there is already an entry for this date
             const existing = await tx.collection.findUnique({
                 where: {
@@ -115,6 +121,15 @@ export class CollectionsService {
                     data: { balanceAmount }
                 });
             }
+
+            // Update parent LoanAccount's cached paidAmount and balanceAmount
+            await tx.loanAccount.update({
+                where: { id: data.loanAccountId },
+                data: {
+                    paidAmount: runningTotalPaid,
+                    balanceAmount: totalLoan - runningTotalPaid
+                }
+            });
 
             return col;
         });
@@ -213,15 +228,12 @@ export class CollectionsService {
             include: {
                 customer: true
             },
-            orderBy: [
-                { collectionOrder: 'asc' },
-                { accountNo: 'asc' }
-            ]
+            orderBy: [{ collectionOrder: 'asc' }, { accountNo: 'asc' }]
         });
     }
 
     async updateCollectionOrder(clientId: number, accounts: string[]) {
-        return this.prisma.$transaction(async (tx) => {
+        return this.prisma.$transaction(async tx => {
             for (let i = 0; i < accounts.length; i++) {
                 await tx.loanAccount.updateMany({
                     where: {

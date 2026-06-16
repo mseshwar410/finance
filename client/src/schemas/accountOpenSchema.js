@@ -37,10 +37,12 @@ export const accountOpenSchema = yup.object().shape({
     }),
   loanAmount: yup.number()
     .typeError('Loan amount must be a number')
+    .integer('Loan amount must be a whole number')
     .positive('Loan amount must be greater than 0')
     .required('Loan amount is required'),
   interestAmount: yup.number()
     .typeError('Interest amount must be a number')
+    .integer('Interest amount must be a whole number')
     .min(0, 'Interest amount cannot be negative')
     .required('Interest amount is required')
     .test('interest-less-than-loan', 'Interest amount cannot exceed loan amount', function (value) {
@@ -49,12 +51,18 @@ export const accountOpenSchema = yup.object().shape({
     }),
   processingAmount: yup.number()
     .typeError('Processing amount must be a number')
+    .integer('Processing amount must be a whole number')
     .min(0, 'Processing amount cannot be negative')
     .required('Processing amount is required')
     .test('processing-less-than-interest', 'Processing amount cannot exceed interest amount', function (value) {
       const { interestAmount } = this.parent;
       return value <= interestAmount;
     }),
+  overDueDays: yup.number()
+    .typeError('Overdue Days must be a number')
+    .integer('Overdue Days must be a whole number')
+    .min(1, 'Overdue Days must be at least 1')
+    .required('Overdue Days is required'),
   noOfDue: yup.number()
     .typeError('Number of due must be a number')
     .integer('Number of due must be a whole number')
@@ -63,6 +71,7 @@ export const accountOpenSchema = yup.object().shape({
     .required('Number of due is required'),
   dueAmount: yup.number()
     .typeError('Due amount must be a number')
+    .integer('Due amount must be a whole number')
     .positive('Due amount must be greater than 0')
     .required('Due amount is required'),
   previousCustomerAcNo: yup.string()

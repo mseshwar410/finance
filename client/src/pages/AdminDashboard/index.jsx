@@ -26,8 +26,10 @@ import {
 } from 'lucide-react';
 import { getDashboardData, getRealtimeUpdates } from '../../lib/dashboardData';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useAuth } from '../../authentication/AuthContext';
 
 const AdminDashboard = () => {
+  const { user } = useAuth();
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [lastUpdate, setLastUpdate] = useState(new Date());
@@ -114,7 +116,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* Key Metrics Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.role === 'staff' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3 sm:gap-4 md:gap-6`}>
           {/* Today's Collection Total */}
           <div className="group bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-emerald-500/25 hover:shadow-2xl hover:shadow-emerald-500/30 transition-all duration-300 hover:scale-[1.02] cursor-pointer">
             <div className="flex items-center justify-between mb-4">
@@ -185,27 +187,29 @@ const AdminDashboard = () => {
           </div>
 
           {/* Cash in Hand */}
-          <div className="group bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-amber-500/25 hover:shadow-2xl hover:shadow-amber-500/30 transition-all duration-300 hover:scale-[1.02] cursor-pointer">
-            <div className="flex items-center justify-between mb-4">
-              <div className="bg-white/20 backdrop-blur-sm p-2 sm:p-3 rounded-xl sm:rounded-2xl">
-                <Users className="text-white" size={20} />
+          {user?.role !== 'staff' && (
+            <div className="group bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-amber-500/25 hover:shadow-2xl hover:shadow-amber-500/30 transition-all duration-300 hover:scale-[1.02] cursor-pointer">
+              <div className="flex items-center justify-between mb-4">
+                <div className="bg-white/20 backdrop-blur-sm p-2 sm:p-3 rounded-xl sm:rounded-2xl">
+                  <Users className="text-white" size={20} />
+                </div>
+                <div className="opacity-80 group-hover:opacity-100 transition-opacity">
+                  <TrendingUp size={16} />
+                </div>
               </div>
-              <div className="opacity-80 group-hover:opacity-100 transition-opacity">
-                <TrendingUp size={16} />
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-amber-100 mb-1 tracking-wide uppercase">
+                  {t('cash-in-hand')}
+                </p>
+                <p className="text-xl sm:text-2xl md:text-3xl font-bold mb-2 tracking-tight">
+                  {formatCurrency(dashboardData.cashInHand.total)}
+                </p>
+                <p className="text-xs sm:text-sm text-amber-100/80">
+                  {dashboardData.cashInHand.agents.length} {t('agents')}
+                </p>
               </div>
             </div>
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-amber-100 mb-1 tracking-wide uppercase">
-                {t('cash-in-hand')}
-              </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-bold mb-2 tracking-tight">
-                {formatCurrency(dashboardData.cashInHand.total)}
-              </p>
-              <p className="text-xs sm:text-sm text-amber-100/80">
-                {dashboardData.cashInHand.agents.length} {t('agents')}
-              </p>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Charts Section */}
@@ -331,85 +335,89 @@ const AdminDashboard = () => {
         </div>
 
         {/* Cash in Hand Details */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="bg-gradient-to-br from-amber-500 to-orange-500 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
-              <Users className="text-white" size={20} />
-            </div>
-            <div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('agent-cash-hand')}</h3>
-              <p className="text-sm text-slate-600 font-medium">{t('current-holdings')}</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {dashboardData.cashInHand.agents.map((agent, index) => (
-              <div key={index} className="group bg-gradient-to-br from-slate-50 to-slate-100/50 rounded-xl sm:rounded-2xl p-4 sm:p-5 border border-slate-200/60 hover:border-slate-300/80 transition-all duration-300 hover:shadow-lg hover:shadow-slate-200/50 hover:scale-[1.02] cursor-pointer">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{agent.name}</h4>
-                  <span className="text-xs font-medium text-slate-600 bg-white/80 px-2 py-1 rounded-full border border-slate-200/50">
-                    {agent.location}
-                  </span>
-                </div>
-                <p className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-                  {formatCurrency(agent.amount)}
-                </p>
-                <div className="mt-2 flex items-center gap-1">
-                  <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
-                  <span className="text-xs text-slate-500 font-medium">{t('active')}</span>
-                </div>
+        {user?.role !== 'staff' && (
+          <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="bg-gradient-to-br from-amber-500 to-orange-500 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
+                <Users className="text-white" size={20} />
               </div>
-            ))}
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('agent-cash-hand')}</h3>
+                <p className="text-sm text-slate-600 font-medium">{t('current-holdings')}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {dashboardData.cashInHand.agents.map((agent, index) => (
+                <div key={index} className="group bg-gradient-to-br from-slate-50 to-slate-100/50 rounded-xl sm:rounded-2xl p-4 sm:p-5 border border-slate-200/60 hover:border-slate-300/80 transition-all duration-300 hover:shadow-lg hover:shadow-slate-200/50 hover:scale-[1.02] cursor-pointer">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{agent.name}</h4>
+                    <span className="text-xs font-medium text-slate-600 bg-white/80 px-2 py-1 rounded-full border border-slate-200/50">
+                      {agent.location}
+                    </span>
+                  </div>
+                  <p className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                    {formatCurrency(agent.amount)}
+                  </p>
+                  <div className="mt-2 flex items-center gap-1">
+                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
+                    <span className="text-xs text-slate-500 font-medium">{t('active')}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Monthly Collection Target */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="bg-gradient-to-br from-green-500 to-emerald-500 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
-              <Calendar className="text-white" size={20} />
+        {user?.role !== 'staff' && (
+          <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="bg-gradient-to-br from-green-500 to-emerald-500 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
+                <Calendar className="text-white" size={20} />
+              </div>
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('monthly-collection')}</h3>
+                <p className="text-sm text-slate-600 font-medium">{t('yearly-overview')}</p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('monthly-collection')}</h3>
-              <p className="text-sm text-slate-600 font-medium">{t('yearly-overview')}</p>
+            <div className="h-64 sm:h-72 md:h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dashboardData.monthlyCollection} barCategoryGap="25%">
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" strokeOpacity={0.5} />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
+                    tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}K`}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      formatCurrency(value),
+                      name === 'amount' ? 'Collected' : 'Target'
+                    ]}
+                    contentStyle={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                      backdropFilter: 'blur(12px)',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      borderRadius: '12px',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
+                    }}
+                  />
+                  <Bar dataKey="target" fill="#e5e7eb" name="target" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="amount" fill="#10b981" name="amount" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
-          <div className="h-64 sm:h-72 md:h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dashboardData.monthlyCollection} barCategoryGap="25%">
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" strokeOpacity={0.5} />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
-                  tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}K`}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  formatter={(value, name) => [
-                    formatCurrency(value),
-                    name === 'amount' ? 'Collected' : 'Target'
-                  ]}
-                  contentStyle={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    backdropFilter: 'blur(12px)',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    borderRadius: '12px',
-                    fontSize: '14px',
-                    fontWeight: '500',
-                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
-                  }}
-                />
-                <Bar dataKey="target" fill="#e5e7eb" name="target" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="amount" fill="#10b981" name="amount" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { CreateLineDto } from './dto/create-line.dto';
 
@@ -7,10 +7,16 @@ export class LinesService {
     constructor(private readonly prisma: PrismaService) {}
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
+        const user = await this.prisma.superAdmin.findUnique({
+            where: { id: superAdminId }
+        });
+        if (user?.clientId) {
+            return user.clientId;
+        }
         const client = await this.prisma.client.findFirst({
             where: { superAdminId }
         });
-        return client ? client.id : null;
+        return client ? client.id : null ;
     }
 
     async getNextLineNumber(clientId: number): Promise<number> {

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { CreateAddressDto } from './dto/create-address.dto';
 
@@ -7,6 +7,12 @@ export class AddNewAddressService {
     constructor(private readonly prisma: PrismaService) {}
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
+        const user = await this.prisma.superAdmin.findUnique({
+            where: { id: superAdminId }
+        });
+        if (user?.clientId) {
+            return user.clientId;
+        }
         const client = await this.prisma.client.findFirst({
             where: { superAdminId }
         });

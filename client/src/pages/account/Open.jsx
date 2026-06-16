@@ -17,7 +17,8 @@ import {
   Save,
   ArrowLeft,
   Search,
-  CheckCircle2
+  CheckCircle2,
+  Calendar
 } from 'lucide-react';
 import { FormContainer, InputField, SelectField, LineSelect } from '~components/forms';
 import { accountOpenSchema } from '../../schemas/accountOpenSchema';
@@ -52,6 +53,7 @@ function AccountFormContent({ handleBack }) {
   const loanAmount = watch('loanAmount');
   const interestAmount = watch('interestAmount');
   const processingAmount = watch('processingAmount');
+  const overDueDays = watch('overDueDays');
   const noOfDue = watch('noOfDue');
   const loanType = watch('loanType');
   const weeklyDay = watch('weeklyDay');
@@ -141,6 +143,7 @@ function AccountFormContent({ handleBack }) {
     setValue('loanAmount', '');
     setValue('interestAmount', '');
     setValue('processingAmount', '');
+    setValue('overDueDays', 100);
     setValue('noOfDue', '');
     setValue('dueAmount', '');
     setValue('previousCustomerAcNo', '');
@@ -247,9 +250,10 @@ function AccountFormContent({ handleBack }) {
         setValue('loanAmount', res.loanAmount, { shouldValidate: true });
         setValue('interestAmount', res.interestAmount, { shouldValidate: true });
         setValue('processingAmount', res.processingAmount, { shouldValidate: true });
+        setValue('overDueDays', res.overDueDays || 100, { shouldValidate: true });
         setValue('noOfDue', res.noOfDue, { shouldValidate: true });
         setValue('dueAmount', res.dueAmount, { shouldValidate: true });
-        setValue('collectionOrderNo', res.collectionOrderNo ? String(res.collectionOrderNo) : '', { shouldValidate: true });
+        setValue('collectionOrderNo', '', { shouldValidate: true });
 
         clearErrors('accountNo');
         toast.success('Account details loaded for renewal!');
@@ -393,7 +397,7 @@ function AccountFormContent({ handleBack }) {
     const duesVal = parseInt(noOfDue, 10) || 0;
 
     if (duesVal > 0) {
-      const calculated = ((loanVal + interestVal) / duesVal).toFixed(2);
+      const calculated = Math.round((loanVal + interestVal) / duesVal).toString();
       setValue('dueAmount', calculated, { shouldValidate: true });
     } else {
       setValue('dueAmount', '');
@@ -596,8 +600,10 @@ function AccountFormContent({ handleBack }) {
               name="loanAmount"
               label="Loan Amount"
               type="number"
-              step="0.01"
-              placeholder="0.00"
+              placeholder="0"
+              onKeyDown={(e) => {
+                if (e.key === '.') e.preventDefault();
+              }}
               icon={DollarSign}
               compact
               required
@@ -608,8 +614,10 @@ function AccountFormContent({ handleBack }) {
               name="interestAmount"
               label="Interest Amount"
               type="number"
-              step="0.01"
-              placeholder="0.00"
+              placeholder="0"
+              onKeyDown={(e) => {
+                if (e.key === '.') e.preventDefault();
+              }}
               icon={Calculator}
               compact
               required
@@ -620,9 +628,22 @@ function AccountFormContent({ handleBack }) {
               name="processingAmount"
               label="Processing Amount"
               type="number"
-              step="0.01"
-              placeholder="0.00"
+              placeholder="0"
+              onKeyDown={(e) => {
+                if (e.key === '.') e.preventDefault();
+              }}
               icon={DollarSign}
+              compact
+              required
+            />
+
+            {/* Overdue Days */}
+            <InputField
+              name="overDueDays"
+              label="Overdue Days"
+              type="number"
+              placeholder="100"
+              icon={Calendar}
               compact
               required
             />
@@ -646,8 +667,10 @@ function AccountFormContent({ handleBack }) {
               name="dueAmount"
               label="Due Amount"
               type="number"
-              step="0.01"
-              placeholder="0.00"
+              placeholder="0"
+              onKeyDown={(e) => {
+                if (e.key === '.') e.preventDefault();
+              }}
               icon={DollarSign}
               compact
               required
@@ -733,6 +756,7 @@ export default function AccountOpen() {
     loanAmount: '',
     interestAmount: '',
     processingAmount: '',
+    overDueDays: 100,
     noOfDue: '',
     dueAmount: '',
     previousCustomerAcNo: '',
@@ -761,6 +785,7 @@ export default function AccountOpen() {
       loanAmount: parseFloat(data.loanAmount),
       interestAmount: parseFloat(data.interestAmount),
       processingAmount: parseFloat(data.processingAmount),
+      overDueDays: parseInt(data.overDueDays, 10) || 100,
       noOfDue: parseInt(data.noOfDue, 10),
       dueAmount: parseFloat(data.dueAmount),
       previousCustomerAcNo: data.previousCustomerAcNo || null,
@@ -788,6 +813,7 @@ export default function AccountOpen() {
           loanAmount: '',
           interestAmount: '',
           processingAmount: '',
+          overDueDays: 100,
           noOfDue: '',
           dueAmount: '',
           previousCustomerAcNo: '',

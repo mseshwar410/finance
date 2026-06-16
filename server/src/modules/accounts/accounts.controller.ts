@@ -4,11 +4,11 @@ import {
     Controller,
     Get,
     HttpCode,
-    Post,
-    Patch,
-    Request,
-    Query,
     Param,
+    Patch,
+    Post,
+    Query,
+    Request,
     UseGuards
 } from '@nestjs/common';
 import { RequestX } from '~/common';
@@ -25,6 +25,8 @@ export class AccountsController {
     async findAll(
         @Query('status') status: string,
         @Query('lineNumber') lineNumber: string,
+        @Query('fromDate') fromDate: string,
+        @Query('toDate') toDate: string,
         @Request() req: RequestX
     ) {
         const user = req.user as any;
@@ -36,14 +38,11 @@ export class AccountsController {
         }
 
         const parsedLineNumber = lineNumber ? Number.parseInt(lineNumber, 10) : undefined;
-        return this.accountsService.findAll(clientId, status, parsedLineNumber);
+        return this.accountsService.findAll(clientId, status, parsedLineNumber, fromDate, toDate);
     }
 
     @Get('next-number')
-    async getNextAccountNumber(
-        @Query('lineNumber') lineNumber: string,
-        @Request() req: RequestX
-    ) {
+    async getNextAccountNumber(@Query('lineNumber') lineNumber: string, @Request() req: RequestX) {
         if (!lineNumber) {
             throw new BadRequestException('Line Number is required');
         }
@@ -56,7 +55,10 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        const nextAccountNo = await this.accountsService.getNextAccountNumber(clientId, Number.parseInt(lineNumber, 10));
+        const nextAccountNo = await this.accountsService.getNextAccountNumber(
+            clientId,
+            Number.parseInt(lineNumber, 10)
+        );
         return { nextAccountNo };
     }
 
@@ -108,11 +110,7 @@ export class AccountsController {
     }
 
     @Get('search-details')
-    async searchDetails(
-        @Query('type') type: string,
-        @Query('query') query: string,
-        @Request() req: RequestX
-    ) {
+    async searchDetails(@Query('type') type: string, @Query('query') query: string, @Request() req: RequestX) {
         if (!type || !query) {
             throw new BadRequestException('Type and query are required');
         }
@@ -131,6 +129,7 @@ export class AccountsController {
     @Patch(':id/close')
     async closeAccount(
         @Param('id') id: string,
+        @Body() body: { discount?: number; penalty?: number },
         @Request() req: RequestX
     ) {
         const user = req.user as any;
@@ -141,7 +140,13 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.accountsService.closeAccount(clientId, Number.parseInt(id, 10), Number.parseInt(superAdminId));
+        return this.accountsService.closeAccount(
+            clientId,
+            Number.parseInt(id, 10),
+            Number.parseInt(superAdminId),
+            body.discount,
+            body.penalty
+        );
     }
 
     @HttpCode(201)
