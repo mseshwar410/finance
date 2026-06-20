@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -38,11 +38,14 @@ import GuidelinePanel from './components/GuidelinePanel';
 
 function AccountFormContent({ handleBack }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     watch,
     setValue,
     setError,
     clearErrors,
+    getValues,
+    reset,
     formState: { errors }
   } = useFormContext();
 
@@ -155,6 +158,23 @@ function AccountFormContent({ handleBack }) {
     clearErrors();
   }, [accountType, setValue, clearErrors]);
 
+  const loadCustomer = useCallback(async (code) => {
+    if (!code) return;
+    try {
+      const rawRes = await triggerCheckCustomer(code).unwrap();
+      const res = rawRes?.data || rawRes;
+      setCustomerDetails(res);
+      setValue('customerId', res.customerCode);
+      clearErrors('customerId');
+    } catch (err) {
+      setCustomerDetails(null);
+      setError('customerId', {
+        type: 'manual',
+        message: err?.data?.message || 'Customer ID not found.'
+      });
+    }
+  }, [triggerCheckCustomer, setValue, setError, clearErrors]);
+
   // Handle Customer ID Check (NEW account type)
   const handleCustomerBlur = async () => {
     if (accountType !== 'NEW' || !customerId) return;
@@ -164,11 +184,7 @@ function AccountFormContent({ handleBack }) {
     }
     try {
       isFetchingCustomerRef.current = true;
-      const rawRes = await triggerCheckCustomer(customerId).unwrap();
-      const res = rawRes?.data || rawRes;
-      setCustomerDetails(res);
-      setValue('customerId', res.customerCode);
-      clearErrors('customerId');
+      await loadCustomer(customerId);
       toast.success('Customer found successfully!');
       
       // Focus on the lineNo select box after it gets enabled
@@ -179,16 +195,26 @@ function AccountFormContent({ handleBack }) {
         }
       }, 50);
     } catch (err) {
-      setCustomerDetails(null);
-      setError('customerId', {
-        type: 'manual',
-        message: err?.data?.message || 'Customer ID not found.'
-      });
       toast.error('Customer ID not found.');
     } finally {
       isFetchingCustomerRef.current = false;
     }
   };
+
+  // Restore form data if returning from edit address
+  useEffect(() => {
+    if (location.state?.formData) {
+      const { formData } = location.state;
+      reset(formData);
+      
+      if (formData.customerId) {
+        loadCustomer(formData.customerId);
+      }
+      
+      // Clear navigation state
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, reset, loadCustomer, navigate, location.pathname]);
 
   // Handle Account Number Search & Availability checks (RENEWAL and NEW account types)
   const handleAccountNoBlur = async () => {
@@ -197,17 +223,19 @@ function AccountFormContent({ handleBack }) {
 
     if (accountType === 'RENEWAL') {
       if (isFetchingAccountRef.current) return;
-      if (accountNo.length < 4) {
+      const numVal = parseInt(accountNo, 10);
+      if (isNaN(numVal) || numVal < 1 || numVal > 999) {
         setError('accountNo', {
           type: 'manual',
-          message: 'Must be at least 4 digits'
+          message: 'Must be between 1 and 999'
         });
         return;
       }
 
       try {
         isFetchingAccountRef.current = true;
-        const rawRes = await triggerSearchAccount(accountNo).unwrap();
+        const lineNo = watch('lineNo');
+        const rawRes = await triggerSearchAccount({ accountNo, lineNumber: lineNo }).unwrap();
         const res = rawRes?.data || rawRes;
 
         // If account status is ACTIVE, we show an error: "This user already has an active account"
@@ -281,10 +309,10 @@ function AccountFormContent({ handleBack }) {
       if (!lineNo) return;
 
       // Range check first
-      if (!isValidAccountNo(lineNo, accountNo)) {
+      if (!isValidAccountNo(null, accountNo)) {
         setError('accountNo', {
           type: 'manual',
-          message: getAccountNoRangeErrorMessage(lineNo)
+          message: getAccountNoRangeErrorMessage()
         });
         return;
       }
@@ -292,7 +320,7 @@ function AccountFormContent({ handleBack }) {
       try {
         isFetchingAccountRef.current = true;
         setAccountNoCheckMessage('');
-        const rawRes = await triggerCheckAvailability(accountNo).unwrap();
+        const rawRes = await triggerCheckAvailability({ accountNo, lineNumber: lineNo }).unwrap();
         const res = rawRes?.data || rawRes;
 
         if (res.active || !res.available) {
@@ -339,7 +367,7 @@ function AccountFormContent({ handleBack }) {
     }
 
     try {
-      const rawRes = await triggerSearchAccount(prevAcc).unwrap();
+      const rawRes = await triggerSearchAccount({ accountNo: prevAcc, lineNumber: lineNo }).unwrap();
       const res = rawRes?.data || rawRes;
 
       if (res.status !== 'ACTIVE') {
@@ -379,10 +407,10 @@ function AccountFormContent({ handleBack }) {
   // Check generated account number range validation (NEW account type) on line or number changes
   useEffect(() => {
     if (accountType === 'NEW' && lineNo && accountNo) {
-      if (!isValidAccountNo(lineNo, accountNo)) {
+      if (!isValidAccountNo(null, accountNo)) {
         setError('accountNo', {
           type: 'manual',
-          message: getAccountNoRangeErrorMessage(lineNo)
+          message: getAccountNoRangeErrorMessage()
         });
       } else {
         clearErrors('accountNo');
@@ -573,9 +601,9 @@ function AccountFormContent({ handleBack }) {
               <InputField
                 name="accountNo"
                 label="Account Number"
-                placeholder={accountType === 'NEW' ? (lineNo ? `e.g. suffix (5) or full (${lineNo}005)` : "Select Line first") : "e.g. 1025"}
-                maxLength={accountType === 'NEW' ? 10 : 20}
-                disabled={accountType === 'NEW' ? !lineNo : false}
+                placeholder={lineNo ? "e.g. 7" : "Select Line first"}
+                maxLength={3}
+                disabled={!lineNo}
                 onBlur={handleAccountNoBlur}
                 onChange={(e) => {
                   const val = e.target.value.replace(/\D/g, '');
@@ -709,7 +737,18 @@ function AccountFormContent({ handleBack }) {
 
         {/* Dynamic Panels (Customer Card) */}
         <div className="space-y-4">
-          <CustomerDetailsCard customerDetails={customerDetails} />
+          <CustomerDetailsCard 
+            customerDetails={customerDetails} 
+            onCreditLimitClick={customerDetails ? () => {
+              const currentValues = getValues();
+              navigate(`/address/edit/${customerDetails.customerCode}`, {
+                state: {
+                  from: '/account/open',
+                  formData: currentValues
+                }
+              });
+            } : null}
+          />
           {!customerDetails && <GuidelinePanel accountType={accountType} />}
         </div>
       </div>

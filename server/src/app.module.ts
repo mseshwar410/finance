@@ -11,6 +11,7 @@ import { LinesModule } from './modules/lines/lines.module';
 import { LoginModule } from './modules/login/login.module';
 import { RoleModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
+import { VouchersModule } from './modules/vouchers/vouchers.module';
 
 @Module({
     imports: [
@@ -25,6 +26,7 @@ import { UsersModule } from './modules/users/users.module';
         ExpenseMasterModule,
         CashInHandModule,
         UsersModule,
+        VouchersModule,
         ClsModule.forRoot({
             global: true,
             middleware: { mount: true }

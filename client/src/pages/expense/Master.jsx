@@ -250,6 +250,7 @@ export default function ExpenseMaster() {
                         <th className="py-3.5 px-4 sm:px-6">S.No</th>
                         <th className="py-3.5 px-4 sm:px-6">Line Info</th>
                         <th className="py-3.5 px-4 sm:px-6">Expense Name</th>
+                        <th className="py-3.5 px-4 sm:px-6">Created Date</th>
                         <th className="py-3.5 px-4 sm:px-6 text-center">Status</th>
                       </tr>
                     </thead>
@@ -273,6 +274,9 @@ export default function ExpenseMaster() {
                             </td>
                             <td className="py-3.5 px-4 sm:px-6 font-semibold text-slate-700">
                               {expense.expenseName}
+                            </td>
+                            <td className="py-3.5 px-4 sm:px-6 font-medium text-slate-500">
+                              {expense.createdAt ? new Date(expense.createdAt).toLocaleDateString('en-GB') : 'N/A'}
                             </td>
                             <td className="py-3.5 px-4 sm:px-6 text-center">
                               <button

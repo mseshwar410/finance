@@ -2,6 +2,7 @@ import {
     BadRequestException,
     Body,
     Controller,
+    ForbiddenException,
     Get,
     HttpCode,
     Param,
@@ -15,6 +16,7 @@ import { RequestX } from '~/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AccountsService } from './accounts.service';
 import { CreateAccountDto } from './dto/create-account.dto';
+import { UpdateAccountDto } from './dto/update-account.dto';
 
 @Controller('accounts')
 @UseGuards(JwtAuthGuard)
@@ -76,7 +78,11 @@ export class AccountsController {
     }
 
     @Get('check-availability')
-    async checkAvailability(@Query('accountNo') accountNo: string, @Request() req: RequestX) {
+    async checkAvailability(
+        @Query('accountNo') accountNo: string,
+        @Query('lineNumber') lineNumber: string,
+        @Request() req: RequestX
+    ) {
         if (!accountNo) {
             throw new BadRequestException('Account number is required');
         }
@@ -89,11 +95,16 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.accountsService.checkAvailability(accountNo, clientId);
+        const parsedLineNumber = lineNumber ? Number.parseInt(lineNumber, 10) : undefined;
+        return this.accountsService.checkAvailability(accountNo, clientId, parsedLineNumber);
     }
 
     @Get('search')
-    async searchActiveAccount(@Query('accountNo') accountNo: string, @Request() req: RequestX) {
+    async searchActiveAccount(
+        @Query('accountNo') accountNo: string,
+        @Query('lineNumber') lineNumber: string,
+        @Request() req: RequestX
+    ) {
         if (!accountNo) {
             throw new BadRequestException('Account number is required');
         }
@@ -106,7 +117,8 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.accountsService.searchActiveAccount(accountNo, clientId);
+        const parsedLineNumber = lineNumber ? Number.parseInt(lineNumber, 10) : undefined;
+        return this.accountsService.searchActiveAccount(accountNo, clientId, parsedLineNumber);
     }
 
     @Get('search-details')
@@ -168,5 +180,51 @@ export class AccountsController {
         }
 
         return this.accountsService.create(clientId, validationResult.data, Number.parseInt(superAdminId));
+    }
+
+    @Get(':id')
+    async findOne(@Param('id') id: string, @Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        return this.accountsService.findOne(clientId, Number.parseInt(id, 10));
+    }
+
+    @Patch(':id')
+    async update(
+        @Param('id') id: string,
+        @Body() body: any,
+        @Request() req: RequestX
+    ) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const role = user.role;
+        if (role !== 'super_admin' && role !== 'admin') {
+            throw new ForbiddenException('Only admin and superadmin are allowed to edit account details');
+        }
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        const validationResult = UpdateAccountDto.safeParse(body);
+        if (!validationResult.success) {
+            const errors = validationResult.error.errors.map(err => err.message).join(', ');
+            throw new BadRequestException(errors);
+        }
+
+        return this.accountsService.update(
+            clientId,
+            Number.parseInt(id, 10),
+            validationResult.data,
+            Number.parseInt(superAdminId)
+        );
     }
 }

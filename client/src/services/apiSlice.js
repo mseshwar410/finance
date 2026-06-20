@@ -65,7 +65,7 @@ const customBaseQuery = async (args, api, extraOptions) => {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: customBaseQuery,
-  tagTypes: ['Address', 'Line', 'Client', 'ClientStats', 'LoanAccount', 'ExpenseMaster', 'CashInHand', 'User'],
+  tagTypes: ['Address', 'Line', 'Client', 'ClientStats', 'LoanAccount', 'ExpenseMaster', 'CashInHand', 'User', 'Voucher'],
   endpoints: (builder) => ({
     // Auth endpoints
     login: builder.mutation({
@@ -175,11 +175,27 @@ export const apiSlice = createApi({
       keepUnusedDataFor: 0,
     }),
     searchAccountByNumber: builder.query({
-      query: (accountNo) => `/accounts/search?accountNo=${accountNo}`,
+      query: (arg) => {
+        if (arg && typeof arg === 'object') {
+          const { accountNo, lineNumber } = arg;
+          let url = `/accounts/search?accountNo=${accountNo}`;
+          if (lineNumber) url += `&lineNumber=${lineNumber}`;
+          return url;
+        }
+        return `/accounts/search?accountNo=${arg}`;
+      },
       keepUnusedDataFor: 0,
     }),
     checkAccountAvailability: builder.query({
-      query: (accountNo) => `/accounts/check-availability?accountNo=${accountNo}`,
+      query: (arg) => {
+        if (arg && typeof arg === 'object') {
+          const { accountNo, lineNumber } = arg;
+          let url = `/accounts/check-availability?accountNo=${accountNo}`;
+          if (lineNumber) url += `&lineNumber=${lineNumber}`;
+          return url;
+        }
+        return `/accounts/check-availability?accountNo=${arg}`;
+      },
       keepUnusedDataFor: 0,
     }),
     getAccounts: builder.query({
@@ -204,6 +220,18 @@ export const apiSlice = createApi({
         body,
       }),
       invalidatesTags: ['LoanAccount', 'Line'],
+    }),
+    getLoanAccountById: builder.query({
+      query: (id) => `/accounts/${id}`,
+      providesTags: (result, error, id) => [{ type: 'LoanAccount', id }],
+    }),
+    updateLoanAccount: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/accounts/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => ['LoanAccount', { type: 'LoanAccount', id }],
     }),
     getAccountCollectionsHistory: builder.query({
       query: (loanAccountId) => `/collections/account/${loanAccountId}`,
@@ -342,6 +370,47 @@ export const apiSlice = createApi({
     getRoles: builder.query({
       query: () => '/roles?limit=100',
     }),
+    getVouchers: builder.query({
+      query: (params) => {
+        let url = '/vouchers';
+        const queryParams = [];
+        if (params?.dateFrom) queryParams.push(`dateFrom=${params.dateFrom}`);
+        if (params?.dateTo) queryParams.push(`dateTo=${params.dateTo}`);
+        if (params?.lineNumber !== undefined && params?.lineNumber !== null && params?.lineNumber !== '') {
+          queryParams.push(`lineNumber=${params.lineNumber}`);
+        }
+        if (params?.voucherType) queryParams.push(`voucherType=${params.voucherType}`);
+        if (params?.category) queryParams.push(`category=${params.category}`);
+        if (queryParams.length > 0) {
+          url += `?${queryParams.join('&')}`;
+        }
+        return url;
+      },
+      providesTags: ['Voucher'],
+    }),
+    createVoucher: builder.mutation({
+      query: (body) => ({
+        url: '/vouchers',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Voucher'],
+    }),
+    updateVoucher: builder.mutation({
+      query: ({ id, body }) => ({
+        url: `/vouchers/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Voucher'],
+    }),
+    deleteVoucher: builder.mutation({
+      query: (id) => ({
+        url: `/vouchers/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Voucher'],
+    }),
   }),
 });
 
@@ -372,6 +441,9 @@ export const {
   useCheckAccountAvailabilityQuery,
   useLazyCheckAccountAvailabilityQuery,
   useCreateLoanAccountMutation,
+  useGetLoanAccountByIdQuery,
+  useLazyGetLoanAccountByIdQuery,
+  useUpdateLoanAccountMutation,
   useGetAccountsQuery,
   useLazyGetAccountsQuery,
   useGetAccountCollectionsHistoryQuery,
@@ -400,4 +472,9 @@ export const {
   useToggleUserStatusMutation,
   useDeleteUserMutation,
   useGetRolesQuery,
+  useGetVouchersQuery,
+  useLazyGetVouchersQuery,
+  useCreateVoucherMutation,
+  useUpdateVoucherMutation,
+  useDeleteVoucherMutation,
 } = apiSlice;

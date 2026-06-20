@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle } from 'lucide-react';
 
-export default function CustomerDetailsCard({ customerDetails }) {
+export default function CustomerDetailsCard({ customerDetails, onCreditLimitClick = null }) {
   if (!customerDetails) return null;
 
   return (
@@ -27,9 +27,14 @@ export default function CustomerDetailsCard({ customerDetails }) {
           <span className="text-slate-500 block text-xs font-semibold uppercase">Address</span>
           <span className="text-slate-800 font-medium block leading-relaxed">{customerDetails.address || 'N/A'}</span>
         </div>
-        <div>
+        <div 
+          onClick={onCreditLimitClick} 
+          className={`flex flex-col ${onCreditLimitClick ? 'cursor-pointer group select-none hover:bg-white/50 p-1.5 rounded-lg -m-1.5 transition-all' : ''}`}
+        >
           <span className="text-slate-500 block text-xs font-semibold uppercase">Credit Limit</span>
-          <span className="text-emerald-600 font-extrabold text-lg">₹{customerDetails.creditLimit.toLocaleString()}</span>
+          <span className={`font-extrabold text-lg ${onCreditLimitClick ? 'text-blue-600 group-hover:text-blue-800 group-hover:underline' : 'text-emerald-600'}`}>
+            ₹{customerDetails.creditLimit.toLocaleString()}
+          </span>
         </div>
       </div>
     </div>

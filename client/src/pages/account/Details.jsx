@@ -46,8 +46,9 @@ export default function AccountDetails() {
         toast.error('Account number must contain digits only.');
         return;
       }
-      if (finalQuery.length < 4 || finalQuery.length > 10) {
-        toast.error('Account number must be between 4 and 10 digits.');
+      const numVal = parseInt(finalQuery, 10);
+      if (isNaN(numVal) || numVal < 1 || numVal > 999) {
+        toast.error('Account number must be between 1 and 999.');
         return;
       }
     } else if (searchType === 'customerId') {
@@ -128,14 +129,16 @@ export default function AccountDetails() {
                 type={searchType === 'mobileNumber' ? 'tel' : 'text'}
                 value={query}
                 placeholder={
-                  searchType === 'accountNo' ? 'e.g. 1001' :
+                  searchType === 'accountNo' ? 'e.g. 7' :
                   searchType === 'customerId' ? 'e.g. RVE0001' :
                   'e.g. 9876543210'
                 }
                 onChange={(e) => {
                   const val = e.target.value;
-                  if (searchType === 'mobileNumber' || searchType === 'accountNo') {
+                  if (searchType === 'mobileNumber') {
                     setQuery(val.replace(/\D/g, '').slice(0, 10));
+                  } else if (searchType === 'accountNo') {
+                    setQuery(val.replace(/\D/g, '').slice(0, 3));
                   } else if (searchType === 'customerId') {
                     setQuery(val.slice(0, 7));
                   } else {

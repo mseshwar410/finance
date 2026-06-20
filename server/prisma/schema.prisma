@@ -77,6 +77,9 @@ model SuperAdmin {
   updatedLines        Line[]        @relation("LineUpdatedBy")
   createdCashInHands  CashInHand[]  @relation("CashInHandCreatedBy")
   updatedCashInHands  CashInHand[]  @relation("CashInHandUpdatedBy")
+  employeeVouchers    Voucher[]     @relation("VoucherEmployee")
+  createdVouchers     Voucher[]     @relation("VoucherCreatedBy")
+  updatedVouchers     Voucher[]     @relation("VoucherUpdatedBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -107,6 +110,7 @@ model Client {
   collections  Collection[]
   expenseMasters ExpenseMaster[]
   cashInHands  CashInHand[]
+  vouchers     Voucher[]
   deletedAt    DateTime? // Added for soft delete
 
   createdAt DateTime @default(now())
@@ -156,6 +160,7 @@ model Customer {
   client        Client    @relation(fields: [clientId], references: [id])
   documents     Document[]
   loanAccounts  LoanAccount[]
+  vouchers      Voucher[]
   createdByUser SuperAdmin? @relation("CustomerCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   updatedByUser SuperAdmin? @relation("CustomerUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
 
@@ -338,6 +343,7 @@ model ExpenseMaster {
   lineNumber  Int
   expenseName String   @db.VarChar(150)
   status      Status   @default(ACTIVE)
+  vouchers    Voucher[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -373,5 +379,55 @@ model CashInHand {
 
   @@unique([clientId, lineNumber, date])
   @@map("cash_in_hand")
+}
+
+model Voucher {
+  id            Int             @id @default(autoincrement())
+  clientId      Int
+  client        Client          @relation(fields: [clientId], references: [id])
+  
+  voucherType   VoucherType
+  category      VoucherCategory
+  
+  voucherDate   DateTime        // Voucher date
+  amount        Decimal         @db.Decimal(12, 2)
+  remarks       String?         @db.Text
+  
+  lineNumber    Int?            // Line number
+  
+  expenseId     Int?
+  expense       ExpenseMaster?  @relation(fields: [expenseId], references: [id])
+  
+  employeeId    Int?
+  employee      SuperAdmin?     @relation("VoucherEmployee", fields: [employeeId], references: [id])
+  
+  customerCode  String?
+  customer      Customer?       @relation(fields: [customerCode], references: [customerCode])
+  
+  createdBy     Int?
+  creator       SuperAdmin?     @relation("VoucherCreatedBy", fields: [createdBy], references: [id])
+  
+  updatedBy     Int?
+  updater       SuperAdmin?     @relation("VoucherUpdatedBy", fields: [updatedBy], references: [id])
+  
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@map("vouchers")
+}
+
+enum VoucherType {
+  RECEIPT
+  PAYMENT
+}
+
+enum VoucherCategory {
+  LINE_VOUCHER
+  EMPLOYEE_VOUCHER
+  EXPENSE_VOUCHER
+  LINE_MINUS_VOUCHER
+  LINE_RETURN_VOUCHER
+  LINE_INVESTMENT_VOUCHER
+  LINE_PLUS_VOUCHER
 }
 
