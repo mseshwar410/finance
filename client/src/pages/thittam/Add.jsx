@@ -19,7 +19,8 @@ import {
   useGetLinesQuery,
   useLazyGetAccountsQuery,
   useLazyGetCollectionsByDateQuery,
-  useLazyGetCashInHandQuery
+  useLazyGetCashInHandQuery,
+  useLazyGetVouchersQuery
 } from '~services/apiSlice';
 
 // Helper to format currency in Indian format (e.g. 21,83,732)
@@ -44,8 +45,9 @@ export default function ThittamReport() {
   const [triggerGetAccounts, { data: accountsData, isFetching: isFetchingAccounts }] = useLazyGetAccountsQuery();
   const [triggerGetCollections, { data: collectionsData, isFetching: isFetchingCollections }] = useLazyGetCollectionsByDateQuery();
   const [triggerGetCashInHand, { data: cashInHandData, isFetching: isFetchingCashInHand }] = useLazyGetCashInHandQuery();
+  const [triggerGetVouchers, { data: vouchersData, isFetching: isFetchingVouchers }] = useLazyGetVouchersQuery();
 
-  const isFetchingData = isFetchingAccounts || isFetchingCollections || isFetchingCashInHand;
+  const isFetchingData = isFetchingAccounts || isFetchingCollections || isFetchingCashInHand || isFetchingVouchers;
 
   // Parse lines for dropdown
   const lineOptions = useMemo(() => {
@@ -72,6 +74,7 @@ export default function ThittamReport() {
     const accounts = Array.isArray(accountsData) ? accountsData : (accountsData?.data || []);
     const collections = Array.isArray(collectionsData) ? collectionsData : (collectionsData?.data || []);
     const cashEntry = cashInHandData?.data || cashInHandData;
+    const vouchers = Array.isArray(vouchersData) ? vouchersData : (vouchersData?.data || []);
 
     const selectedLineNum = parseInt(lineNo, 10);
     const selectedDateStr = reportDate;
@@ -160,6 +163,43 @@ export default function ThittamReport() {
     // Today's Cash In Hand total
     const dbCashInHand = cashEntry?.totalAmount || 0;
 
+    // Voucher Aggregates
+    const lvCreditAmt = vouchers
+      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'LINE_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+
+    const lineInvestment = vouchers
+      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'LINE_INVESTMENT_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+
+    const linePlus = vouchers
+      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'LINE_PLUS_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+
+    const expenses = vouchers
+      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'EXPENSE_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+
+    const employeePayment = vouchers
+      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'EMPLOYEE_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+    const employeeReceipt = vouchers
+      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'EMPLOYEE_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+    const employeeCredit = employeePayment - employeeReceipt;
+
+    const lineReturn = vouchers
+      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'LINE_RETURN_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+
+    const lineMinus = vouchers
+      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'LINE_MINUS_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+
+    const lvDebitAmount = vouchers
+      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'LINE_VOUCHER')
+      .reduce((sum, v) => sum + Number(v.amount), 0);
+
     return {
       currentCollection: dbCurrentCollection,
       overdueCollection: dbOverdueCollection,
@@ -176,9 +216,17 @@ export default function ThittamReport() {
       unpaidAccounts: dbUnpaidAccounts,
       currentBalance: dbCurrentBalance,
       overdueBalance: dbOverdueBalance,
-      cashInHand: dbCashInHand
+      cashInHand: dbCashInHand,
+      lvCreditAmt,
+      lineInvestment,
+      linePlus,
+      expenses,
+      employeeCredit,
+      lineReturn,
+      lineMinus,
+      lvDebitAmount
     };
-  }, [accountsData, collectionsData, cashInHandData, isSearched, lineNo, reportDate]);
+  }, [accountsData, collectionsData, cashInHandData, vouchersData, isSearched, lineNo, reportDate]);
 
   // ── Handle Search click ──
   const handleSearch = async () => {
@@ -191,7 +239,8 @@ export default function ThittamReport() {
       await Promise.all([
         triggerGetAccounts({ lineNumber: parseInt(lineNo, 10) }).unwrap(),
         triggerGetCollections({ date: reportDate, lineNumber: parseInt(lineNo, 10) }).unwrap(),
-        triggerGetCashInHand({ lineNumber: parseInt(lineNo, 10), date: reportDate }).unwrap()
+        triggerGetCashInHand({ lineNumber: parseInt(lineNo, 10), date: reportDate }).unwrap(),
+        triggerGetVouchers({ dateFrom: reportDate, dateTo: reportDate, lineNumber: parseInt(lineNo, 10) }).unwrap()
       ]);
       
       setIsSearched(true);
@@ -217,24 +266,24 @@ export default function ThittamReport() {
       penalty: 0,
       interestAmount: dbComputedValues.interestAmount || 0,
       processingFee: dbComputedValues.processingFee || 0,
-      lvCreditAmt: 0,
-      lineInvestment: 0,
-      linePlus: 0,
+      lvCreditAmt: dbComputedValues.lvCreditAmt || 0,
+      lineInvestment: dbComputedValues.lineInvestment || 0,
+      linePlus: dbComputedValues.linePlus || 0,
       currentBalance: dbComputedValues.currentBalance || 0,
       overdueBalance: dbComputedValues.overdueBalance || 0,
       pendingApproval: 0,
 
       groupNumber: 1,
-      employeeCredit: 0,
+      employeeCredit: dbComputedValues.employeeCredit || 0,
       chitFund: 0,
       currentAccountMinus: 0,
       overdueAccountMinus: 0,
       discount: 0,
       totalLoanAmount: dbComputedValues.totalLoanAmount || 0,
-      expenses: 0,
-      lvDebitAmount: 0,
-      lineReturn: 0,
-      lineMinus: 0,
+      expenses: dbComputedValues.expenses || 0,
+      lvDebitAmount: dbComputedValues.lvDebitAmount || 0,
+      lineReturn: dbComputedValues.lineReturn || 0,
+      lineMinus: dbComputedValues.lineMinus || 0,
       cashInHand: dbComputedValues.cashInHand || 0
     };
   }, [dbComputedValues, isSearched]);

@@ -89,11 +89,11 @@
     "database": {
         "sql": {
             "connectionLimit": 10,
-            "host": "your-production-db-host",
-            "port": 3306,
-            "username": "your-db-username",
-            "password": "your-db-password",
-            "database": "your-production-database",
+            "host": "fin-ser-fin-serve.j.aivencloud.com",
+            "port": 22254,
+            "username": "avnadmin",
+            "password": "AVNS_jXQwKdFvchvIvyekzGf",
+            "database": "ak_dev",
             "allowSeed": false,
             "performance": {
                 "poolTimeout": 60,

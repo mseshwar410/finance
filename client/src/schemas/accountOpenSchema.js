@@ -19,21 +19,15 @@ export const accountOpenSchema = yup.object().shape({
     otherwise: () => yup.string().optional()
   }),
   accountNo: yup.string().required('Account number is required')
-    .when('accountType', {
-      is: 'NEW',
-      then: () => yup.string()
-        .matches(/^\d+$/, 'Only numbers allowed')
-        .test('account-no-range-check', 'Invalid range', function (value) {
-          const { lineNo } = this.parent;
-          if (!lineNo || !value) return true;
-          if (!isValidAccountNo(lineNo, value)) {
-            return this.createError({
-              message: getAccountNoRangeErrorMessage(lineNo)
-            });
-          }
-          return true;
-        }),
-      otherwise: () => yup.string().matches(/^\d+$/, 'Only numbers allowed').min(4, 'Must be at least 4 digits')
+    .matches(/^\d+$/, 'Only numbers allowed')
+    .test('account-no-range-check', 'Invalid range', function (value) {
+      if (!value) return true;
+      if (!isValidAccountNo(null, value)) {
+        return this.createError({
+          message: getAccountNoRangeErrorMessage()
+        });
+      }
+      return true;
     }),
   loanAmount: yup.number()
     .typeError('Loan amount must be a number')

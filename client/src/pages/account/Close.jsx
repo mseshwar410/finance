@@ -70,13 +70,13 @@ export default function AccountClose() {
       return;
     }
 
-    if (!isValidAccountNo(lineNo, accountNoSuffix)) {
-      setErrors({ accountNo: getAccountNoRangeErrorMessage(lineNo) });
+    if (!isValidAccountNo(null, accountNoSuffix)) {
+      setErrors({ accountNo: getAccountNoRangeErrorMessage() });
       return;
     }
 
     try {
-      const raw = await triggerSearch(accountNoSuffix).unwrap();
+      const raw = await triggerSearch({ accountNo: accountNoSuffix, lineNumber: lineNo }).unwrap();
       const res = raw?.data || raw;
       setAccountDetails(res);
       if (res.accountNo) {
@@ -190,7 +190,8 @@ export default function AccountClose() {
                   type="text"
                   value={accountNoSuffix}
                   disabled={!lineNo}
-                  placeholder={lineNo ? `e.g. suffix (5) or full (${lineNo}005)` : "Select Line No first"}
+                  maxLength={3}
+                  placeholder={lineNo ? "e.g. 7" : "Select Line No first"}
                   onChange={(e) => {
                     setAccountNoSuffix(e.target.value.replace(/\D/g, ''));
                     setErrors((p) => ({ ...p, accountNo: undefined }));

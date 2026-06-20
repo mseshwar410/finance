@@ -1,6 +1,21 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { CreateAccountDto } from './dto/create-account.dto';
+import { UpdateAccountDto } from './dto/update-account.dto';
+
+function toISTDateParts(d: Date) {
+    const istTime = new Date(d.getTime() + 5.5 * 60 * 60 * 1000);
+    return {
+        year: istTime.getUTCFullYear(),
+        month: istTime.getUTCMonth(),
+        day: istTime.getUTCDate()
+    };
+}
+
+function toISTMidnightUTC(d: Date) {
+    const { year, month, day } = toISTDateParts(d);
+    return new Date(Date.UTC(year, month, day));
+}
 
 @Injectable()
 export class AccountsService {
@@ -51,13 +66,22 @@ export class AccountsService {
         };
     }
 
-    async checkAvailability(accountNo: string, clientId: number) {
+    async checkAvailability(accountNo: string, clientId: number, lineNumber?: number) {
+        const numVal = Number.parseInt(accountNo, 10);
+        const searchAccNo = !isNaN(numVal) ? String(numVal) : accountNo;
+
+        const whereClause: any = {
+            accountNo: searchAccNo,
+            clientId,
+            status: 'ACTIVE'
+        };
+
+        if (lineNumber !== undefined) {
+            whereClause.lineNumber = lineNumber;
+        }
+
         const activeAccount = await this.prisma.loanAccount.findFirst({
-            where: {
-                accountNo,
-                clientId,
-                status: 'ACTIVE'
-            }
+            where: whereClause
         });
 
         if (activeAccount) {
@@ -75,12 +99,21 @@ export class AccountsService {
         };
     }
 
-    async searchActiveAccount(accountNo: string, clientId: number) {
+    async searchActiveAccount(accountNo: string, clientId: number, lineNumber?: number) {
+        const numVal = Number.parseInt(accountNo, 10);
+        const searchAccNo = !isNaN(numVal) ? String(numVal) : accountNo;
+
+        const whereClause: any = {
+            accountNo: searchAccNo,
+            clientId
+        };
+
+        if (lineNumber !== undefined) {
+            whereClause.lineNumber = lineNumber;
+        }
+
         const account = await this.prisma.loanAccount.findFirst({
-            where: {
-                accountNo,
-                clientId
-            },
+            where: whereClause,
             orderBy: {
                 createdAt: 'desc'
             },
@@ -102,6 +135,7 @@ export class AccountsService {
             id: account.id,
             accountNo: account.accountNo,
             customerCode: account.customerCode,
+            customerId: account.customer.id,
             customerName: account.customer.name,
             address: account.customer.address,
             phone: account.customer.mobileNumber || account.customer.phone,
@@ -146,10 +180,9 @@ export class AccountsService {
             throw new NotFoundException('Active account not found.');
         }
 
-        const closedDate = new Date();
-        const openDate = new Date(account.openDate);
-        const d1 = new Date(openDate.getFullYear(), openDate.getMonth(), openDate.getDate());
-        const d2 = new Date(closedDate.getFullYear(), closedDate.getMonth(), closedDate.getDate());
+        const closedDate = toISTMidnightUTC(new Date());
+        const d1 = new Date(account.openDate);
+        const d2 = closedDate;
         const diffTime = d2.getTime() - d1.getTime();
         const noOfDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
 
@@ -170,7 +203,9 @@ export class AccountsService {
         const whereClause: any = { clientId };
 
         if (type === 'accountNo') {
-            whereClause.accountNo = { contains: query };
+            const numVal = Number.parseInt(query, 10);
+            const normalizedQuery = !isNaN(numVal) ? String(numVal) : query;
+            whereClause.accountNo = { contains: normalizedQuery };
         } else if (type === 'customerId') {
             whereClause.customerCode = { contains: query };
         } else if (type === 'mobileNumber') {
@@ -203,8 +238,10 @@ export class AccountsService {
                 id: account.id,
                 accountNo: account.accountNo,
                 customerCode: account.customerCode,
+                customerId: account.customer.id,
                 customerName: account.customer.name,
                 phone: account.customer.mobileNumber || account.customer.phone || 'N/A',
+                creditLimit: account.customer.creditLimit || 0,
                 lineNumber: account.lineNumber,
                 loanAmount: account.loanAmount,
                 interestAmount: account.interestAmount,
@@ -269,26 +306,11 @@ export class AccountsService {
         }
 
         // 3. Determine accountNo
-        let accountNo = '';
-        if (data.accountType === 'NEW') {
-            const prefix = String(data.lineNumber);
-            if (!data.enteredAccountNo.startsWith(prefix) || data.enteredAccountNo.length !== prefix.length + 3) {
-                throw new BadRequestException(
-                    `For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`
-                );
-            }
-            const suffix = data.enteredAccountNo.substring(prefix.length);
-            const suffixVal = Number.parseInt(suffix, 10);
-            if (isNaN(suffixVal) || suffixVal < 1 || suffixVal > 999) {
-                throw new BadRequestException(
-                    `For Line ${data.lineNumber}, allowed range is ${prefix}001 to ${prefix}999`
-                );
-            }
-            accountNo = data.enteredAccountNo;
-        } else {
-            // For renewal, use the entered account number directly
-            accountNo = data.enteredAccountNo;
+        const numVal = Number.parseInt(data.enteredAccountNo, 10);
+        if (isNaN(numVal) || numVal < 1 || numVal > 999) {
+            throw new BadRequestException('Account number must be between 1 and 999.');
         }
+        const accountNo = String(numVal);
 
         // 4. Parse open date
         let parsedOpenDate: Date;
@@ -297,9 +319,13 @@ export class AccountsService {
             const day = Number.parseInt(parts[0], 10);
             const month = Number.parseInt(parts[1], 10) - 1;
             const year = Number.parseInt(parts[2], 10);
-            parsedOpenDate = new Date(year, month, day);
+            parsedOpenDate = new Date(Date.UTC(year, month, day));
         } else {
-            parsedOpenDate = new Date(data.openDate);
+            const temp = new Date(data.openDate);
+            if (isNaN(temp.getTime())) {
+                throw new BadRequestException('Invalid open date format.');
+            }
+            parsedOpenDate = toISTMidnightUTC(temp);
         }
 
         if (isNaN(parsedOpenDate.getTime())) {
@@ -488,21 +514,152 @@ export class AccountsService {
             }
         });
 
-        const prefix = String(lineNumber);
-        let maxSuffix = 0;
-
+        let maxVal = 0;
         for (const acc of accounts) {
-            if (acc.accountNo.startsWith(prefix)) {
-                const suffixStr = acc.accountNo.substring(prefix.length);
-                const suffixNum = Number.parseInt(suffixStr, 10);
-                if (!Number.isNaN(suffixNum) && suffixNum > maxSuffix) {
-                    maxSuffix = suffixNum;
-                }
+            const numVal = Number.parseInt(acc.accountNo, 10);
+            if (!Number.isNaN(numVal) && numVal > maxVal) {
+                maxVal = numVal;
             }
         }
 
-        const nextSuffixNum = maxSuffix + 1;
-        const nextAccountNo = `${prefix}${String(nextSuffixNum).padStart(3, '0')}`;
+        const nextAccountNo = String(maxVal + 1);
         return nextAccountNo;
+    }
+
+    async findOne(clientId: number, accountId: number) {
+        const account = await this.prisma.loanAccount.findFirst({
+            where: {
+                id: accountId,
+                clientId
+            },
+            include: {
+                customer: true
+            }
+        });
+
+        if (!account) {
+            throw new NotFoundException('Account not found.');
+        }
+
+        return account;
+    }
+
+    async update(
+        clientId: number,
+        accountId: number,
+        data: UpdateAccountDto,
+        superAdminId?: number
+    ) {
+        const existingAccount = await this.prisma.loanAccount.findFirst({
+            where: {
+                id: accountId,
+                clientId
+            }
+        });
+
+        if (!existingAccount) {
+            throw new NotFoundException('Account not found.');
+        }
+
+        if (existingAccount.status !== 'ACTIVE') {
+            throw new BadRequestException('Only active accounts can be edited.');
+        }
+
+        const updateData: any = {};
+
+        if (data.accountNo !== undefined && data.accountNo !== null) {
+            const numVal = Number.parseInt(data.accountNo, 10);
+            if (isNaN(numVal) || numVal < 1 || numVal > 999) {
+                throw new BadRequestException('Account number must be between 1 and 999.');
+            }
+            const normalizedAccNo = String(numVal);
+
+            if (normalizedAccNo !== existingAccount.accountNo) {
+                const duplicate = await this.prisma.loanAccount.findFirst({
+                    where: {
+                        clientId,
+                        accountNo: normalizedAccNo,
+                        status: 'ACTIVE',
+                        id: { not: accountId }
+                    }
+                });
+                if (duplicate) {
+                    throw new BadRequestException('Account Number already exists.');
+                }
+                updateData.accountNo = normalizedAccNo;
+            }
+        }
+
+        if (data.loanAmount !== undefined && data.loanAmount !== null) {
+            updateData.loanAmount = data.loanAmount;
+        }
+
+        if (data.interestAmount !== undefined && data.interestAmount !== null) {
+            updateData.interestAmount = data.interestAmount;
+        }
+
+        if (data.noOfDue !== undefined && data.noOfDue !== null) {
+            updateData.noOfDue = data.noOfDue;
+        }
+
+        if (data.dueAmount !== undefined && data.dueAmount !== null) {
+            updateData.dueAmount = data.dueAmount;
+        }
+
+        if (data.processingAmount !== undefined && data.processingAmount !== null) {
+            updateData.processingAmount = data.processingAmount;
+        }
+
+        if (data.overDueDays !== undefined && data.overDueDays !== null) {
+            updateData.overDueDays = data.overDueDays;
+        }
+
+        if (data.previousCustomerAcNo !== undefined) {
+            updateData.previousCustomerAcNo = data.previousCustomerAcNo || null;
+        }
+
+        // Recalculate balanceAmount if loanAmount or interestAmount changed
+        if (updateData.loanAmount !== undefined || updateData.interestAmount !== undefined) {
+            const loanAmount = updateData.loanAmount !== undefined ? updateData.loanAmount : existingAccount.loanAmount;
+            const interestAmount = updateData.interestAmount !== undefined ? updateData.interestAmount : existingAccount.interestAmount;
+            const totalLoan = loanAmount + interestAmount;
+            updateData.balanceAmount = totalLoan - existingAccount.paidAmount;
+        }
+
+        return this.prisma.$transaction(
+            async tx => {
+                const updatedAccount = await tx.loanAccount.update({
+                    where: { id: accountId },
+                    data: {
+                        ...updateData,
+                        updatedBy: superAdminId ?? null
+                    }
+                });
+
+                // If balanceAmount or totalLoan changed, update all collection balances
+                if (updateData.loanAmount !== undefined || updateData.interestAmount !== undefined) {
+                    const collections = await tx.collection.findMany({
+                        where: { loanAccountId: accountId },
+                        orderBy: [{ collectionDate: 'asc' }, { id: 'asc' }]
+                    });
+
+                    let runningTotalPaid = 0;
+                    const updatedTotalLoan = updatedAccount.loanAmount + updatedAccount.interestAmount;
+                    for (const c of collections) {
+                        runningTotalPaid += c.collectedAmount;
+                        const balanceAmount = updatedTotalLoan - runningTotalPaid;
+                        await tx.collection.update({
+                            where: { id: c.id },
+                            data: { balanceAmount }
+                        });
+                    }
+                }
+
+                return updatedAccount;
+            },
+            {
+                isolationLevel: 'Serializable'
+            }
+        );
     }
 }

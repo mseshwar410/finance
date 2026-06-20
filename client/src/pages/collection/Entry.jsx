@@ -158,7 +158,7 @@ export default function CollectionEntry() {
     }
     lastSearchedRef.current = searchKey;
     try {
-      const raw = await triggerSearch(fullAccNo).unwrap();
+      const raw = await triggerSearch({ accountNo: fullAccNo, lineNumber: lineNo }).unwrap();
       const res = raw?.data || raw;
 
       if (res.status !== 'ACTIVE') {
@@ -171,20 +171,6 @@ export default function CollectionEntry() {
         }));
         if (!skipToast) {
           toast.error('Account is not active.');
-        }
-        return null;
-      }
-
-      if (res.lineNumber !== parseInt(lineNo, 10)) {
-        setAccountDetails(null);
-        setCollectionAmount('');
-        lastSearchedRef.current = '';
-        setErrors((p) => ({
-          ...p,
-          accountNo: `Account belongs to Line ${res.lineNumber}, not Line ${lineNo}.`,
-        }));
-        if (!skipToast) {
-          toast.error(`Account belongs to Line ${res.lineNumber}, not Line ${lineNo}.`);
         }
         return null;
       }
@@ -227,10 +213,10 @@ export default function CollectionEntry() {
       return Promise.resolve(null);
     }
 
-    if (!isValidAccountNo(lineNo, accountNoSuffix)) {
+    if (!isValidAccountNo(null, accountNoSuffix)) {
       setErrors((p) => ({
         ...p,
-        accountNo: getAccountNoRangeErrorMessage(lineNo)
+        accountNo: getAccountNoRangeErrorMessage()
       }));
       return Promise.resolve(null);
     }
@@ -433,7 +419,8 @@ export default function CollectionEntry() {
                             ref={accountInputRef}
                             type="text"
                             value={accountNoSuffix}
-                            placeholder={lineNo ? `e.g. suffix (1) or full (${lineNo}001)` : "Select Line first"}
+                            maxLength={3}
+                            placeholder={lineNo ? "e.g. 7" : "Select Line first"}
                             disabled={!lineNo}
                             onChange={(e) => {
                               setAccountNoSuffix(e.target.value.replace(/\D/g, ''));

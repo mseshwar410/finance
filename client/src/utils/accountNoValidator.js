@@ -9,23 +9,16 @@
  * @returns {boolean} - True if valid
  */
 export const isValidAccountNo = (lineNo, accountNo) => {
-  if (!lineNo || !accountNo) return false;
-  const prefix = String(lineNo);
-  if (!accountNo.startsWith(prefix) || accountNo.length !== prefix.length + 3) {
-    return false;
-  }
-  const suffix = accountNo.substring(prefix.length);
-  const suffixVal = parseInt(suffix, 10);
-  return !isNaN(suffixVal) && suffixVal >= 1 && suffixVal <= 999;
+  if (!accountNo) return false;
+  const val = parseInt(accountNo, 10);
+  return !isNaN(val) && val >= 1 && val <= 999 && /^\d{1,3}$/.test(accountNo);
 };
 
 /**
  * Returns the standard error message for an invalid account number range.
  * 
- * @param {string|number} lineNo - Selected line number
  * @returns {string} - Error message
  */
-export const getAccountNoRangeErrorMessage = (lineNo) => {
-  const prefix = String(lineNo || '');
-  return `For Line ${prefix}, allowed range is ${prefix}001 to ${prefix}999`;
+export const getAccountNoRangeErrorMessage = () => {
+  return "Account number must be between 1 and 999 (maximum 3 digits)";
 };

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, Edit } from 'lucide-react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '~components/forms';
@@ -353,6 +353,7 @@ function AddressFormFields({ isSubmitting }) {
 export default function EditAddress() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { data: addressResponse, isLoading, error } = useGetAddressByIdQuery(id);
   const [updateAddress, { isLoading: isSubmitting }] = useUpdateAddressMutation();
   const [errorMsg, setErrorMsg] = useState('');
@@ -362,7 +363,22 @@ export default function EditAddress() {
     try {
       await updateAddress({ id, body: data }).unwrap();
       toast.success('Address updated successfully!');
-      navigate('/address/list');
+      if (location.state?.from === '/account/edit') {
+        navigate('/account/edit', {
+          state: {
+            searchAccountNo: location.state.searchAccountNo,
+            searchLineNo: location.state.searchLineNo
+          }
+        });
+      } else if (location.state?.from === '/account/open') {
+        navigate('/account/open', {
+          state: {
+            formData: location.state.formData
+          }
+        });
+      } else {
+        navigate('/address/list');
+      }
     } catch (err) {
       console.error(err);
       const msg = err?.data?.message || err.message || 'An error occurred while updating the address.';
@@ -421,7 +437,7 @@ export default function EditAddress() {
                 <Edit className="text-white" size={20} />
               </div>
               <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Edit Address</h1>
+                <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Edit Address {id && `- ${id}`}</h1>
                 <p className="text-slate-500 text-[11px] sm:text-xs">Update the customer address details below</p>
               </div>
             </div>
