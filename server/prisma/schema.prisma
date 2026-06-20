@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "mysql"
-  url      = "mysql://root:Pass@123@localhost:3306/ak_dev"
+  url      = env("DATABASE_URL")
 }
 
 // *******************************************************************************************
