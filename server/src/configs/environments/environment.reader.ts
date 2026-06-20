@@ -21,15 +21,33 @@ export class ConfigReader {
                 return;
             }
 
-            // Construct absolute paths to the JSON configuration files
-            const basePath = path.resolve(process.cwd(), 'envs/base.json');
-            const envPath = path.resolve(process.cwd(), `envs/${env}.json`);
+            // Construct absolute paths to the JSON configuration files with fallback relative to __dirname
+            const basePath = fs.existsSync(path.resolve(process.cwd(), 'envs/base.json'))
+                ? path.resolve(process.cwd(), 'envs/base.json')
+                : path.resolve(__dirname, '../../../envs/base.json');
+            const envPath = fs.existsSync(path.resolve(process.cwd(), `envs/${env}.json`))
+                ? path.resolve(process.cwd(), `envs/${env}.json`)
+                : path.resolve(__dirname, `../../../envs/${env}.json`);
 
             // Read configurations in parallel
             const [baseConfig, envConfig] = this.readConfigFilesParallel(basePath, envPath);
 
             // Merge the base and environment configurations
             const mergedConfigs = this.mergeConfigs(baseConfig, envConfig);
+
+            // Override with environment variables if present
+            if (!mergedConfigs.server) {
+                mergedConfigs.server = {};
+            }
+            if (process.env.PORT) {
+                mergedConfigs.server.port = Number(process.env.PORT);
+            }
+            if (process.env.HOST) {
+                mergedConfigs.server.host = process.env.HOST;
+            } else if (process.env.PORT) {
+                // If PORT is specified (e.g. cloud environments like Render), default host to '0.0.0.0' to accept external traffic
+                mergedConfigs.server.host = '0.0.0.0';
+            }
 
             // Validate and initialize the configuration
             this.config = this.applyValidation(mergedConfigs as AppConfig);
