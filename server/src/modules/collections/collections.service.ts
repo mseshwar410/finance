@@ -195,20 +195,30 @@ export class CollectionsService {
                     }
                 }
             },
-            orderBy: {
-                createdAt: 'desc'
-            }
+            orderBy: [
+                {
+                    loanAccount: {
+                        collectionOrder: 'asc'
+                    }
+                },
+                {
+                    loanAccount: {
+                        accountNo: 'asc'
+                    }
+                }
+            ]
         });
 
         return collections.map(col => ({
             id: col.id,
             collectionDate: col.collectionDate,
+            createdAt: col.createdAt,
             collectionAmount: col.collectionAmount,
             collectedAmount: col.collectedAmount,
             balanceAmount: col.balanceAmount,
             paymentMode: col.paymentMode,
             accountNo: col.loanAccount.accountNo,
-            customerName: col.loanAccount.customer.name,
+            customerName: col.loanAccount.customer?.name || '',
             lineNumber: col.loanAccount.lineNumber,
             status: col.loanAccount.status
         }));

@@ -1,5 +1,6 @@
-import React from 'react';
-import { Banknote, Clock, Wallet, CreditCard, RotateCw } from 'lucide-react';
+import React, { useState } from 'react';
+import { Banknote, Clock, Wallet, CreditCard, RotateCw, ArrowUpDown } from 'lucide-react';
+import dayjs from 'dayjs';
 
 export default function CurrentCollectionPanel({
   isFetching,
@@ -14,6 +15,58 @@ export default function CurrentCollectionPanel({
     : Array.isArray(curColData?.data)
     ? curColData.data
     : [];
+
+  const [sortKey, setSortKey] = useState('order'); // 'order', 'accountNo', 'time', 'collectedAmount'
+  const [sortDirection, setSortDirection] = useState('asc'); // 'asc' or 'desc'
+
+  const handleSort = (key) => {
+    if (sortKey === key) {
+      if (sortDirection === 'asc') {
+        setSortDirection('desc');
+      } else {
+        setSortKey('order');
+        setSortDirection('asc');
+      }
+    } else {
+      setSortKey(key);
+      setSortDirection('asc');
+    }
+  };
+
+  const getSortIcon = (key) => {
+    if (sortKey !== key) {
+      return <ArrowUpDown size={10} className="opacity-40" />;
+    }
+    return (
+      <ArrowUpDown 
+        size={10} 
+        className={`text-blue-500 font-bold transition-transform duration-200 ${
+          sortDirection === 'desc' ? 'rotate-180' : ''
+        }`} 
+      />
+    );
+  };
+
+  const sortedColList = [...curColList].sort((a, b) => {
+    if (sortKey === 'accountNo') {
+      const valA = a.accountNo || '';
+      const valB = b.accountNo || '';
+      return sortDirection === 'asc' 
+        ? valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' })
+        : valB.localeCompare(valA, undefined, { numeric: true, sensitivity: 'base' });
+    }
+    if (sortKey === 'time') {
+      const valA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const valB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return sortDirection === 'asc' ? valA - valB : valB - valA;
+    }
+    if (sortKey === 'collectedAmount') {
+      const valA = a.collectedAmount || 0;
+      const valB = b.collectedAmount || 0;
+      return sortDirection === 'asc' ? valA - valB : valB - valA;
+    }
+    return 0;
+  });
 
   const accountsPaidCount = curColList.filter(c => c.collectedAmount > 0).length;
   const totalCollectedSum = curColList.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
@@ -67,12 +120,31 @@ export default function CurrentCollectionPanel({
           </div>
         ) : (
           <div className="border border-slate-200/60 dark:border-slate-800/65 rounded-xl overflow-hidden flex-1 flex flex-col">
-            <div className="bg-slate-50/80 dark:bg-slate-900/60 px-3 py-2 border-b border-slate-200/60 dark:border-slate-800/60 flex justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
-              <span>ACCOUNT NO</span>
-              <span>COLLECTED</span>
+            <div className="bg-slate-50/80 dark:bg-slate-900/60 px-3 py-2 border-b border-slate-200/60 dark:border-slate-800/60 flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none">
+              <button 
+                type="button" 
+                onClick={() => handleSort('accountNo')}
+                className="flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider flex-1 text-left min-w-0"
+              >
+                ACCOUNT NO {getSortIcon('accountNo')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSort('time')}
+                className="flex items-center justify-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider w-20 flex-none"
+              >
+                TIME {getSortIcon('time')}
+              </button>
+              <button 
+                type="button" 
+                onClick={() => handleSort('collectedAmount')}
+                className="flex items-center justify-end gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider w-24 flex-none"
+              >
+                COLLECTED {getSortIcon('collectedAmount')}
+              </button>
             </div>
             <div className="overflow-y-auto max-h-[350px] divide-y divide-slate-100 dark:divide-slate-800/50 flex-1">
-              {curColList.map((col) => {
+              {sortedColList.map((col) => {
                 const isPaid = col.collectedAmount > 0;
                 const isUPI = col.paymentMode === 'UPI';
                 return (
@@ -95,7 +167,16 @@ export default function CurrentCollectionPanel({
                         {col.customerName}
                       </p>
                     </div>
-                    <div className="text-right flex-none">
+                    <div className="w-20 text-center flex-none">
+                      {isPaid && col.createdAt ? (
+                        <span className="inline-flex items-center text-[9px] font-semibold text-slate-400 dark:text-slate-500 bg-slate-100/50 dark:bg-slate-800/40 px-1 py-0.5 rounded">
+                          {dayjs(col.createdAt).format('hh:mm A')}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-slate-300 dark:text-slate-700">-</span>
+                      )}
+                    </div>
+                    <div className="w-24 text-right flex-none">
                       <span className={`text-xs font-extrabold ${
                         isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
                       }`}>
