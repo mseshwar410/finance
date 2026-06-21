@@ -21,12 +21,7 @@ export default function CurrentCollectionPanel({
 
   const handleSort = (key) => {
     if (sortKey === key) {
-      if (sortDirection === 'asc') {
-        setSortDirection('desc');
-      } else {
-        setSortKey('order');
-        setSortDirection('asc');
-      }
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
     } else {
       setSortKey(key);
       setSortDirection('asc');
