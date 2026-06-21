@@ -1,423 +1,152 @@
-import React, { useState, useEffect } from 'react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line,
-  Area,
-  AreaChart
-} from 'recharts';
-import {
-  DollarSign,
-  Users,
-  CreditCard,
-  Smartphone,
-  TrendingUp,
-  Calendar,
-  RefreshCw
-} from 'lucide-react';
-import { getDashboardData, getRealtimeUpdates } from '../../lib/dashboardData';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Search, ChevronRight, Sparkles } from 'lucide-react';
+import { useAdminMenu } from '../../components/AdminMenu';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAuth } from '../../authentication/AuthContext';
 
 const AdminDashboard = () => {
   const { user } = useAuth();
-  const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [lastUpdate, setLastUpdate] = useState(new Date());
+  const menuData = useAdminMenu();
   const { t, language } = useLanguage();
+  const [searchQuery, setSearchQuery] = useState('');
 
-  useEffect(() => {
-    loadDashboardData();
-
-    // Set up real-time updates
-    const interval = setInterval(async () => {
-      try {
-        const updates = await getRealtimeUpdates();
-        setLastUpdate(new Date());
-        // In a real app, you'd update the data accordingly
-      } catch (error) {
-        console.error('Failed to get real-time updates:', error);
+  // Filter categories and their sub-items based on search query
+  const filteredMenu = menuData
+    .map(category => {
+      // Skip dashboard link as we are already on dashboard
+      if (category.link === "/") {
+        return null;
       }
-    }, 30000); // Update every 30 seconds
 
-    return () => clearInterval(interval);
-  }, []);
+      // If category itself has a direct link (like Dashboard or Auth)
+      if (category.link) {
+        const matches = category.title.toLowerCase().includes(searchQuery.toLowerCase());
+        return matches ? category : null;
+      }
 
-  const loadDashboardData = async () => {
-    try {
-      const data = await getDashboardData();
-      setDashboardData(data);
-      setLoading(false);
-    } catch (error) {
-      console.error('Failed to load dashboard data:', error);
-      setLoading(false);
-    }
-  };
+      // If category has sub-items
+      const filteredItems = category.items.filter(item =>
+        item.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        category.title.toLowerCase().includes(searchQuery.toLowerCase())
+      );
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 p-3 sm:p-4 md:p-6" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif' }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col items-center justify-center h-96">
-            <div className="relative">
-              <div className="animate-spin rounded-full h-16 w-16 border-4 border-purple-200"></div>
-              <div className="animate-spin rounded-full h-16 w-16 border-4 border-purple-600 border-t-transparent absolute top-0 left-0"></div>
-            </div>
-            <p className="mt-6 text-lg font-semibold text-slate-700 tracking-tight">Loading dashboard...</p>
-            <p className="mt-2 text-sm text-slate-500 font-medium">Fetching latest collection data</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+      if (filteredItems.length > 0) {
+        return {
+          ...category,
+          items: filteredItems
+        };
+      }
+      return null;
+    })
+    .filter(Boolean);
 
   return (
-    <div className={`min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 p-3 sm:p-4 md:p-6 ${language === 'ta' ? 'tamil-text' : ''}`} style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif' }}>
-      <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
-        {/* Content starts here */}
-
-        {/* Header */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-lg shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 tracking-tight" style={{ fontWeight: '700' }}>
-                {t('admin-dashboard')}
+    <div className={`min-h-screen bg-slate-50/50 p-4 sm:p-6 md:p-8 ${language === 'ta' ? 'tamil-text' : ''}`}>
+      <div className="max-w-7xl mx-auto space-y-6">
+        
+        {/* Welcome Banner */}
+        <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 rounded-3xl p-6 sm:p-8 md:p-10 text-white shadow-xl shadow-indigo-500/10">
+          <div className="absolute top-0 right-0 -mt-4 -mr-4 w-56 h-56 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute bottom-0 left-0 -mb-6 -ml-6 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+          
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold tracking-wide text-blue-100 border border-white/10">
+                <Sparkles size={12} className="text-amber-300" />
+                {t('welcome-back')}
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                {user?.name || 'Admin'}
               </h1>
-              <p className="text-slate-600 mt-2 text-sm sm:text-base leading-relaxed">
-                {t('today-collection-overview')}
+              <p className="text-blue-100/90 text-sm sm:text-base max-w-xl">
+                Quickly access all control panels, account entries, reports, and system configurations from the main menu below.
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 bg-slate-50/80 px-3 py-2 rounded-full backdrop-blur-sm border border-slate-200/50">
-              <RefreshCw size={14} className="animate-spin" />
-              <span className="font-medium">{t('updated')} {lastUpdate.toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-              })}</span>
+
+            {/* Quick Search */}
+            <div className="relative w-full md:w-80">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <input
+                type="text"
+                placeholder="Search menu options..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-11 pr-4 py-3 bg-white text-slate-800 rounded-2xl border-none outline-none shadow-lg focus:ring-2 focus:ring-indigo-500 transition-all font-medium placeholder:text-slate-450"
+              />
             </div>
           </div>
         </div>
 
-        {/* Key Metrics Cards */}
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.role === 'staff' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3 sm:gap-4 md:gap-6`}>
-          {/* Today's Collection Total */}
-          <div className="group bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-emerald-500/25 hover:shadow-2xl hover:shadow-emerald-500/30 transition-all duration-300 hover:scale-[1.02] cursor-pointer">
-            <div className="flex items-center justify-between mb-4">
-              <div className="bg-white/20 backdrop-blur-sm p-2 sm:p-3 rounded-xl sm:rounded-2xl">
-                <DollarSign className="text-white" size={20} />
-              </div>
-              <div className="opacity-80 group-hover:opacity-100 transition-opacity">
-                <TrendingUp size={16} />
-              </div>
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-emerald-100 mb-1 tracking-wide uppercase">
-                {t('today-collection')}
-              </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-bold mb-2 tracking-tight">
-                {formatCurrency(dashboardData.todayCollection.total)}
-              </p>
-              <p className="text-xs sm:text-sm text-emerald-100/80">
-                {dashboardData.todayCollection.customers} {t('customers')}
-              </p>
-            </div>
-          </div>
-
-          {/* Cash Collection */}
-          <div className="group bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-blue-500/25 hover:shadow-2xl hover:shadow-blue-500/30 transition-all duration-300 hover:scale-[1.02] cursor-pointer">
-            <div className="flex items-center justify-between mb-4">
-              <div className="bg-white/20 backdrop-blur-sm p-2 sm:p-3 rounded-xl sm:rounded-2xl">
-                <CreditCard className="text-white" size={20} />
-              </div>
-              <div className="opacity-80 group-hover:opacity-100 transition-opacity">
-                <TrendingUp size={16} />
-              </div>
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-blue-100 mb-1 tracking-wide uppercase">
-                {t('cash-collection')}
-              </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-bold mb-2 tracking-tight">
-                {formatCurrency(dashboardData.todayCollection.cash)}
-              </p>
-              <p className="text-xs sm:text-sm text-blue-100/80">
-                {Math.round((dashboardData.todayCollection.cash / dashboardData.todayCollection.total) * 100)}% {t('of-total')}
-              </p>
-            </div>
-          </div>
-
-          {/* UPI Collection */}
-          <div className="group bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-purple-500/25 hover:shadow-2xl hover:shadow-purple-500/30 transition-all duration-300 hover:scale-[1.02] cursor-pointer">
-            <div className="flex items-center justify-between mb-4">
-              <div className="bg-white/20 backdrop-blur-sm p-2 sm:p-3 rounded-xl sm:rounded-2xl">
-                <Smartphone className="text-white" size={20} />
-              </div>
-              <div className="opacity-80 group-hover:opacity-100 transition-opacity">
-                <TrendingUp size={16} />
-              </div>
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-purple-100 mb-1 tracking-wide uppercase">
-                {t('upi-collection')}
-              </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-bold mb-2 tracking-tight">
-                {formatCurrency(dashboardData.todayCollection.upi)}
-              </p>
-              <p className="text-xs sm:text-sm text-purple-100/80">
-                {Math.round((dashboardData.todayCollection.upi / dashboardData.todayCollection.total) * 100)}% {t('of-total')}
-              </p>
-            </div>
-          </div>
-
-          {/* Cash in Hand */}
-          {user?.role !== 'staff' && (
-            <div className="group bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-amber-500/25 hover:shadow-2xl hover:shadow-amber-500/30 transition-all duration-300 hover:scale-[1.02] cursor-pointer">
-              <div className="flex items-center justify-between mb-4">
-                <div className="bg-white/20 backdrop-blur-sm p-2 sm:p-3 rounded-xl sm:rounded-2xl">
-                  <Users className="text-white" size={20} />
-                </div>
-                <div className="opacity-80 group-hover:opacity-100 transition-opacity">
-                  <TrendingUp size={16} />
-                </div>
-              </div>
-              <div>
-                <p className="text-xs sm:text-sm font-medium text-amber-100 mb-1 tracking-wide uppercase">
-                  {t('cash-in-hand')}
-                </p>
-                <p className="text-xl sm:text-2xl md:text-3xl font-bold mb-2 tracking-tight">
-                  {formatCurrency(dashboardData.cashInHand.total)}
-                </p>
-                <p className="text-xs sm:text-sm text-amber-100/80">
-                  {dashboardData.cashInHand.agents.length} {t('agents')}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-
-          {/* Collection Trend Chart */}
-          <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-gradient-to-br from-purple-500 to-purple-600 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
-                <TrendingUp className="text-white" size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('collection-trend')}</h3>
-                <p className="text-sm text-slate-600 font-medium">{t('last-7-days')}</p>
-              </div>
-            </div>
-            <div className="h-64 sm:h-72 md:h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={dashboardData.collectionTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" strokeOpacity={0.5} />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
-                    tickFormatter={(value) => new Date(value).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
-                    tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}K`}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(value) => [formatCurrency(value), 'Collection']}
-                    labelFormatter={(label) => new Date(label).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}
-                    contentStyle={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                      backdropFilter: 'blur(12px)',
-                      border: '1px solid rgba(255, 255, 255, 0.2)',
-                      borderRadius: '12px',
-                      fontSize: '14px',
-                      fontWeight: '500',
-                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="amount"
-                    stroke="#8b5cf6"
-                    fill="url(#colorGradient)"
-                    strokeWidth={3}
-                  />
-                  <defs>
-                    <linearGradient id="colorGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.05}/>
-                    </linearGradient>
-                  </defs>
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Payment Methods Distribution */}
-          <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-gradient-to-br from-blue-500 to-blue-600 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
-                <CreditCard className="text-white" size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('payment-methods')}</h3>
-                <p className="text-sm text-slate-600 font-medium">{t('today-breakdown')}</p>
-              </div>
-            </div>
-            <div className="h-64 sm:h-72 md:h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={dashboardData.paymentMethods}
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={70}
-                    innerRadius={40}
-                    dataKey="value"
-                    strokeWidth={0}
-                  >
-                    {dashboardData.paymentMethods.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value) => formatCurrency(value)}
-                    contentStyle={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                      backdropFilter: 'blur(12px)',
-                      border: '1px solid rgba(255, 255, 255, 0.2)',
-                      borderRadius: '12px',
-                      fontSize: '14px',
-                      fontWeight: '500',
-                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            {/* Legend */}
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              {dashboardData.paymentMethods.map((method, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-full"
-                    style={{ backgroundColor: method.color }}
-                  ></div>
-                  <span className="text-xs sm:text-sm font-medium text-slate-700">{method.name}</span>
-                  <span className="text-xs text-slate-500 ml-auto">
-                    {Math.round((method.value / dashboardData.todayCollection.total) * 100)}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Cash in Hand Details */}
-        {user?.role !== 'staff' && (
-          <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-gradient-to-br from-amber-500 to-orange-500 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
-                <Users className="text-white" size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('agent-cash-hand')}</h3>
-                <p className="text-sm text-slate-600 font-medium">{t('current-holdings')}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {dashboardData.cashInHand.agents.map((agent, index) => (
-                <div key={index} className="group bg-gradient-to-br from-slate-50 to-slate-100/50 rounded-xl sm:rounded-2xl p-4 sm:p-5 border border-slate-200/60 hover:border-slate-300/80 transition-all duration-300 hover:shadow-lg hover:shadow-slate-200/50 hover:scale-[1.02] cursor-pointer">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{agent.name}</h4>
-                    <span className="text-xs font-medium text-slate-600 bg-white/80 px-2 py-1 rounded-full border border-slate-200/50">
-                      {agent.location}
-                    </span>
+        {/* Dashboard Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredMenu.map((category, idx) => {
+            const IconComponent = category.icon;
+            
+            // Render category card
+            return (
+              <div 
+                key={idx} 
+                className="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden"
+              >
+                {/* Header */}
+                <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex items-center gap-4">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white shadow-md shadow-indigo-500/10">
+                    <IconComponent size={20} />
                   </div>
-                  <p className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-                    {formatCurrency(agent.amount)}
-                  </p>
-                  <div className="mt-2 flex items-center gap-1">
-                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
-                    <span className="text-xs text-slate-500 font-medium">{t('active')}</span>
+                  <div>
+                    <h2 className="font-bold text-slate-800 tracking-tight text-base sm:text-lg">
+                      {category.title}
+                    </h2>
+                    <p className="text-xs text-slate-500 font-medium">
+                      {category.link ? 'Main Screen' : `${category.items.length} Actions`}
+                    </p>
                   </div>
                 </div>
-              ))}
-            </div>
+
+                {/* Submenu Items / Links */}
+                <div className="flex-1 p-4">
+                  {category.link ? (
+                    <Link
+                      to={category.link}
+                      className="flex items-center justify-between p-3.5 rounded-2xl hover:bg-slate-50 text-slate-700 hover:text-indigo-600 font-semibold text-sm transition-all duration-200"
+                    >
+                      <span>Open {category.title}</span>
+                      <ChevronRight size={16} className="text-slate-400 hover:text-indigo-600" />
+                    </Link>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-1">
+                      {category.items.map((item, itemIdx) => (
+                        <Link
+                          key={itemIdx}
+                          to={item.link}
+                          className="flex items-center justify-between p-3 rounded-2xl hover:bg-indigo-50/50 text-slate-600 hover:text-indigo-700 font-semibold text-sm transition-all duration-200 group"
+                        >
+                          <span>{item.label}</span>
+                          <ChevronRight size={16} className="text-slate-400 group-hover:translate-x-0.5 group-hover:text-indigo-600 transition-all" />
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Empty State when no search results */}
+        {filteredMenu.length === 0 && (
+          <div className="flex flex-col items-center justify-center p-12 bg-white rounded-3xl border border-slate-100 shadow-sm text-center">
+            <p className="text-slate-400 font-medium mb-1">No menu options found matching "{searchQuery}"</p>
+            <button 
+              onClick={() => setSearchQuery('')}
+              className="text-indigo-600 font-bold text-sm hover:underline"
+            >
+              Clear search query
+            </button>
           </div>
         )}
 
-        {/* Monthly Collection Target */}
-        {user?.role !== 'staff' && (
-          <div className="bg-white/80 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl shadow-slate-200/50 p-4 sm:p-6 md:p-8 border border-white/20">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-gradient-to-br from-green-500 to-emerald-500 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-lg">
-                <Calendar className="text-white" size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{t('monthly-collection')}</h3>
-                <p className="text-sm text-slate-600 font-medium">{t('yearly-overview')}</p>
-              </div>
-            </div>
-            <div className="h-64 sm:h-72 md:h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dashboardData.monthlyCollection} barCategoryGap="25%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" strokeOpacity={0.5} />
-                  <XAxis
-                    dataKey="month"
-                    tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
-                    tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}K`}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(value, name) => [
-                      formatCurrency(value),
-                      name === 'amount' ? 'Collected' : 'Target'
-                    ]}
-                    contentStyle={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                      backdropFilter: 'blur(12px)',
-                      border: '1px solid rgba(255, 255, 255, 0.2)',
-                      borderRadius: '12px',
-                      fontSize: '14px',
-                      fontWeight: '500',
-                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
-                    }}
-                  />
-                  <Bar dataKey="target" fill="#e5e7eb" name="target" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="amount" fill="#10b981" name="amount" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
