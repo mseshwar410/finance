@@ -11,6 +11,7 @@ import {
   Filter
 } from 'lucide-react';
 import { useGetAddressesQuery } from '~services/apiSlice';
+import { renderAddressWithGpsLink, extractGpsCoords } from '../../utils/mapUtils';
 
 export default function AddressList() {
   const navigate = useNavigate();
@@ -245,19 +246,43 @@ export default function AddressList() {
                       {item.status}
                     </span>
                   </div>
-
                   <div className="space-y-2 mb-3">
                     <div className="flex items-center gap-2">
-                      <Phone className="text-gray-400 flex-shrink-0" size={14} />
-                      <span className="text-sm text-gray-900">{item.mobile}</span>
+                      <a
+                        href={`tel:${item.mobile}`}
+                        className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Phone className="text-blue-500 flex-shrink-0" size={14} />
+                        <span>{item.mobile}</span>
+                      </a>
                     </div>
                     <div className="flex items-start gap-2">
-                      <MapPin className="text-gray-400 flex-shrink-0 mt-0.5" size={14} />
+                      {(() => {
+                        const coords = extractGpsCoords(item.address);
+                        if (coords) {
+                          const mapUrl = `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
+                          return (
+                            <a
+                              href={mapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-red-500 hover:text-red-700 flex-shrink-0 mt-0.5"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <MapPin size={14} />
+                            </a>
+                          );
+                        }
+                        return <MapPin className="text-gray-400 flex-shrink-0 mt-0.5" size={14} />;
+                      })()}
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm text-gray-900 break-words">{item.address}</div>
-                        <div className="text-xs text-gray-500 mt-1">
-                          {item.city}, {item.state} - {item.pincode}
+                        <div className="text-[10px] text-gray-900 break-words">
+                          {renderAddressWithGpsLink(item.address)}
                         </div>
+                        {/* <div className="text-xs text-gray-500 mt-1">
+                          {item.city}, {item.state} - {item.pincode}
+                        </div> */}
                       </div>
                     </div>
                   </div>
@@ -367,19 +392,23 @@ export default function AddressList() {
                       </div>
                     </td>
                     <td className="px-4 py-4">
-                      <div className="flex items-center gap-2">
-                        <Phone className="text-gray-400" size={14} />
-                        <span className="text-sm text-gray-900">{item.mobile}</span>
-                      </div>
+                      <a
+                        href={`tel:${item.mobile}`}
+                        className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Phone className="text-blue-500" size={14} />
+                        <span>{item.mobile}</span>
+                      </a>
                     </td>
                     <td className="px-4 py-4">
                       <div className="max-w-xs">
-                        <div className="text-sm text-gray-900 truncate" title={item.address}>
-                          {item.address}
+                        <div className="text-[11px] text-gray-900 " title={item.address}>
+                          {renderAddressWithGpsLink(item.address)}
                         </div>
-                        <div className="text-xs text-gray-500 mt-1">
+                        {/* <div className="text-xs text-gray-500 mt-1">
                           {item.city}, {item.state} - {item.pincode}
-                        </div>
+                        </div> */}
                       </div>
                     </td>
                     <td className="px-4 py-4">

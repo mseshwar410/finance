@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, Edit } from 'lucide-react';
+import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, Edit, MapPin } from 'lucide-react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { addressSchema } from '~src/schemas/addressSchema';
 import { useGetPincodeDetailsQuery } from '~services/pincodeApi';
 import { useGetAddressByIdQuery, useUpdateAddressMutation, useLazyGetAddressByIdQuery } from '~services/apiSlice';
 import { useAuth } from '@/authentication/AuthContext';
+import MapModal from '../../components/MapModal';
 
 const handleBack = () => {
   window.history.back();
@@ -33,8 +34,43 @@ function AddressFormFields({ isSubmitting }) {
   const [isLoadingAreas, setIsLoadingAreas] = useState(false);
   const [guarantorInfo, setGuarantorInfo] = useState(null);
   const [guarantorLoading, setGuarantorLoading] = useState(false);
-    const { user } = useAuth();
-    const orgCode = user?.uniqueCode || 'RVE';
+  const { user } = useAuth();
+  const orgCode = user?.uniqueCode || 'RVE';
+  const [isMapOpen, setIsMapOpen] = useState(false);
+
+  const handleMapConfirm = (resolvedAddress, coords) => {
+    const addr = resolvedAddress.address || {};
+    
+    // Set PIN code
+    const postcode = addr.postcode || '';
+    if (postcode && /^\d{6}$/.test(postcode)) {
+      setValue('pincode', postcode, { shouldValidate: true });
+    }
+    
+    // Set Area
+    const areaVal = addr.suburb || addr.neighbourhood || addr.city_district || addr.village || addr.city || '';
+    if (areaVal) {
+      setAreaOptions(prev => {
+        const exists = prev.some(opt => opt.value === areaVal);
+        if (!exists) {
+          const filtered = prev.filter(opt => opt.value !== '');
+          return [...filtered, { value: areaVal, label: areaVal }];
+        }
+        return prev;
+      });
+      setValue('area', areaVal, { shouldValidate: true });
+    }
+    
+    // Format full address
+    let fullAddr = resolvedAddress.display_name;
+    fullAddr += `\nGPS: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`;
+    
+    setValue('address', fullAddr, { shouldValidate: true });
+    setValue('latitude', coords.lat);
+    setValue('longitude', coords.lng);
+    
+    toast.success('Address and GPS coordinates auto-filled successfully!');
+  };
 
   const guarantorCode = watch('guarantorCode');
   const [triggerGetAddress] = useLazyGetAddressByIdQuery();
@@ -116,11 +152,18 @@ function AddressFormFields({ isSubmitting }) {
     if (pincodeData && pincodeData[0] && pincodeData[0].Status === 'Success' && pincodeData[0].PostOffice) {
       const postOffices = pincodeData[0].PostOffice;
       const areas = postOffices.map(po => po.Name);
+      
+      const currentArea = getValues('area');
+      if (currentArea && !areas.includes(currentArea)) {
+        areas.push(currentArea);
+      }
+      
       const options = areas.map(a => ({ value: a, label: a }));
       setAreaOptions(options);
 
-      const currentArea = getValues('area');
-      if (!areas.includes(currentArea)) {
+      if (currentArea && !areas.includes(currentArea)) {
+        setValue('area', areas[0], { shouldValidate: true });
+      } else if (!currentArea) {
         setValue('area', areas[0], { shouldValidate: true });
       }
     } else {
@@ -256,7 +299,28 @@ function AddressFormFields({ isSubmitting }) {
               </div>
             </div>
             <div className="mt-3 sm:mt-4">
-              <TextAreaField name="address" label="Full Address" placeholder="Enter complete address" rows={2} required />
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                  <span>Full Address</span>
+                  <span className="text-red-500">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsMapOpen(true)}
+                  className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-xs font-semibold hover:bg-blue-100 active:bg-blue-200 transition-all cursor-pointer font-inter animate-pulse hover:animate-none"
+                >
+                  <MapPin size={13} className="text-blue-500" />
+                  Locate on Map / GPS
+                </button>
+              </div>
+              <TextAreaField name="address" placeholder="Enter complete address" rows={2} required />
+              
+              <MapModal
+                isOpen={isMapOpen}
+                onClose={() => setIsMapOpen(false)}
+                onConfirm={handleMapConfirm}
+                orgCode={orgCode}
+              />
             </div>
           </FormSection>
         </div>

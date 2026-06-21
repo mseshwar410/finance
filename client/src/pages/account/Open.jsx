@@ -36,10 +36,12 @@ import DatePickerField from './components/DatePickerField';
 import CustomerDetailsCard from './components/CustomerDetailsCard';
 import GuidelinePanel from './components/GuidelinePanel';
 import { useAuth } from '../../authentication/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 function AccountFormContent({ handleBack }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const orgCode = user?.uniqueCode || 'RVE';
   const location = useLocation();
   const {
@@ -75,29 +77,29 @@ function AccountFormContent({ handleBack }) {
   const loanTypeOptions = React.useMemo(() => {
     if (!selectedLineObj) {
       return [
-        { value: 'Daily', label: 'Daily' },
-        { value: 'Weekly', label: 'Weekly' },
-        { value: 'Monthly', label: 'Monthly' }
+        { value: 'Daily', label: t('daily') },
+        { value: 'Weekly', label: t('weekly') },
+        { value: 'Monthly', label: t('monthly') }
       ];
     }
     const type = selectedLineObj.lineType;
     if (type === 'Weekly') {
       return [
-        { value: 'Weekly', label: 'Weekly' },
-        { value: 'Monthly', label: 'Monthly' }
+        { value: 'Weekly', label: t('weekly') },
+        { value: 'Monthly', label: t('monthly') }
       ];
     }
     if (type === 'Monthly') {
       return [
-        { value: 'Monthly', label: 'Monthly' }
+        { value: 'Monthly', label: t('monthly') }
       ];
     }
     return [
-      { value: 'Daily', label: 'Daily' },
-      { value: 'Weekly', label: 'Weekly' },
-      { value: 'Monthly', label: 'Monthly' }
+      { value: 'Daily', label: t('daily') },
+      { value: 'Weekly', label: t('weekly') },
+      { value: 'Monthly', label: t('monthly') }
     ];
-  }, [selectedLineObj]);
+  }, [selectedLineObj, t]);
 
   // Sync loanType value to match available options
   useEffect(() => {
@@ -173,10 +175,10 @@ function AccountFormContent({ handleBack }) {
       setCustomerDetails(null);
       setError('customerId', {
         type: 'manual',
-        message: err?.data?.message || 'Customer ID not found.'
+        message: err?.data?.message || t('msg-customer-not-found')
       });
     }
-  }, [triggerCheckCustomer, setValue, setError, clearErrors]);
+  }, [triggerCheckCustomer, setValue, setError, clearErrors, t]);
 
   // Handle Customer ID Check (NEW account type)
   const handleCustomerBlur = async () => {
@@ -188,7 +190,7 @@ function AccountFormContent({ handleBack }) {
     try {
       isFetchingCustomerRef.current = true;
       await loadCustomer(customerId);
-      toast.success('Customer found successfully!');
+      toast.success(t('msg-customer-found'));
       
       // Focus on the lineNo select box after it gets enabled
       setTimeout(() => {
@@ -198,7 +200,7 @@ function AccountFormContent({ handleBack }) {
         }
       }, 50);
     } catch (err) {
-      toast.error('Customer ID not found.');
+      toast.error(t('msg-customer-not-found'));
     } finally {
       isFetchingCustomerRef.current = false;
     }
@@ -230,7 +232,7 @@ function AccountFormContent({ handleBack }) {
       if (isNaN(numVal) || numVal < 1 || numVal > 999) {
         setError('accountNo', {
           type: 'manual',
-          message: 'Must be between 1 and 999'
+          message: t('msg-must-be-between-1-999')
         });
         return;
       }
@@ -255,9 +257,9 @@ function AccountFormContent({ handleBack }) {
           setValue('collectionOrderNo', '');
           setError('accountNo', {
             type: 'manual',
-            message: 'This user already has an active account.'
+            message: t('msg-already-active-account')
           });
-          toast.error('This user already has an active account.');
+          toast.error(t('msg-already-active-account'));
           return;
         }
 
@@ -287,7 +289,7 @@ function AccountFormContent({ handleBack }) {
         setValue('collectionOrderNo', '', { shouldValidate: true });
 
         clearErrors('accountNo');
-        toast.success('Account details loaded for renewal!');
+        toast.success(t('msg-renewal-details-loaded'));
       } catch (err) {
         setCustomerDetails(null);
         setValue('customerId', '');
@@ -301,9 +303,9 @@ function AccountFormContent({ handleBack }) {
         setValue('collectionOrderNo', '');
         setError('accountNo', {
           type: 'manual',
-          message: err?.data?.message || 'Account Number not found.'
+          message: err?.data?.message || t('msg-account-not-found')
         });
-        toast.error('Account Number not found.');
+        toast.error(t('msg-account-not-found'));
       } finally {
         isFetchingAccountRef.current = false;
       }
@@ -329,13 +331,13 @@ function AccountFormContent({ handleBack }) {
         if (res.active || !res.available) {
           setError('accountNo', {
             type: 'manual',
-            message: 'This user already has an active account.'
+            message: t('msg-already-active-account')
           });
-          toast.error('This user already has an active account.');
+          toast.error(t('msg-already-active-account'));
         } else {
           clearErrors('accountNo');
-          setAccountNoCheckMessage('Available');
-          toast.success('Account Number is available.');
+          setAccountNoCheckMessage(t('available'));
+          toast.success(t('msg-account-available'));
           // Auto move focus to next field: loanAmount
           setTimeout(() => {
             document.getElementsByName('loanAmount')?.[0]?.focus();
@@ -344,7 +346,7 @@ function AccountFormContent({ handleBack }) {
       } catch (err) {
         setError('accountNo', {
           type: 'manual',
-          message: err?.data?.message || 'Error checking availability.'
+          message: err?.data?.message || t('msg-error-checking-availability')
         });
       } finally {
         isFetchingAccountRef.current = false;
@@ -363,7 +365,7 @@ function AccountFormContent({ handleBack }) {
     if (!lineNo) {
       setError('previousCustomerAcNo', {
         type: 'manual',
-        message: 'Please select a line first.'
+        message: t('msg-select-line-first')
       });
       setValue('collectionOrderNo', '');
       return;
@@ -376,34 +378,34 @@ function AccountFormContent({ handleBack }) {
       if (res.status !== 'ACTIVE') {
         setError('previousCustomerAcNo', {
           type: 'manual',
-          message: 'Previous Account No not available'
+          message: t('msg-prev-acc-not-available')
         });
         setValue('collectionOrderNo', '');
-        toast.error('Previous Account No is not active.');
+        toast.error(t('msg-prev-acc-not-active'));
         return;
       }
 
       if (res.lineNumber !== parseInt(lineNo, 10)) {
         setError('previousCustomerAcNo', {
           type: 'manual',
-          message: `Account belongs to Line ${res.lineNumber}, not Line ${lineNo}`
+          message: t('msg-acc-belongs-to-line', { lineNumber: res.lineNumber, lineNo })
         });
         setValue('collectionOrderNo', '');
-        toast.error(`Account belongs to Line ${res.lineNumber}.`);
+        toast.error(t('msg-acc-belongs-to-line', { lineNumber: res.lineNumber, lineNo }));
         return;
       }
 
       // Valid and active preceding account found!
       clearErrors('previousCustomerAcNo');
       setValue('collectionOrderNo', prevAcc, { shouldValidate: true });
-      toast.success('Previous account validated successfully.');
+      toast.success(t('msg-prev-acc-validated'));
     } catch (err) {
       setError('previousCustomerAcNo', {
         type: 'manual',
-        message: 'Previous Account No not available'
+        message: t('msg-prev-acc-not-available')
       });
       setValue('collectionOrderNo', '');
-      toast.error('Previous Account No not found.');
+      toast.error(t('msg-prev-acc-not-found'));
     }
   };
 
@@ -444,10 +446,10 @@ function AccountFormContent({ handleBack }) {
     if (interestVal > loanVal) {
       setError('interestAmount', {
         type: 'manual',
-        message: 'Interest amount cannot exceed loan amount.'
+        message: t('msg-interest-exceed-loan')
       });
     } else {
-      if (errors.interestAmount?.message === 'Interest amount cannot exceed loan amount.') {
+      if (errors.interestAmount?.message === t('msg-interest-exceed-loan')) {
         clearErrors('interestAmount');
       }
     }
@@ -455,10 +457,10 @@ function AccountFormContent({ handleBack }) {
     if (procVal > interestVal) {
       setError('processingAmount', {
         type: 'manual',
-        message: 'Processing amount cannot exceed interest amount.'
+        message: t('msg-processing-exceed-interest')
       });
     } else {
-      if (errors.processingAmount?.message === 'Processing amount cannot exceed interest amount.') {
+      if (errors.processingAmount?.message === t('msg-processing-exceed-interest')) {
         clearErrors('processingAmount');
       }
     }
@@ -468,20 +470,20 @@ function AccountFormContent({ handleBack }) {
       if (totalAmount > customerDetails.creditLimit) {
         setError('loanAmount', {
           type: 'manual',
-          message: 'Amount exceeds customer credit limit.'
+          message: t('msg-amount-exceed-credit-limit')
         });
       } else {
-        if (errors.loanAmount?.message === 'Amount exceeds customer credit limit.') {
+        if (errors.loanAmount?.message === t('msg-amount-exceed-credit-limit')) {
           clearErrors('loanAmount');
         }
       }
     }
-  }, [loanAmount, interestAmount, processingAmount, customerDetails, setError, clearErrors, errors]);
+  }, [loanAmount, interestAmount, processingAmount, customerDetails, setError, clearErrors, errors, t]);
 
 
   const accountTypeOptions = [
-    { value: 'NEW', label: 'NEW' },
-    { value: 'RENEWAL', label: 'RENEWAL' }
+    { value: 'NEW', label: t('new') },
+    { value: 'RENEWAL', label: t('renewal') }
   ];
 
   return (
@@ -493,13 +495,13 @@ function AccountFormContent({ handleBack }) {
             <CreditCard size={16} />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-800">Account Opening</h2>
-            <p className="text-slate-400 text-xs">Create a new customer loan account</p>
+            <h2 className="text-sm font-bold text-slate-800">{t('account-opening')}</h2>
+            <p className="text-slate-400 text-xs">{t('create-new-loan-account')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold px-2.5 py-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-            Mode: {accountType}
+            {t('mode')}: {accountType === 'NEW' ? t('new') : t('renewal')}
           </span>
           <button
             type="button"
@@ -507,7 +509,7 @@ function AccountFormContent({ handleBack }) {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 font-semibold hover:bg-slate-50 transition-all text-xs"
           >
             <ArrowLeft size={12} />
-            Back
+            {t('back')}
           </button>
         </div>
       </div>
@@ -521,13 +523,13 @@ function AccountFormContent({ handleBack }) {
         <div className="lg:col-span-2 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             {/* Account Type */}
-            <SelectField name="accountType" label="Account Type" options={accountTypeOptions} compact required />
+            <SelectField name="accountType" label={t('account-type')} options={accountTypeOptions} compact required />
 
             {/* Customer ID */}
             <InputField
               name="customerId"
-              label="Customer ID"
-              placeholder={`e.g. ${orgCode}0001`}
+              label={t('customer-id')}
+              placeholder={t('placeholder-customer-id', { orgCode })}
               disabled={accountType === 'RENEWAL'}
               onChange={(e) => {
                 const val = e.target.value;
@@ -556,7 +558,7 @@ function AccountFormContent({ handleBack }) {
             {/* Line Number */}
             <LineSelect
               name="lineNo"
-              label="Line Number"
+              label={t('line-number')}
               disabled={accountType === 'NEW' ? !customerDetails : true}
               compact
               required
@@ -565,7 +567,7 @@ function AccountFormContent({ handleBack }) {
             {/* Loan Type */}
             <SelectField
               name="loanType"
-              label="Loan Type"
+              label={t('loan-type')}
               options={loanTypeOptions}
               disabled={accountType === 'NEW' ? !lineNo : true}
               compact
@@ -576,15 +578,15 @@ function AccountFormContent({ handleBack }) {
             {loanType === 'Weekly' && selectedLineObj?.lineType !== 'Weekly' && (
               <SelectField
                 name="weeklyDay"
-                label="Weekly Collection Day"
+                label={t('weekly-collection-day')}
                 options={[
-                  { value: 'Sunday', label: 'Sunday' },
-                  { value: 'Monday', label: 'Monday' },
-                  { value: 'Tuesday', label: 'Tuesday' },
-                  { value: 'Wednesday', label: 'Wednesday' },
-                  { value: 'Thursday', label: 'Thursday' },
-                  { value: 'Friday', label: 'Friday' },
-                  { value: 'Saturday', label: 'Saturday' }
+                  { value: 'Sunday', label: t('sunday') },
+                  { value: 'Monday', label: t('monday') },
+                  { value: 'Tuesday', label: t('tuesday') },
+                  { value: 'Wednesday', label: t('wednesday') },
+                  { value: 'Thursday', label: t('thursday') },
+                  { value: 'Friday', label: t('friday') },
+                  { value: 'Saturday', label: t('saturday') }
                 ]}
                 compact
                 required
@@ -594,7 +596,7 @@ function AccountFormContent({ handleBack }) {
             {/* Open Date */}
             <DatePickerField
               name="openDate"
-              label="Open Date"
+              label={t('open-date')}
               disabled={accountType === 'RENEWAL'}
               compact
             />
@@ -603,8 +605,8 @@ function AccountFormContent({ handleBack }) {
             <div>
               <InputField
                 name="accountNo"
-                label="Account Number"
-                placeholder={lineNo ? "e.g. 7" : "Select Line first"}
+                label={t('account-number')}
+                placeholder={lineNo ? t('placeholder-account-number-line') : t('placeholder-account-number-select')}
                 maxLength={3}
                 disabled={!lineNo}
                 onBlur={handleAccountNoBlur}
@@ -629,7 +631,7 @@ function AccountFormContent({ handleBack }) {
             {/* Loan Amount */}
             <InputField
               name="loanAmount"
-              label="Loan Amount"
+              label={t('loan-amount')}
               type="number"
               placeholder="0"
               onKeyDown={(e) => {
@@ -643,7 +645,7 @@ function AccountFormContent({ handleBack }) {
             {/* Interest Amount */}
             <InputField
               name="interestAmount"
-              label="Interest Amount"
+              label={t('interest-amount')}
               type="number"
               placeholder="0"
               onKeyDown={(e) => {
@@ -657,7 +659,7 @@ function AccountFormContent({ handleBack }) {
             {/* Processing Amount */}
             <InputField
               name="processingAmount"
-              label="Processing Amount"
+              label={t('processing-amount')}
               type="number"
               placeholder="0"
               onKeyDown={(e) => {
@@ -671,7 +673,7 @@ function AccountFormContent({ handleBack }) {
             {/* Overdue Days */}
             <InputField
               name="overDueDays"
-              label="Overdue Days"
+              label={t('overdue-days')}
               type="number"
               placeholder="100"
               icon={Calendar}
@@ -682,7 +684,7 @@ function AccountFormContent({ handleBack }) {
             {/* Number of Due */}
             <InputField
               name="noOfDue"
-              label="Number of Due"
+              label={t('number-of-due')}
               type="number"
               placeholder="0"
               onKeyDown={(e) => {
@@ -696,7 +698,7 @@ function AccountFormContent({ handleBack }) {
             {/* Due Amount */}
             <InputField
               name="dueAmount"
-              label="Due Amount"
+              label={t('due-amount')}
               type="number"
               placeholder="0"
               onKeyDown={(e) => {
@@ -710,8 +712,8 @@ function AccountFormContent({ handleBack }) {
             {/* Previous Account No */}
             <InputField
               name="previousCustomerAcNo"
-              label="Previous Account No"
-              placeholder="Enter previous account"
+              label={t('previous-account-no')}
+              placeholder={t('placeholder-prev-account')}
               onChange={(e) => {
                 const val = e.target.value.replace(/\D/g, '');
                 setValue('previousCustomerAcNo', val, { shouldValidate: true });
@@ -728,8 +730,8 @@ function AccountFormContent({ handleBack }) {
             {/* Collection Order No */}
             <InputField
               name="collectionOrderNo"
-              label="Collection Order No"
-              placeholder="Auto-filled from Previous Account"
+              label={t('collection-order-no')}
+              placeholder={t('placeholder-collection-order')}
               readOnly
               className="bg-slate-50 cursor-not-allowed opacity-75"
               icon={FileText}
@@ -764,7 +766,7 @@ function AccountFormContent({ handleBack }) {
             onClick={handleBack}
             className="px-5 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm"
           >
-            Cancel
+            {t('cancel')}
           </button>
           <button
             type="submit"
@@ -773,7 +775,7 @@ function AccountFormContent({ handleBack }) {
             className="flex items-center gap-2 px-6 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-600 text-white font-semibold hover:from-purple-600 hover:to-pink-700 transition-all shadow-md shadow-purple-500/20 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed disabled:shadow-none text-sm"
           >
             <Save size={15} />
-            {isSubmitting ? 'Opening...' : 'Open Account'}
+            {isSubmitting ? t('opening') : t('open-account')}
           </button>
         </div>
       </div>
@@ -784,6 +786,7 @@ function AccountFormContent({ handleBack }) {
 
 export default function AccountOpen() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [createLoanAccount] = useCreateLoanAccountMutation();
 
   const { data: dbLines } = useGetLinesQuery();
@@ -838,7 +841,7 @@ export default function AccountOpen() {
 
     try {
       await createLoanAccount(payload).unwrap();
-      toast.success('Account opened successfully!');
+      toast.success(t('msg-account-opened'));
 
       if (data.submitType === 'NEXT') {
         const currentLineNo = data.lineNo;
@@ -876,7 +879,7 @@ export default function AccountOpen() {
         methods.reset(defaultValues);
       }
     } catch (err) {
-      toast.error(err?.data?.message || 'Failed to open account.');
+      toast.error(err?.data?.message || t('msg-failed-open-account'));
     }
   };
 

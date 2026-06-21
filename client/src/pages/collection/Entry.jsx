@@ -20,7 +20,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  User
+  User,
+  Phone
 } from 'lucide-react';
 import {
   useLazySearchAccountByNumberQuery,
@@ -41,6 +42,8 @@ import { LineSelect } from '~components/forms';
 import { CustomerInfoSkeleton, LoanSummarySkeleton, InputSkeleton, ActionButtonsSkeleton } from './components/SkeletonLoader';
 
 dayjs.extend(customParseFormat);
+
+import { renderAddressWithGpsLink, extractGpsCoords } from '../../utils/mapUtils';
 
 export default function CollectionEntry() {
   const [triggerSearch, { isFetching: isSearchingQuery }] = useLazySearchAccountByNumberQuery();
@@ -612,55 +615,80 @@ export default function CollectionEntry() {
                     {isSearching ? (
                       <CustomerInfoSkeleton />
                     ) : accountDetails ? (
-                      <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 mt-4 max-w-2xl h-[180px] animate-in fade-in duration-200`}>
-                        <div className="flex gap-4 items-start h-full">
-                          {/* Left Side: Details */}
-                          <div className="flex-1 flex flex-col justify-between h-full">
-                            <div>
-                              <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5 border-b border-emerald-100/60 pb-1.5 mb-2 flex-none">
-                                <User size={13} className="text-emerald-600" /> Customer Info
-                              </p>
-                              
-                              <div className="space-y-1.5 text-xs">
-                                {accountDetails.customerName && (
-                                  <div className="flex items-start">
-                                    <span className="w-20 font-semibold text-slate-500 flex-none">Name:</span>
-                                    <span className="flex-1 font-bold text-slate-800 truncate">{accountDetails.customerName}</span>
-                                  </div>
-                                )}
-                                {accountDetails.customerCode && (
-                                  <div className="flex items-start">
-                                    <span className="w-20 font-semibold text-slate-500 flex-none">ID:</span>
-                                    <span className="flex-1 font-semibold text-emerald-800">{accountDetails.customerCode}</span>
-                                  </div>
-                                )}
-                                {accountDetails.phone && (
-                                  <div className="flex items-start">
-                                    <span className="w-20 font-semibold text-slate-500 flex-none">Mobile:</span>
-                                    <span className="flex-1 font-semibold text-slate-700">{accountDetails.phone}</span>
-                                  </div>
-                                )}
-                                {accountDetails.guarantorCode && (
-                                  <div className="flex items-start">
-                                    <span className="w-20 font-semibold text-slate-500 flex-none">Guarantor:</span>
-                                    <span className="flex-1 font-semibold text-slate-700">{accountDetails.guarantorCode}</span>
-                                  </div>
-                                )}
-                                {accountDetails.address && (
-                                  <div className="flex items-start">
-                                    <span className="w-20 font-semibold text-slate-500 flex-none">Address:</span>
-                                    <span className="flex-1 font-medium text-slate-600 leading-normal max-h-[36px] overflow-y-auto pr-1 scrollbar-thin">{accountDetails.address}</span>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
+                      <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 mt-4 max-w-2xl min-h-[180px] h-auto animate-in fade-in duration-200`}>
+                        {/* Header Row: Title on Left, Photo Box on Right */}
+                        <div className="flex justify-between items-center border-b border-emerald-100/60 pb-2 mb-3">
+                          <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5">
+                            <User size={13} className="text-emerald-600" /> Customer Info
+                          </p>
+                          {/* Photo Box */}
+                          <div className="w-12 h-14 bg-slate-100 border border-slate-200 rounded-lg flex flex-col items-center justify-center text-slate-400 gap-0.5 shadow-xs select-none flex-none">
+                            <User size={14} className="text-slate-300" />
+                            <span className="text-[7px] font-bold uppercase tracking-wider">No Photo</span>
                           </div>
+                        </div>
 
-                          {/* Right Side: Future Photo Box */}
-                          <div className="w-24 h-28 flex-none bg-slate-100 border border-slate-200 rounded-xl flex flex-col items-center justify-center text-slate-400 gap-1 shadow-xs select-none self-center">
-                            <User size={24} className="text-slate-300" />
-                            <span className="text-[9px] font-bold uppercase tracking-wider">No Photo</span>
-                          </div>
+                        {/* Details List (spans full width) */}
+                        <div className="space-y-1.5 text-xs">
+                          {accountDetails.customerName && (
+                            <div className="flex items-start">
+                              <span className="w-20 font-semibold text-slate-500 flex-none">Name:</span>
+                              <span className="flex-1 font-bold text-slate-800">{accountDetails.customerName}</span>
+                            </div>
+                          )}
+                          {accountDetails.customerCode && (
+                            <div className="flex items-start">
+                              <span className="w-20 font-semibold text-slate-500 flex-none">ID:</span>
+                              <span className="flex-1 font-semibold text-emerald-800">{accountDetails.customerCode}</span>
+                            </div>
+                          )}
+                          {accountDetails.phone && (
+                             <div className="flex items-start">
+                               <span className="w-20 font-semibold text-slate-500 flex-none">Mobile:</span>
+                               <a
+                                 href={`tel:${accountDetails.phone}`}
+                                 className="flex-1 font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
+                                 onClick={(e) => e.stopPropagation()}
+                               >
+                                 <Phone size={13} className="text-blue-500 flex-none" />
+                                 <span>{accountDetails.phone}</span>
+                               </a>
+                             </div>
+                           )}
+                           {accountDetails.guarantorCode && (
+                             <div className="flex items-start">
+                               <span className="w-20 font-semibold text-slate-500 flex-none">Guarantor:</span>
+                               <span className="flex-1 font-semibold text-slate-700">{accountDetails.guarantorCode}</span>
+                             </div>
+                           )}
+                           {accountDetails.address && (
+                             <div className="flex items-start pt-0.5">
+                               <span className="w-20 font-semibold text-slate-500 flex-none flex items-center gap-1">
+                                 {(() => {
+                                   const coords = extractGpsCoords(accountDetails.address);
+                                   if (coords) {
+                                     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
+                                     return (
+                                       <a 
+                                         href={mapUrl} 
+                                         target="_blank" 
+                                         rel="noopener noreferrer" 
+                                         className="text-red-500 hover:text-red-700 flex-none mt-0.5"
+                                         onClick={(e) => e.stopPropagation()}
+                                       >
+                                         <MapPin size={13} />
+                                       </a>
+                                     );
+                                   }
+                                   return <MapPin size={13} className="text-slate-400 flex-none mt-0.5" />;
+                                 })()}
+                                 <span>Address:</span>
+                               </span>
+                               <span className="flex-1 font-medium text-slate-600 leading-normal max-h-[120px] overflow-y-auto pr-1 scrollbar-thin">
+                                 {renderAddressWithGpsLink(accountDetails.address)}
+                               </span>
+                             </div>
+                           )}
                         </div>
                       </div>
                     ) : null}
