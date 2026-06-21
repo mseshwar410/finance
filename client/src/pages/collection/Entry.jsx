@@ -63,6 +63,7 @@ export default function CollectionEntry() {
 
   // ── panel state ──
   const [showCurColPanel, setShowCurColPanel] = useState(false);
+  const [showCustomerInfo, setShowCustomerInfo] = useState(false);
 
   const [triggerHistory, { data: historyData, isFetching: isFetchingHistory }] = useLazyGetAccountCollectionsHistoryQuery();
   const historyList = Array.isArray(historyData)
@@ -394,6 +395,21 @@ export default function CollectionEntry() {
                   <Banknote size={14} />
                   Cur Col
                 </button>
+
+                {accountDetails && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomerInfo(!showCustomerInfo)}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border lg:hidden ${
+                      showCustomerInfo
+                        ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20'
+                        : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-100/70'
+                    }`}
+                  >
+                    <User size={14} />
+                    Cust Info
+                  </button>
+                )}
               </div>
             </div>
 
@@ -553,7 +569,7 @@ export default function CollectionEntry() {
                     </div>
 
                     {accountDetails && (
-                      <div className="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 mt-4 max-w-2xl h-[180px] animate-in fade-in duration-200">
+                      <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 mt-4 max-w-2xl h-[180px] animate-in fade-in duration-200`}>
                         <div className="flex gap-4 items-start h-full">
                           {/* Left Side: Details */}
                           <div className="flex-1 flex flex-col justify-between h-full">
