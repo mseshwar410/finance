@@ -378,7 +378,13 @@ export default function CollectionEntry() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowCurColPanel(!showCurColPanel)}
+                  onClick={() => {
+                    const nextVal = !showCurColPanel;
+                    setShowCurColPanel(nextVal);
+                    if (nextVal && collectionDate && lineNo) {
+                      triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+                    }
+                  }}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border ${
                     showCurColPanel
                       ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20'
@@ -665,6 +671,11 @@ export default function CollectionEntry() {
                         curColData={curColData}
                         collectionDate={collectionDate}
                         fmt={fmt}
+                        onRefetch={() => {
+                          if (collectionDate && lineNo) {
+                            triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+                          }
+                        }}
                       />
                     </div>
                   </div>

@@ -1,11 +1,12 @@
 import React from 'react';
-import { Banknote, Clock, Wallet, CreditCard } from 'lucide-react';
+import { Banknote, Clock, Wallet, CreditCard, RotateCw } from 'lucide-react';
 
 export default function CurrentCollectionPanel({
   isFetching,
   curColData,
   collectionDate,
-  fmt
+  fmt,
+  onRefetch
 }) {
   // Safe extraction of the collections list array from RTK Query object
   const curColList = Array.isArray(curColData)
@@ -38,6 +39,17 @@ export default function CurrentCollectionPanel({
             <p className="text-slate-400 dark:text-slate-500 text-[10px]">{collectionDate?.format('DD/MM/YYYY')}</p>
           </div>
         </div>
+        {onRefetch && (
+          <button
+            type="button"
+            onClick={onRefetch}
+            disabled={isFetching}
+            className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 transition-colors disabled:opacity-50 flex items-center justify-center cursor-pointer"
+            title="Refetch current collection"
+          >
+            <RotateCw size={13} className={isFetching ? 'animate-spin' : ''} />
+          </button>
+        )}
       </div>
 
       {/* Panel Body */}
