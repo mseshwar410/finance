@@ -143,6 +143,18 @@ export default function CollectionOrder() {
     }
   };
 
+  // ── Sort by Account Number handler ──
+  const handleSortByAccountNo = () => {
+    if (items.length > 0) {
+      const sorted = [...items].sort((a, b) => {
+        return a.accountNumber.localeCompare(b.accountNumber, undefined, { numeric: true, sensitivity: 'base' });
+      });
+      setItems(sorted);
+      setHasUnsavedChanges(true);
+      toast.success('Accounts sorted by Account Number. Click "Save Order" below to save this sequence.');
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-6">
       {/* Header */}
@@ -171,8 +183,8 @@ export default function CollectionOrder() {
           </p>
         </div>
 
-        {/* Toolbar Line Selector */}
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        {/* Toolbar Line Selector & Quick Action */}
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <div className="w-full sm:w-60">
             <LineSelect
               value={lineNo}
@@ -188,6 +200,17 @@ export default function CollectionOrder() {
               compact
             />
           </div>
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={handleSortByAccountNo}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100/70 transition-all text-xs cursor-pointer focus:outline-none"
+              title="Align order by Account Number"
+            >
+              <RefreshCw size={13} />
+              Reset by A/C No
+            </button>
+          )}
         </div>
       </div>
 
