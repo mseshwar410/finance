@@ -114,7 +114,6 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
         }
     }
 
-    // Add transaction helper with configurable timeout using database performance settings
     async executeTransaction<T>(
         fn: (tx: Prisma.TransactionClient) => Promise<T>,
         options?: {
@@ -126,6 +125,17 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
             maxWait: options?.maxWait || 5000, // 5 seconds default wait time
             timeout: options?.timeout || sql.performance.queryTimeout // Use configured query timeout
         });
+    }
+
+    override $transaction(args: any, options?: any): Promise<any> {
+        if (typeof args === 'function') {
+            return super.$transaction(args, {
+                maxWait: options?.maxWait ?? 15000, // 15 seconds default maxWait
+                timeout: options?.timeout ?? 30000, // 30 seconds default timeout
+                isolationLevel: options?.isolationLevel
+            });
+        }
+        return super.$transaction(args, options);
     }
 
     // Add connection pool status for monitoring
