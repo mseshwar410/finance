@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { store } from "~store";
 import { apiSlice } from "~services/apiSlice";
+import { pincodeApi } from "~services/pincodeApi";
 
 const AuthContext = createContext();
 
@@ -34,6 +35,8 @@ export const AuthProvider = ({ children }) => {
     setTokens(null);
     setUser(null);
     setIsImpersonating(false);
+    store.dispatch(apiSlice.util.resetApiState());
+    store.dispatch(pincodeApi.util.resetApiState());
   };
 
   const refreshAccessToken = async () => {
@@ -71,6 +74,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem("tokens", JSON.stringify(impersonationTokens));
     localStorage.setItem("user", JSON.stringify(impersonationUser));
     setIsImpersonating(true);
+    store.dispatch(apiSlice.util.resetApiState());
+    store.dispatch(pincodeApi.util.resetApiState());
   };
 
   const exitImpersonation = () => {
@@ -90,6 +95,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("originalTokens");
     localStorage.removeItem("originalUser");
     setIsImpersonating(false);
+    store.dispatch(apiSlice.util.resetApiState());
+    store.dispatch(pincodeApi.util.resetApiState());
   };
 
   const getValidAccessToken = async () => {
