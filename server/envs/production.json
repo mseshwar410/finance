@@ -32,9 +32,19 @@
         },
         "cors": {
             "enabled": true,
-            "origin": ["https://your-production-domain.com", "https://www.your-production-domain.com"],
+            "origin": [
+                "http://localhost:5173",
+                "https://loan-management-lake.vercel.app"
+            ],
             "credentials": true,
-            "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            "methods": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+            ]
         },
         "cookies": {
             "enabled": true
@@ -74,7 +84,11 @@
         },
         "compression": {
             "enabled": true,
-            "encodings": ["gzip", "deflate", "br"],
+            "encodings": [
+                "gzip",
+                "deflate",
+                "br"
+            ],
             "threshold": 1024,
             "zlibLevel": 6,
             "chunkSize": 16384,
@@ -150,7 +164,10 @@
     },
     "gracefulShutdown": {
         "enabled": true,
-        "signals": ["SIGTERM", "SIGINT"],
+        "signals": [
+            "SIGTERM",
+            "SIGINT"
+        ],
         "logShutdown": true
     },
     "auth": {
