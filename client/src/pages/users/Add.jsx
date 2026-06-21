@@ -448,16 +448,17 @@ export default function AddUsers() {
                               </span>
                             </td>
                             <td className="py-3.5 px-4 sm:px-6 text-center">
-                              {loggedInUser?.role === 'staff' ? (
-                                <span className={`inline-flex items-center justify-center gap-1.5 w-[96px] py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase border ${
-                                  isActive
-                                    ? 'bg-green-50 text-green-700 border-green-200/50'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200/50'
-                                }`}>
-                                  <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isActive ? 'bg-green-500' : 'bg-rose-500'}`}></span>
-                                  <span>{userRecord.status}</span>
-                                </span>
-                              ) : (
+                               {loggedInUser?.role === 'staff' ||
+                               (loggedInUser?.role === 'admin' && (userRecord.role?.code === 'ADMIN' || userRecord.id === loggedInUser.id)) ? (
+                                 <span className={`inline-flex items-center justify-center gap-1.5 w-[96px] py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase border ${
+                                   isActive
+                                     ? 'bg-green-50 text-green-700 border-green-200/50'
+                                     : 'bg-rose-50 text-rose-700 border-rose-200/50'
+                                 }`}>
+                                   <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isActive ? 'bg-green-500' : 'bg-rose-500'}`}></span>
+                                   <span>{userRecord.status}</span>
+                                 </span>
+                               ) : (
                                 <button
                                   onClick={() => handleToggleStatus(userRecord)}
                                   disabled={statusUpdatingId === userRecord.id}
@@ -489,24 +490,15 @@ export default function AddUsers() {
                                 >
                                   <Lock size={15} />
                                 </button>
-                                {loggedInUser?.role !== 'staff' && (
-                                  <>
-                                    <button
-                                      onClick={() => navigate('/users/roles', { state: { userId: userRecord.id, userName: userRecord.name, currentRoleId: userRecord.roleId } })}
-                                      title="Change Role"
-                                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
-                                    >
-                                      <Shield size={15} />
-                                    </button>
-                                    <button
-                                      onClick={() => handleDeleteUser(userRecord.id)}
-                                      disabled={deletingId === userRecord.id}
-                                      title="Delete User"
-                                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer disabled:opacity-50"
-                                    >
-                                      <Trash2 size={15} />
-                                    </button>
-                                  </>
+                                {loggedInUser?.role !== 'staff' && 
+                                 !(loggedInUser?.role === 'admin' && (userRecord.role?.code === 'ADMIN' || userRecord.id === loggedInUser.id)) && (
+                                  <button
+                                    onClick={() => navigate('/users/roles', { state: { userId: userRecord.id, userName: userRecord.name, currentRoleId: userRecord.roleId } })}
+                                    title="Change Role"
+                                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
+                                  >
+                                    <Shield size={15} />
+                                  </button>
                                 )}
                               </div>
                             </td>

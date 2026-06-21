@@ -61,20 +61,27 @@ export class UsersController {
     }
 
     @Patch(':id/role')
-    async updateRole(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
-        return this.usersService.updateRole(id, body);
+    async updateRole(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req: RequestX) {
+        const requestingUser = req.user as any;
+        return this.usersService.updateRole(id, body, requestingUser);
     }
 
     @Patch(':id/status')
-    async toggleStatus(@Param('id', ParseIntPipe) id: number, @Body('status') status: 'ACTIVE' | 'INACTIVE') {
+    async toggleStatus(
+        @Param('id', ParseIntPipe) id: number,
+        @Body('status') status: 'ACTIVE' | 'INACTIVE',
+        @Request() req: RequestX
+    ) {
         if (!status || (status !== 'ACTIVE' && status !== 'INACTIVE')) {
             throw new BadRequestException('Invalid status');
         }
-        return this.usersService.toggleStatus(id, status);
+        const requestingUser = req.user as any;
+        return this.usersService.toggleStatus(id, status, requestingUser);
     }
 
     @Delete(':id')
-    async deleteUser(@Param('id', ParseIntPipe) id: number) {
-        return this.usersService.deleteUser(id);
+    async deleteUser(@Param('id', ParseIntPipe) id: number, @Request() req: RequestX) {
+        const requestingUser = req.user as any;
+        return this.usersService.deleteUser(id, requestingUser);
     }
 }

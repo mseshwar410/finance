@@ -12,7 +12,14 @@ export default function Login() {
   const { login } = useAuth();
   const { redirectByRole } = useRoleRedirect();
   const [isLoading, setIsLoading] = useState(false);
-  const [apiError, setApiError] = useState("");
+  const [apiError, setApiError] = useState(() => {
+    const storedError = sessionStorage.getItem("loginError");
+    if (storedError) {
+      sessionStorage.removeItem("loginError");
+      return storedError;
+    }
+    return "";
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
 

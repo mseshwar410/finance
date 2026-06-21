@@ -59,7 +59,27 @@ const customBaseQuery = async (args, api, extraOptions) => {
     },
   });
 
-  return rawBaseQuery(args, api, extraOptions);
+  const result = await rawBaseQuery(args, api, extraOptions);
+
+  if (result.error && result.error.status === 401) {
+    const url = typeof args === 'string' ? args : args?.url || '';
+    const isAuthEndpoint = url.includes('/auth/login') || 
+                           url.includes('/auth/register') || 
+                           url.includes('/auth/check-unique-code');
+
+    if (!isAuthEndpoint) {
+      const errorMsg = result.error.data?.message || 'Session expired';
+      localStorage.removeItem("tokens");
+      localStorage.removeItem("user");
+      localStorage.removeItem("originalTokens");
+      localStorage.removeItem("originalUser");
+      api.dispatch(apiSlice.util.resetApiState());
+      sessionStorage.setItem("loginError", errorMsg);
+      window.location.href = '/login';
+    }
+  }
+
+  return result;
 };
 
 export const apiSlice = createApi({

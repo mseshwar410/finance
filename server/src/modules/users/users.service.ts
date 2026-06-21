@@ -140,7 +140,30 @@ export class UsersService {
         });
     }
 
-    async updateRole(userId: number, data: any) {
+    async updateRole(userId: number, data: any, requestingUser: any) {
+        const targetUser = await this.prisma.superAdmin.findUnique({
+            where: { id: userId },
+            include: { role: true }
+        });
+
+        if (!targetUser) {
+            throw new NotFoundException('User not found');
+        }
+
+        // Restrict changing own role
+        const reqUserId = requestingUser.sub || requestingUser.id;
+        if (targetUser.id === reqUserId) {
+            throw new BadRequestException('You cannot change your own role.');
+        }
+
+        // Restrict ADMIN from changing another ADMIN's role
+        const isRequestingAdmin = requestingUser.role === 'admin';
+        const isTargetAdmin = targetUser.role?.code === 'ADMIN';
+
+        if (isRequestingAdmin && isTargetAdmin) {
+            throw new BadRequestException('Admins cannot change the role of other Admin accounts.');
+        }
+
         const { roleId } = data;
         if (roleId) {
             const role = await this.prisma.role.findUnique({
@@ -161,7 +184,30 @@ export class UsersService {
         });
     }
 
-    async toggleStatus(userId: number, status: 'ACTIVE' | 'INACTIVE') {
+    async toggleStatus(userId: number, status: 'ACTIVE' | 'INACTIVE', requestingUser: any) {
+        const targetUser = await this.prisma.superAdmin.findUnique({
+            where: { id: userId },
+            include: { role: true }
+        });
+
+        if (!targetUser) {
+            throw new NotFoundException('User not found');
+        }
+
+        // Restrict changing own status
+        const reqUserId = requestingUser.sub || requestingUser.id;
+        if (targetUser.id === reqUserId) {
+            throw new BadRequestException('You cannot change your own status.');
+        }
+
+        // Restrict ADMIN from changing another ADMIN's status
+        const isRequestingAdmin = requestingUser.role === 'admin';
+        const isTargetAdmin = targetUser.role?.code === 'ADMIN';
+
+        if (isRequestingAdmin && isTargetAdmin) {
+            throw new BadRequestException('Admins cannot change the status of other Admin accounts.');
+        }
+
         return this.prisma.superAdmin.update({
             where: { id: userId },
             data: { status },
@@ -173,13 +219,7 @@ export class UsersService {
         });
     }
 
-    async deleteUser(userId: number) {
-        return this.prisma.superAdmin.delete({
-            where: { id: userId },
-            select: {
-                id: true,
-                name: true
-            }
-        });
+    async deleteUser(userId: number, requestingUser: any) {
+        throw new BadRequestException('Users cannot be deleted once created.');
     }
 }

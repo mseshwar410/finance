@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { appConfig } from '~/configs';
 import { JwtStrategy } from './jwt.strategy';
+import { DatabaseModule } from '../../database';
 
 @Module({
-    imports: [],
+    imports: [DatabaseModule],
     providers: [
         JwtStrategy,
         {
