@@ -233,19 +233,18 @@ export class CollectionsService {
     }
 
     async updateCollectionOrder(clientId: number, accounts: string[]) {
-        return this.prisma.$transaction(async tx => {
-            for (let i = 0; i < accounts.length; i++) {
-                await tx.loanAccount.updateMany({
-                    where: {
-                        clientId,
-                        accountNo: accounts[i],
-                        status: 'ACTIVE'
-                    },
-                    data: {
-                        collectionOrder: i + 1
-                    }
-                });
-            }
+        const operations = accounts.map((accountNo, i) => {
+            return this.prisma.loanAccount.updateMany({
+                where: {
+                    clientId,
+                    accountNo,
+                    status: 'ACTIVE'
+                },
+                data: {
+                    collectionOrder: i + 1
+                }
+            });
         });
+        return this.prisma.$transaction(operations);
     }
 }

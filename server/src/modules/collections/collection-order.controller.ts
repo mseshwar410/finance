@@ -6,7 +6,7 @@ import { CollectionsService } from './collections.service';
 @Controller('collection/order')
 @UseGuards(JwtAuthGuard)
 export class CollectionOrderController {
-    constructor(private readonly collectionsService: CollectionsService) {}
+    constructor(private readonly collectionsService: CollectionsService) { }
 
     @Get()
     async getCollectionOrder(@Request() req: RequestX, @Query('lineNumber') lineNumber?: string) {
