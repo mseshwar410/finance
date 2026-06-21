@@ -38,16 +38,20 @@ import HistoryModal from './components/HistoryModal';
 import LoanSummary from './components/LoanSummary';
 import CurrentCollectionPanel from './components/CurrentCollectionPanel';
 import { LineSelect } from '~components/forms';
+import { CustomerInfoSkeleton, LoanSummarySkeleton, InputSkeleton, ActionButtonsSkeleton } from './components/SkeletonLoader';
 
 dayjs.extend(customParseFormat);
 
 export default function CollectionEntry() {
-  const [triggerSearch, { isFetching: isSearching }] = useLazySearchAccountByNumberQuery();
+  const [triggerSearch, { isFetching: isSearchingQuery }] = useLazySearchAccountByNumberQuery();
+  const [localSearching, setLocalSearching] = useState(false);
+  const isSearching = isSearchingQuery || localSearching;
   const { data: dbLines } = useGetLinesQuery();
 
   const saveBtnRef = useRef(null);
   const accountInputRef = useRef(null);
   const lastSearchedRef = useRef('');
+  const lastAutoFilledLineRef = useRef('');
 
   // ── form state ──
   const [lineNo, setLineNo] = useState('');
@@ -158,6 +162,7 @@ export default function CollectionEntry() {
       return accountDetails;
     }
     lastSearchedRef.current = searchKey;
+    setLocalSearching(true);
     try {
       const raw = await triggerSearch({ accountNo: fullAccNo, lineNumber: lineNo }).unwrap();
       const res = raw?.data || raw;
@@ -200,8 +205,20 @@ export default function CollectionEntry() {
         toast.error('Account not found.');
       }
       return null;
+    } finally {
+      setLocalSearching(false);
     }
   }, [triggerSearch, lineNo, accountDetails]);
+
+  // Auto-fill first account in collection order when line changes or activeAccounts loads
+  useEffect(() => {
+    if (lineNo && activeAccounts.length > 0 && lastAutoFilledLineRef.current !== lineNo) {
+      lastAutoFilledLineRef.current = lineNo;
+      const firstAccount = activeAccounts[0];
+      setAccountNoSuffix(firstAccount.accountNumber);
+      loadAccount(firstAccount.accountNumber, true);
+    }
+  }, [lineNo, activeAccounts, loadAccount]);
 
   // ── fetch account on blur ──
   const handleAccountSearch = useCallback(() => {
@@ -235,6 +252,9 @@ export default function CollectionEntry() {
     setCollectedAmount('0.00');
     setErrors({});
     lastSearchedRef.current = '';
+    if (!selected) {
+      lastAutoFilledLineRef.current = '';
+    }
   };
 
   // ── handle Navigation ──
@@ -478,40 +498,50 @@ export default function CollectionEntry() {
 
                       {/* Collection Date */}
                       <FieldWrapper label="Collection Date" icon={Calendar} required error={errors.collectionDate}>
-                        <DatePicker
-                          value={collectionDate}
-                          format="DD/MM/YYYY"
-                          onChange={(v) => {
-                            setCollectionDate(v);
-                            setErrors((p) => ({ ...p, collectionDate: undefined }));
-                          }}
-                          slotProps={{
-                            textField: {
-                              size: 'small',
-                              fullWidth: true,
-                              error: !!errors.collectionDate,
-                              sx: datePickerSx(errors.collectionDate),
-                            },
-                          }}
-                        />
+                        {isSearching ? (
+                          <InputSkeleton />
+                        ) : (
+                          <DatePicker
+                            value={collectionDate}
+                            format="DD/MM/YYYY"
+                            disabled={isSaving || !accountDetails}
+                            onChange={(v) => {
+                              setCollectionDate(v);
+                              setErrors((p) => ({ ...p, collectionDate: undefined }));
+                            }}
+                            slotProps={{
+                              textField: {
+                                size: 'small',
+                                fullWidth: true,
+                                error: !!errors.collectionDate,
+                                sx: datePickerSx(errors.collectionDate, isSaving || !accountDetails),
+                              },
+                            }}
+                          />
+                        )}
                       </FieldWrapper>
 
                       {/* Collection Amount (actual money collected, pre-filled with dueAmount, editable) */}
                       <FieldWrapper label="Collection Amount (User can edit)" icon={Wallet} required error={errors.collectionAmount}>
-                        <input
-                          type="number"
-                          value={collectionAmount}
-                          placeholder="0.00"
-                          step="0.01"
-                          min="0"
-                          onChange={(e) => {
-                            setCollectionAmount(e.target.value);
-                            setErrors((p) => ({ ...p, collectionAmount: undefined }));
-                          }}
-                          onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
-                          onWheel={(e) => e.target.blur()}
-                          className={inputClass(errors.collectionAmount)}
-                        />
+                        {isSearching ? (
+                          <InputSkeleton />
+                        ) : (
+                          <input
+                            type="number"
+                            disabled={isSaving || !accountDetails}
+                            value={collectionAmount}
+                            placeholder="0.00"
+                            step="0.01"
+                            min="0"
+                            onChange={(e) => {
+                              setCollectionAmount(e.target.value);
+                              setErrors((p) => ({ ...p, collectionAmount: undefined }));
+                            }}
+                            onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
+                            onWheel={(e) => e.target.blur()}
+                            className={inputClass(errors.collectionAmount, isSaving || !accountDetails)}
+                          />
+                        )}
                       </FieldWrapper>
 
                       {/* Payment Mode */}
@@ -519,12 +549,15 @@ export default function CollectionEntry() {
                         <div className="flex gap-2">
                           <button
                             type="button"
+                            disabled={isSearching || isSaving || !accountDetails}
                             onClick={() => {
                               setPaymentMode('CASH');
                               setErrors((p) => ({ ...p, paymentMode: undefined }));
                             }}
                             className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
-                              paymentMode === 'CASH'
+                              isSearching || isSaving || !accountDetails
+                                ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
+                                : paymentMode === 'CASH'
                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
                             }`}
@@ -534,12 +567,15 @@ export default function CollectionEntry() {
                           </button>
                           <button
                             type="button"
+                            disabled={isSearching || isSaving || !accountDetails}
                             onClick={() => {
                               setPaymentMode('UPI');
                               setErrors((p) => ({ ...p, paymentMode: undefined }));
                             }}
                             className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
-                              paymentMode === 'UPI'
+                              isSearching || isSaving || !accountDetails
+                                ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
+                                : paymentMode === 'UPI'
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
                             }`}
@@ -552,23 +588,30 @@ export default function CollectionEntry() {
 
                       {/* Collected Amount (Read-only status for that date) */}
                       <FieldWrapper label="Collected Amount (Existing on this Date)" icon={TrendingUp}>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            readOnly
-                            value={collectedAmount > 0 ? `₹${fmt(collectedAmount)}` : 'No entry for this date'}
-                            className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-default font-semibold"
-                          />
-                          {collectedAmount > 0 && (
-                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                              Paid
-                            </span>
-                          )}
-                        </div>
+                        {isSearching ? (
+                          <InputSkeleton />
+                        ) : (
+                          <div className="relative">
+                            <input
+                              type="text"
+                              readOnly
+                              disabled={isSaving || !accountDetails}
+                              value={collectedAmount > 0 ? `₹${fmt(collectedAmount)}` : 'No entry for this date'}
+                              className={inputClass(undefined, isSaving || !accountDetails)}
+                            />
+                            {collectedAmount > 0 && (
+                              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                                Paid
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </FieldWrapper>
                     </div>
 
-                    {accountDetails && (
+                    {isSearching ? (
+                      <CustomerInfoSkeleton />
+                    ) : accountDetails ? (
                       <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 mt-4 max-w-2xl h-[180px] animate-in fade-in duration-200`}>
                         <div className="flex gap-4 items-start h-full">
                           {/* Left Side: Details */}
@@ -620,45 +663,51 @@ export default function CollectionEntry() {
                           </div>
                         </div>
                       </div>
-                    )}
+                    ) : null}
                   </div>
 
                   {/* ── Action Buttons ── */}
                   <div className="mt-6 border-t border-slate-100 pt-4 flex justify-between items-center gap-4 max-w-2xl">
-                    {/* Prev/Next buttons on the left */}
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={handlePrev}
-                        disabled={!accountDetails || currentIdx <= 0}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        <ChevronLeft size={14} />
-                        Prev
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleNext}
-                        disabled={!accountDetails || currentIdx === -1 || currentIdx >= activeAccounts.length - 1}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        Next
-                        <ChevronRight size={14} />
-                      </button>
-                    </div>
+                    {isSearching ? (
+                      <ActionButtonsSkeleton />
+                    ) : (
+                      <>
+                        {/* Prev/Next buttons on the left */}
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={handlePrev}
+                            disabled={isSearching || isSaving || !accountDetails || currentIdx <= 0}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          >
+                            <ChevronLeft size={14} />
+                            Prev
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleNext}
+                            disabled={isSearching || isSaving || !accountDetails || currentIdx === -1 || currentIdx >= activeAccounts.length - 1}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          >
+                            Next
+                            <ChevronRight size={14} />
+                          </button>
+                        </div>
 
-                    <div className="flex gap-2">
-                      <button
-                        ref={saveBtnRef}
-                        type="button"
-                        onClick={handleSave}
-                        disabled={isSaving || !accountDetails}
-                        className="flex items-center gap-2 px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
-                      >
-                        <Save size={16} />
-                        {isSaving ? 'Saving...' : 'Save'}
-                      </button>
-                    </div>
+                        <div className="flex gap-2">
+                          <button
+                            ref={saveBtnRef}
+                            type="button"
+                            onClick={handleSave}
+                            disabled={isSaving || isSearching || !accountDetails}
+                            className="flex items-center gap-2 px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
+                          >
+                            <Save size={16} />
+                            {isSaving ? 'Saving...' : 'Save'}
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -666,15 +715,19 @@ export default function CollectionEntry() {
                 <div className={`${showCurColPanel ? 'lg:col-span-3' : 'lg:col-span-5'} space-y-3 flex flex-col transition-all duration-300`}>
                 
                   <div className="flex-1 mt-3">
-                    <LoanSummary
-                      accountDetails={accountDetails}
-                      totalLoan={totalLoan}
-                      paidAmountVal={paidAmountVal}
-                      balanceVal={balanceVal}
-                      formatDate={formatDate}
-                      closeDateStr={closeDateStr}
-                      fmt={fmt}
-                    />
+                    {isSearching ? (
+                      <LoanSummarySkeleton />
+                    ) : (
+                      <LoanSummary
+                        accountDetails={accountDetails}
+                        totalLoan={totalLoan}
+                        paidAmountVal={paidAmountVal}
+                        balanceVal={balanceVal}
+                        formatDate={formatDate}
+                        closeDateStr={closeDateStr}
+                        fmt={fmt}
+                      />
+                    )}
                   </div>
                 </div>
 

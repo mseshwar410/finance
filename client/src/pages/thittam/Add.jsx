@@ -320,8 +320,9 @@ export default function ThittamReport() {
       values.lineReturn +
       values.lineMinus;
 
-    // 3. Debit Amt - Credit Amt
-    const debitMinusCredit = totalDebit - totalCredit;
+    // 3. Debit Amt - Credit Amt + Cash In Hand
+    const debitMinusCredit = totalDebit - totalCredit + values.cashInHand;
+
 
     // 4. Closing Balance
     const closingBalance = values.openingBalance + totalCredit - totalDebit;
@@ -662,9 +663,9 @@ export default function ThittamReport() {
                       </div>
                     </div>
 
-                    {/* DEBIT AMT - CREDIT AMT */}
+                    {/* DEBIT AMT - CREDIT AMT + CASH IN HAND */}
                     <div className="grid grid-cols-12 px-4 py-2.5 items-center bg-slate-100 font-extrabold text-slate-900 text-sm">
-                      <div className="col-span-7">DEBIT AMT-CREDIT AMT</div>
+                      <div className="col-span-7">DEBIT AMT - CREDIT AMT + CASH IN HAND</div>
                       <div className={`col-span-5 text-right pr-2 font-mono ${calculatedSums.debitMinusCredit >= 0 ? 'text-slate-800' : 'text-rose-600'}`}>
                         {calculatedSums.debitMinusCredit < 0 ? '-' : ''}₹{fmt(Math.abs(calculatedSums.debitMinusCredit))}
                       </div>
