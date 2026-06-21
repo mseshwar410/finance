@@ -82,7 +82,13 @@ class App {
     async setupPlugins() {
         // Security plugins first (critical for security)
         if (appConfig.plugins.helmet.enabled) {
-            await this.app.register(fastifyHelmet); // Adds security headers like CSP, HSTS, etc.
+            await this.app.register(fastifyHelmet, {
+                contentSecurityPolicy: false,
+                crossOriginResourcePolicy: { policy: 'cross-origin' },
+                crossOriginEmbedderPolicy: false,
+                crossOriginOpenerPolicy: false,
+                referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+            });
         }
 
         // Register core plugins in parallel where dependencies allow
