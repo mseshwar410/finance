@@ -7,6 +7,7 @@ import { FormContainer, FormSection, InputField, SelectField, TextAreaField } fr
 import { addressSchema } from '~src/schemas/addressSchema';
 import { useGetPincodeDetailsQuery } from '~services/pincodeApi';
 import { useGetAddressByIdQuery, useUpdateAddressMutation, useLazyGetAddressByIdQuery } from '~services/apiSlice';
+import { useAuth } from '@/authentication/AuthContext';
 
 const handleBack = () => {
   window.history.back();
@@ -32,6 +33,8 @@ function AddressFormFields({ isSubmitting }) {
   const [isLoadingAreas, setIsLoadingAreas] = useState(false);
   const [guarantorInfo, setGuarantorInfo] = useState(null);
   const [guarantorLoading, setGuarantorLoading] = useState(false);
+    const { user } = useAuth();
+    const orgCode = user?.uniqueCode || 'RVE';
 
   const guarantorCode = watch('guarantorCode');
   const [triggerGetAddress] = useLazyGetAddressByIdQuery();
@@ -221,7 +224,7 @@ function AddressFormFields({ isSubmitting }) {
                 <InputField
                   name="guarantorCode"
                   label="Guarantor Customer ID"
-                  placeholder="e.g. RVE0001"
+                  placeholder={`e.g. ${orgCode}0001`}
                   onChange={(e) => {
                     const val = e.target.value;
                     setValue('guarantorCode', val, { shouldValidate: true });

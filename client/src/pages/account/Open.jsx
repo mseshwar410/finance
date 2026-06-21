@@ -35,9 +35,12 @@ import {
 import DatePickerField from './components/DatePickerField';
 import CustomerDetailsCard from './components/CustomerDetailsCard';
 import GuidelinePanel from './components/GuidelinePanel';
+import { useAuth } from '../../authentication/AuthContext';
 
 function AccountFormContent({ handleBack }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const orgCode = user?.uniqueCode || 'RVE';
   const location = useLocation();
   const {
     watch,
@@ -524,7 +527,7 @@ function AccountFormContent({ handleBack }) {
             <InputField
               name="customerId"
               label="Customer ID"
-              placeholder="e.g. RVE0001"
+              placeholder={`e.g. ${orgCode}0001`}
               disabled={accountType === 'RENEWAL'}
               onChange={(e) => {
                 const val = e.target.value;

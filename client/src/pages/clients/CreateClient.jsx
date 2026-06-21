@@ -62,6 +62,9 @@ const CreateClient = () => {
 
   // Generate unique code suggestion based on name
   const watchedName = watch("name");
+  const watchedCode = watch("uniqueCode");
+  const codeExample = watchedCode ? watchedCode.toUpperCase() : "RVE";
+
   const generateUniqueCode = (name) => {
     if (!name) return "";
     return name
@@ -238,7 +241,7 @@ const CreateClient = () => {
                 </div>
               )}
               <p className="text-xs text-gray-500">
-                This code will be used to generate unique customer IDs (e.g., RVE0001, RVE0002)
+                This code will be used to generate unique customer IDs (e.g., {codeExample}0001, {codeExample}0002)
               </p>
             </div>
 

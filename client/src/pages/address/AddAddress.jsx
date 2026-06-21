@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../authentication/AuthContext';
 import { useFormContext } from 'react-hook-form';
 import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '~components/forms';
 import { addressSchema } from '~src/schemas/addressSchema';
@@ -48,6 +49,8 @@ const fatherTitleOptions = [
 
 // Inner component to access React Hook Form context
 function AddressFormFields({ isSubmitting }) {
+  const { user } = useAuth();
+  const orgCode = user?.uniqueCode || 'RVE';
   const { formState: { errors }, watch, setValue, getValues } = useFormContext();
   const [activeTab, setActiveTab] = useState('personal');
   const [areaOptions, setAreaOptions] = useState([{ value: '', label: 'Select Area' }]);
@@ -243,7 +246,7 @@ function AddressFormFields({ isSubmitting }) {
                 <InputField
                   name="guarantorCode"
                   label="Guarantor Customer ID"
-                  placeholder="e.g. RVE0001"
+                  placeholder={`e.g. ${orgCode}0001`}
                   onChange={(e) => {
                     const val = e.target.value;
                     setValue('guarantorCode', val, { shouldValidate: true });

@@ -17,8 +17,11 @@ import {
 } from 'lucide-react';
 import { useLazySearchAccountDetailsQuery } from '~services/apiSlice';
 import PaymentHistoryModal from '~components/PaymentHistoryModal';
+import { useAuth } from '../../authentication/AuthContext';
 
 export default function AccountDetails() {
+  const { user } = useAuth();
+  const orgCode = user?.uniqueCode || 'RVE';
   const [triggerSearch, { data: searchResults, isFetching }] = useLazySearchAccountDetailsQuery();
 
   const resultsArray = Array.isArray(searchResults?.data)
@@ -52,12 +55,13 @@ export default function AccountDetails() {
         return;
       }
     } else if (searchType === 'customerId') {
+      const regex = new RegExp(`^${orgCode}\\d{4}$`, 'i');
       if (/^\d+$/.test(finalQuery)) {
-        finalQuery = `RVE${finalQuery.padStart(4, '0')}`;
+        finalQuery = `${orgCode}${finalQuery.padStart(4, '0')}`;
         setQuery(finalQuery);
       } else {
-        if (!/^RVE\d{4}$/i.test(finalQuery)) {
-          toast.error('Customer ID must be in format RVE0001 or numeric (e.g. 1).');
+        if (!regex.test(finalQuery)) {
+          toast.error(`Customer ID must be in format ${orgCode}0001 or numeric (e.g. 1).`);
           return;
         }
         finalQuery = finalQuery.toUpperCase();
@@ -130,7 +134,7 @@ export default function AccountDetails() {
                 value={query}
                 placeholder={
                   searchType === 'accountNo' ? 'e.g. 7' :
-                  searchType === 'customerId' ? 'e.g. RVE0001' :
+                  searchType === 'customerId' ? `e.g. ${orgCode}0001` :
                   'e.g. 9876543210'
                 }
                 onChange={(e) => {
@@ -140,7 +144,7 @@ export default function AccountDetails() {
                   } else if (searchType === 'accountNo') {
                     setQuery(val.replace(/\D/g, '').slice(0, 3));
                   } else if (searchType === 'customerId') {
-                    setQuery(val.slice(0, 7));
+                    setQuery(val.slice(0, orgCode.length + 4));
                   } else {
                     setQuery(val);
                   }
