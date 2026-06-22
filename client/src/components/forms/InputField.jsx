@@ -13,6 +13,8 @@ const InputField = ({
   icon: Icon,
   isLoading = false,
   compact = false,
+  onChange,
+  sanitize,
   ...props
 }) => {
   const {
@@ -26,6 +28,28 @@ const InputField = ({
 
   const hasError = error && (isTouched || isSubmitted);
   const hasSuccess = !error && field.value && (isTouched || isSubmitted);
+
+  const handleChange = (e) => {
+    let val = e.target.value;
+    if (type === 'tel') {
+      let digits = val.replace(/\D/g, '');
+      if (digits.length > 10) {
+        if (digits.startsWith('91')) {
+          digits = digits.slice(2);
+        } else if (digits.startsWith('0')) {
+          digits = digits.slice(1);
+        }
+      }
+      val = digits.slice(0, 10);
+    } else if (sanitize) {
+      val = sanitize(val);
+    }
+    e.target.value = val;
+    field.onChange(val);
+    if (onChange) {
+      onChange(e);
+    }
+  };
 
   return (
     <div className={className}>
@@ -42,6 +66,7 @@ const InputField = ({
       <div className="relative">
         <input
           {...field}
+          onChange={handleChange}
           autoComplete="off"
           {...props}
           onBlur={(e) => {

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ClsModule } from 'nestjs-cls';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ClsModule } from 'nestjs-cls';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { AddNewAddressModule } from './modules/addNewAddress/addNewAddress.module';
 import { AuthModule } from './modules/auth/auth.module';

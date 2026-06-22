@@ -3,6 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, MapPin } from 'lucide-react';
 import { useGetNextLineNumberQuery, useCreateLineMutation } from '~services/apiSlice';
 import { toast } from 'sonner';
+import { useForm, FormProvider } from 'react-hook-form';
+import dayjs from 'dayjs';
+import DatePickerField from '../account/components/DatePickerField';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 
 export default function LineOpen() {
   const navigate = useNavigate();
@@ -11,9 +16,16 @@ export default function LineOpen() {
   const [createLine, { isLoading: isSubmitting }] = useCreateLineMutation();
   const lineNumber = nextNumberData?.data?.nextLineNumber || 1;
   const [lineName, setLineName] = useState('');
-  const [lineOpenDate, setLineOpenDate] = useState(() => {
-    return new Date().toISOString().split('T')[0];
+  
+  const methods = useForm({
+    defaultValues: {
+      lineOpenDate: dayjs().format('DD-MM-YYYY')
+    }
   });
+
+  const { watch, setValue } = methods;
+  const lineOpenDate = watch('lineOpenDate');
+
   const [lineType, setLineType] = useState('Daily');
   const [weeklyDay, setWeeklyDay] = useState('Sunday');
   const [lineEntryType, setLineEntryType] = useState('New');
@@ -34,9 +46,11 @@ export default function LineOpen() {
 
     setErrorMsg('');
 
+    const formattedOpenDate = dayjs(lineOpenDate, 'DD-MM-YYYY').format('YYYY-MM-DD');
+
     const payload = {
       lineName,
-      lineOpenDate,
+      lineOpenDate: formattedOpenDate,
       lineType,
       lineEntryType,
       thittamType,
@@ -48,6 +62,7 @@ export default function LineOpen() {
 
       toast.success(`Line created successfully! Line Number: ${resData?.data?.lineNumber}`);
       setLineName('');
+      setValue('lineOpenDate', dayjs().format('DD-MM-YYYY'));
       // Fetch next line number again for subsequent entries
       refetch();
     } catch (err) {
@@ -101,7 +116,9 @@ export default function LineOpen() {
               <p className="text-slate-500 mt-4 text-xs sm:text-sm">Fetching configuration...</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="p-4 sm:p-6 md:p-8 space-y-6">
+            <LocalizationProvider dateAdapter={AdapterDayjs}>
+              <FormProvider {...methods}>
+                <form onSubmit={handleSubmit} className="p-4 sm:p-6 md:p-8 space-y-6">
               <div>
                 <h2 className="text-base sm:text-lg font-semibold text-slate-800 mb-1">Line Details</h2>
                 <p className="text-xs text-slate-500">Provide line, schedule, and scheme details below</p>
@@ -143,18 +160,11 @@ export default function LineOpen() {
                 </div>
 
                 {/* Line Open Date */}
-                <div>
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                    Line Open Date <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={lineOpenDate}
-                    onChange={(e) => setLineOpenDate(e.target.value)}
-                    className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all duration-200 text-xs sm:text-sm bg-slate-50 text-slate-800"
-                  />
-                </div>
+                <DatePickerField
+                  name="lineOpenDate"
+                  label="Line Open Date"
+                  compact
+                />
 
                 {/* Line Type */}
                 <div>
@@ -255,7 +265,9 @@ export default function LineOpen() {
                 </button>
               </div>
             </form>
-          )}
+          </FormProvider>
+        </LocalizationProvider>
+      )}
         </div>
       </div>
     </div>

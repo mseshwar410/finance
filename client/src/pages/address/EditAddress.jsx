@@ -263,7 +263,7 @@ function AddressFormFields({ isSubmitting }) {
               <InputField name="pincode" label="PIN Code" placeholder="6-digit PIN" required />
               <SelectField name="area" label="Area" options={areaOptions} required />
               <InputField name="creditLimit" label="Credit Limit" placeholder="0.00" icon={CreditCard} required />
-              <div className="flex flex-col justify-end">
+              <div className="flex flex-col">
                 <InputField
                   name="guarantorCode"
                   label="Guarantor Customer ID"

@@ -1,15 +1,16 @@
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as Yup from "yup";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { LogIn, AlertCircle, CheckCircle2, Loader2, Smartphone, Lock, Eye, EyeOff } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../../authentication/AuthContext";
 import { useRoleRedirect } from "../../authentication/useRoleRedirect";
+import SessionLoader from "../../components/ui/SessionLoader";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, user, loading } = useAuth();
   const { redirectByRole } = useRoleRedirect();
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState(() => {
@@ -22,11 +23,6 @@ export default function Login() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
-
-  const { user } = useAuth();
-  if (user) {
-    redirectByRole(user.role);
-  }
 
   // Validation Schema
   const schema = Yup.object({
@@ -52,6 +48,16 @@ export default function Login() {
   } = useForm({
     resolver: yupResolver(schema),
   });
+
+  useEffect(() => {
+    if (!loading && user) {
+      redirectByRole(user.role);
+    }
+  }, [user, loading, redirectByRole]);
+
+  if (loading) {
+    return <SessionLoader dark={true} />;
+  }
 
   // Submit Handler with real API call
   const onSubmit = async (data) => {

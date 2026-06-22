@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Search, ChevronRight, Sparkles } from 'lucide-react';
 import { useAdminMenu } from '../../components/AdminMenu';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -7,9 +7,20 @@ import { useAuth } from '../../authentication/AuthContext';
 
 const AdminDashboard = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const menuData = useAdminMenu();
   const { t, language } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (user) {
+      if (user.role === "superadmin" || user.role === "super_admin") {
+        navigate("/superadmin", { replace: true });
+      } else if (user.role === "employee") {
+        navigate("/employee", { replace: true });
+      }
+    }
+  }, [user, navigate]);
 
   // Filter categories and their sub-items based on search query
   const filteredMenu = menuData

@@ -319,10 +319,10 @@ function AddressFormFields({ isSubmitting }) {
               <InputField name="pincode" label="PIN Code" placeholder="6-digit PIN" required />
               <SelectField name="area" label="Area" options={areaOptions} required />
               <InputField name="creditLimit" label="Credit Limit" placeholder="0.00" icon={CreditCard} required />
-              <div className="flex flex-col justify-end">
+              <div className="flex flex-col">
                 <InputField
                   name="guarantorCode"
-                  label="Guarantor Customer ID"
+                  label="Supporting Customer ID"
                   placeholder={`e.g. ${orgCode}0001`}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -349,11 +349,11 @@ function AddressFormFields({ isSubmitting }) {
                   isLoading={guarantorLoading}
                 />
                 {!guarantorLoading && guarantorCode && guarantorCode.trim().length >= 4 && !guarantorInfo && (
-                  <p className="text-xs text-rose-500 mt-1 pl-1">Guarantor not found</p>
+                  <p className="text-xs text-rose-500 mt-1 pl-1">Supporter not found</p>
                 )}
                 {!guarantorLoading && guarantorInfo && (
                   <p className="text-xs text-emerald-600 font-medium mt-1 pl-1">
-                    Guarantor: {guarantorInfo.name} {guarantorInfo.surname || ''} ({guarantorInfo.mobileNumber || guarantorInfo.phone || ''})
+                    Supporter: {guarantorInfo.name} {guarantorInfo.surname || ''} 
                   </p>
                 )}
               </div>

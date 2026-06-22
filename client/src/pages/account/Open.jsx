@@ -151,7 +151,7 @@ function AccountFormContent({ handleBack }) {
     setValue('loanAmount', '');
     setValue('interestAmount', '');
     setValue('processingAmount', '');
-    setValue('overDueDays', 100);
+    setValue('overDueDays', '');
     setValue('noOfDue', '');
     setValue('dueAmount', '');
     setValue('previousCustomerAcNo', '');
@@ -283,7 +283,7 @@ function AccountFormContent({ handleBack }) {
         setValue('loanAmount', res.loanAmount, { shouldValidate: true });
         setValue('interestAmount', res.interestAmount, { shouldValidate: true });
         setValue('processingAmount', res.processingAmount, { shouldValidate: true });
-        setValue('overDueDays', res.overDueDays || 100, { shouldValidate: true });
+        setValue('overDueDays', res.overDueDays, { shouldValidate: true });
         setValue('noOfDue', res.noOfDue, { shouldValidate: true });
         setValue('dueAmount', res.dueAmount, { shouldValidate: true });
         setValue('collectionOrderNo', '', { shouldValidate: true });
@@ -675,7 +675,7 @@ function AccountFormContent({ handleBack }) {
               name="overDueDays"
               label={t('overdue-days')}
               type="number"
-              placeholder="100"
+              placeholder="0"
               icon={Calendar}
               compact
               required

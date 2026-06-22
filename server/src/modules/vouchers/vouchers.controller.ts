@@ -2,6 +2,7 @@ import {
     BadRequestException,
     Body,
     Controller,
+    Delete,
     Get,
     HttpCode,
     Param,
@@ -10,8 +11,7 @@ import {
     Post,
     Query,
     Request,
-    UseGuards,
-    Delete
+    UseGuards
 } from '@nestjs/common';
 import { RequestX } from '~/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -67,11 +67,7 @@ export class VouchersController {
     }
 
     @Patch(':id')
-    async update(
-        @Param('id', ParseIntPipe) id: number,
-        @Body() body: any,
-        @Request() req: RequestX
-    ) {
+    async update(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req: RequestX) {
         const user = req.user as any;
         const superAdminId = user.sub || user.id;
 

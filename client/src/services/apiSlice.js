@@ -286,7 +286,11 @@ export const apiSlice = createApi({
       invalidatesTags: ['LoanAccount'],
     }),
     searchAccountDetails: builder.query({
-      query: ({ type, query }) => `/accounts/search-details?type=${type}&query=${query}`,
+      query: ({ type, query, lineNumber }) => {
+        let url = `/accounts/search-details?type=${type}&query=${query}`;
+        if (lineNumber) url += `&lineNumber=${lineNumber}`;
+        return url;
+      },
       keepUnusedDataFor: 0,
     }),
     getNextAccountNumber: builder.query({

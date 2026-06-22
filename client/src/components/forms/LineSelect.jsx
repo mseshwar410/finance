@@ -45,7 +45,7 @@ export default function LineSelect({
       const isSubmitted = controller.formState.isSubmitted;
       hasError = controller.fieldState.error && (isTouched || isSubmitted);
       errorMsg = controller.fieldState.error?.message || '';
-      hasSuccess = !controller.fieldState.error && field.value && field.value !== '' && (isTouched || isSubmitted);
+      hasSuccess = !controller.fieldState.error && field.value && field.value !== '';
     } catch (e) {
       console.warn('LineSelect useController failed. Using standard props.', e);
     }
@@ -70,10 +70,10 @@ export default function LineSelect({
           disabled={disabled || isLoading}
           className={`w-full ${compact ? 'px-3 py-2 pr-8 rounded-lg text-sm' : 'px-4 py-3 pr-10 rounded-xl'} border text-slate-800 transition-all duration-200 appearance-none ${
             hasError
-              ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500 focus:border-red-500'
+              ? 'border-red-200 bg-red-50/30 focus:ring-2 focus:ring-red-500/20 focus:border-red-500'
               : hasSuccess
-              ? 'border-green-300 bg-green-50 focus:ring-2 focus:ring-green-500 focus:border-green-500'
-              : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+              ? 'border-green-200 bg-green-50/50 focus:ring-2 focus:ring-green-500/20 focus:border-green-500'
+              : 'border-slate-300 bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'
           } ${disabled || isLoading ? 'bg-gray-100 cursor-not-allowed opacity-70' : ''}`}
         >
           <option value="" disabled hidden>{isLoading ? 'Loading Lines...' : placeholder}</option>
@@ -88,7 +88,7 @@ export default function LineSelect({
       </div>
 
       {hasError && errorMsg && (
-        <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
+        <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
           <AlertCircle size={14} />
           {errorMsg}
         </p>

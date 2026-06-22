@@ -122,7 +122,12 @@ export class AccountsController {
     }
 
     @Get('search-details')
-    async searchDetails(@Query('type') type: string, @Query('query') query: string, @Request() req: RequestX) {
+    async searchDetails(
+        @Query('type') type: string,
+        @Query('query') query: string,
+        @Query('lineNumber') lineNumber: string,
+        @Request() req: RequestX
+    ) {
         if (!type || !query) {
             throw new BadRequestException('Type and query are required');
         }
@@ -135,7 +140,8 @@ export class AccountsController {
             throw new BadRequestException('Client organization not found for this user');
         }
 
-        return this.accountsService.searchDetails(clientId, type, query);
+        const parsedLineNumber = lineNumber ? Number.parseInt(lineNumber, 10) : undefined;
+        return this.accountsService.searchDetails(clientId, type, query, parsedLineNumber);
     }
 
     @Patch(':id/close')
@@ -196,11 +202,7 @@ export class AccountsController {
     }
 
     @Patch(':id')
-    async update(
-        @Param('id') id: string,
-        @Body() body: any,
-        @Request() req: RequestX
-    ) {
+    async update(@Param('id') id: string, @Body() body: any, @Request() req: RequestX) {
         const user = req.user as any;
         const superAdminId = user.sub || user.id;
 

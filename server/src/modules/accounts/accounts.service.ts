@@ -199,13 +199,17 @@ export class AccountsService {
         });
     }
 
-    async searchDetails(clientId: number, type: string, query: string) {
+    async searchDetails(clientId: number, type: string, query: string, lineNumber?: number) {
         const whereClause: any = { clientId };
+
+        if (lineNumber !== undefined && !isNaN(lineNumber)) {
+            whereClause.lineNumber = lineNumber;
+        }
 
         if (type === 'accountNo') {
             const numVal = Number.parseInt(query, 10);
             const normalizedQuery = !isNaN(numVal) ? String(numVal) : query;
-            whereClause.accountNo = { contains: normalizedQuery };
+            whereClause.accountNo = normalizedQuery;
         } else if (type === 'customerId') {
             whereClause.customerCode = { contains: query };
         } else if (type === 'mobileNumber') {
@@ -339,6 +343,7 @@ export class AccountsService {
                 const existingActive = await tx.loanAccount.findFirst({
                     where: {
                         clientId,
+                        lineNumber: data.lineNumber,
                         accountNo,
                         status: 'ACTIVE'
                     }
@@ -355,7 +360,7 @@ export class AccountsService {
                             }
                         });
                     } else {
-                        throw new BadRequestException('Account Number already exists.');
+                        throw new BadRequestException('Account Number already existsjj.');
                     }
                 }
 
@@ -578,6 +583,7 @@ export class AccountsService {
                 const duplicate = await this.prisma.loanAccount.findFirst({
                     where: {
                         clientId,
+                        lineNumber: existingAccount.lineNumber,
                         accountNo: normalizedAccNo,
                         status: 'ACTIVE',
                         id: { not: accountId }

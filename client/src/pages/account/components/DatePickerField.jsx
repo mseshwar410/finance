@@ -4,7 +4,7 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import dayjs from 'dayjs';
 import { Calendar } from 'lucide-react';
 
-export default function DatePickerField({ name, label, disabled, compact = false }) {
+export default function DatePickerField({ name, label, disabled, compact = false, disableFuture = true, ...props }) {
   const height = compact ? '38px' : '48px';
   const radius = compact ? '8px' : '12px';
   const inputPadding = compact ? '8px 12px' : '12px 16px';
@@ -26,6 +26,7 @@ export default function DatePickerField({ name, label, disabled, compact = false
               value={dayjsValue}
               disabled={disabled}
               format="DD/MM/YYYY"
+              disableFuture={disableFuture}
               onChange={(newValue) => {
                 if (newValue && newValue.isValid()) {
                   onChange(newValue.format('DD-MM-YYYY'));
@@ -33,7 +34,11 @@ export default function DatePickerField({ name, label, disabled, compact = false
                   onChange('');
                 }
               }}
+              {...props}
               slotProps={{
+                actionBar: {
+                  actions: ['today'],
+                },
                 textField: {
                   size: 'small',
                   fullWidth: true,

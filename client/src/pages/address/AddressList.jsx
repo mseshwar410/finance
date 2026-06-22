@@ -171,12 +171,17 @@ export default function AddressList() {
         {/* Header and Search Actions */}
         <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-4 sm:p-5 border border-slate-200 mb-4 sm:mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           {/* Title Info */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 w-full md:w-auto">
             <div className="bg-green-500 p-2 rounded-xl flex-shrink-0">
               <MapPin className="text-white" size={20} />
             </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Address List</h1>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between md:justify-start gap-2">
+                <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Address List</h1>
+                <span className="bg-green-50 text-green-700 text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-green-200">
+                  {filteredData.length} Total
+                </span>
+              </div>
               <p className="text-slate-500 text-[11px] sm:text-xs">Manage customer addresses</p>
             </div>
           </div>
