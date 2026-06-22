@@ -68,7 +68,7 @@ const AdminDashboard = () => {
                 {t('welcome-back')}
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                {user?.name || 'Admin'}
+                {user?.companyName || user?.clientName || 'Admin'}
               </h1>
               <p className="text-blue-100/90 text-sm sm:text-base max-w-xl">
                 Quickly access all control panels, account entries, reports, and system configurations from the main menu below.
