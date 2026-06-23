@@ -38,6 +38,7 @@ import { isValidAccountNo, getAccountNoRangeErrorMessage } from '../../utils/acc
 import HistoryModal from './components/HistoryModal';
 import LoanSummary from './components/LoanSummary';
 import CurrentCollectionPanel from './components/CurrentCollectionPanel';
+import CollectionConfirmModal from './components/CollectionConfirmModal';
 import { LineSelect } from '~components/forms';
 import { CustomerInfoSkeleton, LoanSummarySkeleton, InputSkeleton, ActionButtonsSkeleton } from './components/SkeletonLoader';
 
@@ -51,6 +52,18 @@ export default function CollectionEntry() {
   const isSearching = isSearchingQuery || localSearching;
   const { data: dbLines } = useGetLinesQuery();
 
+  // Set document title and meta description on mount
+  useEffect(() => {
+    document.title = "Collection Entry - Loan Management System";
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta');
+      metaDesc.name = "description";
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.content = "Record and manage daily/weekly loan collections, view loan summaries, pay details history, and keep track of cash in hand.";
+  }, []);
+
   const saveBtnRef = useRef(null);
   const accountInputRef = useRef(null);
   const lastSearchedRef = useRef('');
@@ -63,6 +76,15 @@ export default function CollectionEntry() {
   const [collectionAmount, setCollectionAmount] = useState('');
   const [collectedAmount, setCollectedAmount] = useState('0.00');
   const [paymentMode, setPaymentMode] = useState('CASH');
+
+  // ── confirmation modal state ──
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    mode: 'info',
+    existingAmount: '0.00',
+    newAmount: '0.00',
+    onConfirm: null
+  });
 
   // ── read-only loan details & history ──
   const [accountDetails, setAccountDetails] = useState(null);
@@ -213,15 +235,7 @@ export default function CollectionEntry() {
     }
   }, [triggerSearch, lineNo, accountDetails]);
 
-  // Auto-fill first account in collection order when line changes or activeAccounts loads
-  useEffect(() => {
-    if (lineNo && activeAccounts.length > 0 && lastAutoFilledLineRef.current !== lineNo) {
-      lastAutoFilledLineRef.current = lineNo;
-      const firstAccount = activeAccounts[0];
-      setAccountNoSuffix(firstAccount.accountNumber);
-      loadAccount(firstAccount.accountNumber, true);
-    }
-  }, [lineNo, activeAccounts, loadAccount]);
+
 
   // ── fetch account on blur ──
   const handleAccountSearch = useCallback(() => {
@@ -299,34 +313,23 @@ export default function CollectionEntry() {
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
-    try {
-      const payload = {
-        loanAccountId: accountDetails.id,
-        collectionDate: collectionDate.format('YYYY-MM-DD'),
-        collectionAmount: accountDetails.dueAmount,
-        collectedAmount: parseFloat(collectionAmount),
-        paymentMode
-      };
+    const executeSave = async () => {
+      try {
+        const payload = {
+          loanAccountId: accountDetails.id,
+          collectionDate: collectionDate.format('YYYY-MM-DD'),
+          collectionAmount: accountDetails.dueAmount,
+          collectedAmount: parseFloat(collectionAmount),
+          paymentMode
+        };
 
-      await saveCollection(payload).unwrap();
-      
-      // Refresh current day collections
-      triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+        await saveCollection(payload).unwrap();
+        
+        // Refresh current day collections
+        triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
 
-      toast.success('Collection entry saved successfully!');
+        toast.success('Collection entry saved successfully!');
 
-      // Auto-advance to next account in custom collection order
-      if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {
-        setTimeout(() => {
-          const nextAccount = activeAccounts[currentIdx + 1];
-          setAccountNoSuffix(nextAccount.accountNumber);
-          loadAccount(nextAccount.accountNumber, true);
-          setTimeout(() => {
-            accountInputRef.current?.focus();
-            accountInputRef.current?.select();
-          }, 50);
-        }, 800);
-      } else {
         // Reset and refocus for next account entry
         setAccountNoSuffix('');
         setAccountDetails(null);
@@ -336,9 +339,34 @@ export default function CollectionEntry() {
         setTimeout(() => {
           accountInputRef.current?.focus();
         }, 50);
+      } catch (err) {
+        toast.error(err?.data?.message || 'Failed to save collection.');
       }
-    } catch (err) {
-      toast.error(err?.data?.message || 'Failed to save collection.');
+    };
+
+    const parsedCollected = parseFloat(collectedAmount || '0');
+    const parsedEntered = parseFloat(collectionAmount || '0');
+
+    if (parsedCollected > 0) {
+      if (parsedCollected === parsedEntered) {
+        setConfirmModal({
+          isOpen: true,
+          mode: 'info',
+          existingAmount: collectedAmount,
+          newAmount: collectionAmount,
+          onConfirm: null
+        });
+      } else {
+        setConfirmModal({
+          isOpen: true,
+          mode: 'confirm',
+          existingAmount: collectedAmount,
+          newAmount: collectionAmount,
+          onConfirm: executeSave
+        });
+      }
+    } else {
+      executeSave();
     }
   };
 
@@ -380,7 +408,7 @@ export default function CollectionEntry() {
                   <ReceiptText size={16} />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-slate-800">Collection Entry</h2>
+                  <h1 className="text-sm font-bold text-slate-800">Collection Entry</h1>
                   <p className="text-slate-400 text-xs">Search account to load loan details</p>
                 </div>
               </div>
@@ -448,8 +476,9 @@ export default function CollectionEntry() {
                     
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5 mt-3 max-w-2xl">
                       {/* Line No */}
-                      <FieldWrapper label="Line No" icon={Hash} required error={errors.lineNo}>
+                      <FieldWrapper label="Line No" icon={Hash} required error={errors.lineNo} id="line-select">
                         <LineSelect
+                          id="line-select"
                           value={lineNo}
                           onChange={handleLineChange}
                           error={errors.lineNo}
@@ -458,9 +487,10 @@ export default function CollectionEntry() {
                       </FieldWrapper>
 
                       {/* Account No */}
-                      <FieldWrapper label="Account No" icon={CreditCard} required error={errors.accountNo}>
-                        <div className="relative">
+                      <FieldWrapper label="Account No" icon={CreditCard} required error={errors.accountNo} id="account-no-input">
+                        <div className="flex gap-2">
                           <input
+                            id="account-no-input"
                             ref={accountInputRef}
                             type="text"
                             value={accountNoSuffix}
@@ -473,7 +503,6 @@ export default function CollectionEntry() {
                               setAccountDetails(null);
                               lastSearchedRef.current = '';
                             }}
-                            onBlur={handleAccountSearch}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 handleAccountSearch();
@@ -486,21 +515,22 @@ export default function CollectionEntry() {
                                 });
                               }
                             }}
-                            className={`${inputClass(errors.accountNo, !lineNo)} pr-12`}
+                            className={`${inputClass(errors.accountNo, !lineNo)} flex-1`}
                           />
                           <button
                             type="button"
                             onClick={handleAccountSearch}
                             disabled={isSearching || !lineNo}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 transition-colors disabled:opacity-50"
+                            className="flex items-center gap-1.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-all shadow-md shadow-blue-500/20 disabled:opacity-50 select-none cursor-pointer text-xs"
                           >
-                            <Search size={15} />
+                            <Search size={14} />
+                            Search
                           </button>
                         </div>
                       </FieldWrapper>
 
                       {/* Collection Date */}
-                      <FieldWrapper label="Collection Date" icon={Calendar} required error={errors.collectionDate}>
+                      <FieldWrapper label="Collection Date" icon={Calendar} required error={errors.collectionDate} id="collection-date-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
@@ -514,6 +544,7 @@ export default function CollectionEntry() {
                             }}
                             slotProps={{
                               textField: {
+                                id: 'collection-date-input',
                                 size: 'small',
                                 fullWidth: true,
                                 error: !!errors.collectionDate,
@@ -525,11 +556,12 @@ export default function CollectionEntry() {
                       </FieldWrapper>
 
                       {/* Collection Amount (actual money collected, pre-filled with dueAmount, editable) */}
-                      <FieldWrapper label="Collection Amount (User can edit)" icon={Wallet} required error={errors.collectionAmount}>
+                      <FieldWrapper label="Collection Amount (User can edit)" icon={Wallet} required error={errors.collectionAmount} id="collection-amount-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
                           <input
+                            id="collection-amount-input"
                             type="number"
                             disabled={isSaving || !accountDetails}
                             value={collectionAmount}
@@ -549,7 +581,7 @@ export default function CollectionEntry() {
 
                       {/* Payment Mode */}
                       <FieldWrapper label="Payment Mode" icon={CreditCard} required error={errors.paymentMode}>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2" role="group" aria-label="Payment Mode">
                           <button
                             type="button"
                             disabled={isSearching || isSaving || !accountDetails}
@@ -590,12 +622,13 @@ export default function CollectionEntry() {
                       </FieldWrapper>
 
                       {/* Collected Amount (Read-only status for that date) */}
-                      <FieldWrapper label="Collected Amount (Existing on this Date)" icon={TrendingUp}>
+                      <FieldWrapper label="Collected Amount (Existing on this Date)" icon={TrendingUp} id="collected-amount-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
                           <div className="relative">
                             <input
+                              id="collected-amount-input"
                               type="text"
                               readOnly
                               disabled={isSaving || !accountDetails}
@@ -793,6 +826,17 @@ export default function CollectionEntry() {
         historyList={historyList}
         accountDetails={accountDetails}
         formatDate={formatDate}
+        fmt={fmt}
+      />
+
+      {/* ─────────────────────────────── COLLECTION CONFIRM MODAL ─────────────────────────────── */}
+      <CollectionConfirmModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal((p) => ({ ...p, isOpen: false }))}
+        mode={confirmModal.mode}
+        existingAmount={confirmModal.existingAmount}
+        newAmount={confirmModal.newAmount}
+        onConfirm={confirmModal.onConfirm}
         fmt={fmt}
       />
     </LocalizationProvider>

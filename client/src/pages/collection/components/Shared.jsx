@@ -11,10 +11,10 @@ export function InfoRow({ label, value, accent = false, large = false }) {
   );
 }
 
-export function FieldWrapper({ label, icon: Icon, required, error, children }) {
+export function FieldWrapper({ label, icon: Icon, required, error, id, children }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+      <label htmlFor={id} className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
         {Icon && <Icon className="text-slate-400" size={13} />}
         <span>{label}</span>
         {required && <span className="text-red-500">*</span>}

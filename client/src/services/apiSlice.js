@@ -22,7 +22,6 @@ const customBaseQuery = async (args, api, extraOptions) => {
               `${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}/auth/refresh`,
               {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
               }
             );
@@ -63,9 +62,9 @@ const customBaseQuery = async (args, api, extraOptions) => {
 
   if (result.error && result.error.status === 401) {
     const url = typeof args === 'string' ? args : args?.url || '';
-    const isAuthEndpoint = url.includes('/auth/login') || 
-                           url.includes('/auth/register') || 
-                           url.includes('/auth/check-unique-code');
+    const isAuthEndpoint = url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/check-unique-code');
 
     if (!isAuthEndpoint) {
       const errorMsg = result.error.data?.message || 'Session expired';

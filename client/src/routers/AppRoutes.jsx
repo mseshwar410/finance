@@ -1,5 +1,6 @@
 import { Route } from "react-router-dom";
 import RequireAuth from "./../authentication/RequireAuth";
+import GuestRoute from "./../authentication/GuestRoute";
 
 import SuperAdminLayout from "../layouts/SuperAdminLayout";
 import AdminEmployeeLayout from "../layouts/AdminLayout";
@@ -88,8 +89,8 @@ import RoleControl from "../pages/users/Roles";
 export const appRoutes = (
   <>
     {/* PUBLIC ROUTE */}
-    <Route path="/login" element={<Login />} />
-    <Route path="/register" element={<Register />} />
+    <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+    <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
 
     {/* SUPERADMIN */}
     <Route

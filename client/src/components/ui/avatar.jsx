@@ -17,11 +17,13 @@ function Avatar({
 
 function AvatarImage({
   className,
+  alt = "",
   ...props
 }) {
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
+      alt={alt}
       className={cn("aspect-square size-full", className)}
       {...props} />
   );

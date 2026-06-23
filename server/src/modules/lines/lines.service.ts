@@ -16,7 +16,7 @@ export class LinesService {
         const client = await this.prisma.client.findFirst({
             where: { superAdminId }
         });
-        return client ? client.id : null ;
+        return client ? client.id : null;
     }
 
     async getNextLineNumber(clientId: number): Promise<number> {

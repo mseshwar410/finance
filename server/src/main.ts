@@ -38,6 +38,24 @@ class App {
             maxParamLength: appConfig.fastify.adapter.maxParamLength // Maximum length for URL parameters
         });
 
+        // Override registerJsonContentParser to handle empty bodies gracefully
+        (fastifyAdapter as any).registerJsonContentParser = function (this: any, rawBody: boolean) {
+            const contentType = 'application/json';
+            const withRawBody = !!rawBody;
+            const { bodyLimit } = this.getInstance().initialConfig;
+            this.useBodyParser(contentType, withRawBody, { bodyLimit }, (req: any, body: any, done: any) => {
+                if (!body || (Buffer.isBuffer(body) && body.length === 0) || (typeof body === 'string' && body.trim() === '')) {
+                    return done(null, {});
+                }
+                const { onProtoPoisoning, onConstructorPoisoning } = this.instance.initialConfig;
+                const defaultJsonParser = this.instance.getDefaultJsonParser(
+                    onProtoPoisoning || 'error',
+                    onConstructorPoisoning || 'error'
+                );
+                defaultJsonParser(req, body, done);
+            });
+        };
+
         this.app = await NestFactory.create<NestFastifyApplication>(AppModule, fastifyAdapter, {
             logger: chalkLogger,
             bufferLogs: appConfig.server.bufferLogs, // Buffer logs during startup for better performance

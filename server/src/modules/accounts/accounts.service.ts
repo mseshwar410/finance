@@ -19,7 +19,7 @@ function toISTMidnightUTC(d: Date) {
 
 @Injectable()
 export class AccountsService {
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(private readonly prisma: PrismaService) {}
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
         const user = await this.prisma.superAdmin.findUnique({
@@ -156,8 +156,7 @@ export class AccountsService {
             weeklyDay: account.weeklyDay,
             balanceAmount: account.balanceAmount,
             noOfDays: account.noOfDays ?? 0,
-            overDueDays: account.overDueDays,
-
+            overDueDays: account.overDueDays
         };
     }
 
@@ -549,12 +548,7 @@ export class AccountsService {
         return account;
     }
 
-    async update(
-        clientId: number,
-        accountId: number,
-        data: UpdateAccountDto,
-        superAdminId?: number
-    ) {
+    async update(clientId: number, accountId: number, data: UpdateAccountDto, superAdminId?: number) {
         const existingAccount = await this.prisma.loanAccount.findFirst({
             where: {
                 id: accountId,
@@ -627,7 +621,8 @@ export class AccountsService {
         // Recalculate balanceAmount if loanAmount or interestAmount changed
         if (updateData.loanAmount !== undefined || updateData.interestAmount !== undefined) {
             const loanAmount = updateData.loanAmount !== undefined ? updateData.loanAmount : existingAccount.loanAmount;
-            const interestAmount = updateData.interestAmount !== undefined ? updateData.interestAmount : existingAccount.interestAmount;
+            const interestAmount =
+                updateData.interestAmount !== undefined ? updateData.interestAmount : existingAccount.interestAmount;
             const totalLoan = loanAmount + interestAmount;
             updateData.balanceAmount = totalLoan - existingAccount.paidAmount;
         }
