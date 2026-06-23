@@ -20,7 +20,14 @@ export default function DataTable({
   tableClassName = '',
 }) {
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  // Internal selection state — used when parent doesn't pass selectedId/onRowClick
+  const [internalSelectedId, setInternalSelectedId] = useState(null);
   const tableWrapperRef = useRef(null);
+
+  // Controlled mode: parent manages selection via selectedId + onRowClick
+  // Uncontrolled mode: DataTable manages selection internally
+  const isControlled = selectedId !== undefined;
+  const effectiveSelectedId = isControlled ? selectedId : internalSelectedId;
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -28,7 +35,10 @@ export default function DataTable({
         tableWrapperRef.current &&
         !tableWrapperRef.current.contains(event.target)
       ) {
-        if (onRowClick && selectedId !== undefined && selectedId !== null) {
+        // Clear internal selection
+        setInternalSelectedId(null);
+        // Also notify parent if in controlled mode
+        if (onRowClick && isControlled && selectedId !== null) {
           onRowClick(null);
         }
       }
@@ -38,7 +48,18 @@ export default function DataTable({
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [onRowClick, selectedId]);
+  }, [onRowClick, selectedId, isControlled]);
+
+  // Handle row click: toggle internal selection + notify parent
+  const handleRowClick = (row) => {
+    if (!isControlled) {
+      // Toggle: re-clicking the same row deselects it
+      setInternalSelectedId((prev) => (prev === row.id ? null : row.id));
+    }
+    if (onRowClick) {
+      onRowClick(row);
+    }
+  };
 
   // Handle column sorting
   const handleSort = (column) => {
@@ -116,7 +137,7 @@ export default function DataTable({
       >
         <table className={`w-full text-left border-collapse whitespace-nowrap md:whitespace-normal print:w-full print:border-collapse ${tableClassName}`}>
           <thead className="sticky top-0 bg-slate-50 z-10 shadow-xs print:static print:bg-white">
-            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider print:bg-white">
+            <tr className="bg-slate-50 border-b-2 border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-widest print:bg-white">
               {columns.map((col) => {
                 const alignClass =
                   col.align === 'right'
@@ -146,8 +167,8 @@ export default function DataTable({
                     key={col.key || col.label}
                     onClick={() => handleSort(col)}
                     className={cn(
-                      'px-2.5 py-3 border-r border-slate-200 print:border print:border-slate-300 print:p-1.5 print:text-[11px]',
-                      col.sortable ? 'cursor-pointer hover:bg-slate-100 group' : '',
+                      'px-3 py-2.5 border-r border-slate-200 print:border print:border-slate-300 print:p-1.5 print:text-[11px] select-none',
+                      col.sortable ? 'cursor-pointer hover:bg-slate-100/80 group transition-colors' : '',
                       alignClass,
                       col.headerClassName
                     )}
@@ -177,7 +198,7 @@ export default function DataTable({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-xs md:text-sm text-slate-700">
+          <tbody className="divide-y divide-slate-100 text-[11px] md:text-xs text-slate-700 tabular-nums">
             {loading ? (
               <tr>
                 <td colSpan={colSpanCount} className="p-12 text-center text-slate-400 print:hidden">
@@ -209,16 +230,20 @@ export default function DataTable({
                 )}
                 {displayItems.map((row, index) => {
                   const actualIndex = virtualized ? (processedData.indexOf(row) !== -1 ? processedData.indexOf(row) : index) : index;
-                  const isSelected = selectedId !== undefined && selectedId !== null && row.id === selectedId;
+                  const isSelected = effectiveSelectedId !== undefined && effectiveSelectedId !== null && row.id === effectiveSelectedId;
                   return (
                     <tr
                       key={row.id || actualIndex}
-                      onClick={() => onRowClick && onRowClick(row)}
-                      className={`hover:bg-emerald-200 transition print:break-inside-avoid ${
-                        onRowClick ? 'cursor-pointer' : ''
-                      } ${
-                        isSelected ? 'bg-emerald-100/80 hover:bg-emerald-200/70 font-medium' : ''
-                      }`}
+                      onClick={() => handleRowClick(row)}
+                      className={cn(
+                        'transition-colors duration-150 print:break-inside-avoid',
+                        onRowClick ? 'cursor-pointer' : '',
+                        isSelected
+                          ? 'bg-indigo-100 border-l-4 border-indigo-500 font-semibold text-indigo-900 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.2)] hover:bg-indigo-100/80'
+                          : actualIndex % 2 === 1
+                          ? 'bg-slate-50/60 hover:bg-blue-50/60 hover:text-slate-900'
+                          : 'bg-white hover:bg-blue-50/60 hover:text-slate-900'
+                      )}
                     >
                       {columns.map((col) => {
                         const alignClass =
@@ -232,7 +257,7 @@ export default function DataTable({
                           <td
                             key={col.key || col.label}
                             className={cn(
-                              'px-2.5 py-3 border-r border-slate-200 print:border print:border-slate-300 print:p-1.5 print:text-[11px]',
+                              'px-3 py-2 border-r border-slate-100 print:border print:border-slate-300 print:p-1.5 print:text-[11px] leading-relaxed',
                               alignClass,
                               col.className
                             )}

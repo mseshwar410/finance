@@ -46,6 +46,7 @@ dayjs.extend(customParseFormat);
 
 import { AddressMapPin } from '~/components/ui/AddressMapPin';
 import { renderAddressWithGpsLink } from '~/utils/mapUtils';
+import MobileCollectionCard from './components/MobileCollectionCard';
 
 export default function CollectionEntry() {
   const [triggerSearch, { isFetching: isSearchingQuery }] = useLazySearchAccountByNumberQuery();
@@ -477,7 +478,45 @@ export default function CollectionEntry() {
               </div>
             </div>
 
-            <div className="p-4 sm:p-5">
+            {/* ── MOBILE CARD VIEW: only visible on mobile (<lg), hides entire form ── */}
+            
+              <div className="block lg:hidden p-3">
+                <MobileCollectionCard
+                  accountDetails={accountDetails}
+                  activeAccounts={activeAccounts}
+                  currentIdx={currentIdx}
+                  collectionAmount={collectionAmount}
+                  onCollectionAmountChange={(val) => setCollectionAmount(val)}
+                  paymentMode={paymentMode}
+                  onPaymentModeChange={(mode) => setPaymentMode(mode)}
+                  collectedAmount={collectedAmount}
+                  collectionDate={collectionDate}
+                  onSave={handleSave}
+                  onPrev={handlePrev}
+                  onNext={handleNext}
+                  isSaving={isSaving}
+                  isSearching={isSearching}
+                  fmt={fmt}
+                  formatDate={formatDate}
+                  closeDateStr={closeDateStr}
+                  lineNo={lineNo}
+                  lineOptions={lineOptions}
+                  accountNoSuffix={accountNoSuffix}
+                  onAccountNoChange={(val) => {
+                    setAccountNoSuffix(val.replace(/\D/g, ''));
+                    setErrors((p) => ({ ...p, accountNo: undefined }));
+                    setAccountDetails(null);
+                    lastSearchedRef.current = '';
+                  }}
+                  onLineChange={handleLineChange}
+                  onSearch={handleAccountSearch}
+                  errors={errors}
+                  accountInputRef={accountInputRef}
+                />
+              </div>
+          
+            {/* ── DESKTOP FORM: only visible on desktop (lg+) ── */}
+            <div className="hidden lg:block p-4 sm:p-5">
               {/* ── Three-column layout ── */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                 {/* ── COLUMN 1: Input Fields (spans 5 columns if panel open, otherwise 7) ── */}
@@ -508,6 +547,7 @@ export default function CollectionEntry() {
                             type="text"
                             value={accountNoSuffix}
                             maxLength={3}
+                            autoComplete='off'
                             placeholder={lineNo ? "e.g. 7" : "Select Line first"}
                             disabled={!lineNo}
                             onChange={(e) => {
@@ -806,6 +846,7 @@ export default function CollectionEntry() {
                     </div>
                   </div>
                 )}
+
               </div>
 
 
