@@ -71,3 +71,11 @@ export const validateAndFormatSearchQuery = (searchType, query, orgCode, lineNum
 
   return { isValid: true, query: finalQuery };
 };
+
+/**
+ * Helper to normalize strings containing numeric digits for natural sorting
+ */
+export const naturalSortValue = (val) => {
+  if (val === undefined || val === null) return '';
+  return String(val).replace(/(\d+)/g, (m) => m.padStart(15, '0'));
+};

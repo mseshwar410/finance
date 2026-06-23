@@ -663,14 +663,6 @@ export default function ThittamReport() {
                       </div>
                     </div>
 
-                    {/* DEBIT AMT - CREDIT AMT + CASH IN HAND */}
-                    <div className="grid grid-cols-12 px-4 py-2.5 items-center bg-slate-100 font-extrabold text-slate-900 text-sm">
-                      <div className="col-span-7">DEBIT AMT - CREDIT AMT + CASH IN HAND</div>
-                      <div className={`col-span-5 text-right pr-2 font-mono ${calculatedSums.debitMinusCredit >= 0 ? 'text-slate-800' : 'text-rose-600'}`}>
-                        {calculatedSums.debitMinusCredit < 0 ? '-' : ''}₹{fmt(Math.abs(calculatedSums.debitMinusCredit))}
-                      </div>
-                    </div>
-
                     {/* CLOSING BALANCE */}
                     <div className="grid grid-cols-12 px-4 py-2.5 items-center bg-blue-50/75 font-extrabold text-slate-900 text-sm">
                       <div className="col-span-7">CLOSING BALANCE</div>
@@ -717,13 +709,7 @@ export default function ThittamReport() {
                       </div>
                     </div>
 
-                    {/* Pending Approval */}
-                    <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
-                      <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Pending Approval</div>
-                      <div className="col-span-5 text-right font-mono font-bold text-slate-800 text-sm pr-2">
-                        ₹{fmt(values.pendingApproval)}
-                      </div>
-                    </div>
+               
 
                   </div>
                 </div>
@@ -893,6 +879,16 @@ export default function ThittamReport() {
                 </div>
               </div>
 
+            </div>
+
+            {/* Centered Summary for DEBIT AMT - CREDIT AMT */}
+            <div className="flex justify-center my-4 print:my-2">
+              <div className="bg-slate-100 border border-slate-200 rounded-xl px-5 py-3 font-extrabold text-slate-800 text-sm shadow-xs flex items-center gap-6 justify-between min-w-[280px]">
+                <span className="uppercase text-[11px] tracking-wider text-slate-500">Debit Amt - Credit Amt</span>
+                <span className={`font-mono text-base font-extrabold ${calculatedSums.debitMinusCredit >= 0 ? 'text-slate-800' : 'text-rose-600'}`}>
+                  {calculatedSums.debitMinusCredit < 0 ? '-' : ''}₹{fmt(Math.abs(calculatedSums.debitMinusCredit))}
+                </span>
+              </div>
             </div>
 
             {/* Bottom Actions */}

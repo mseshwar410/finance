@@ -121,6 +121,39 @@ export class AccountsController {
         return this.accountsService.searchActiveAccount(accountNo, clientId, parsedLineNumber);
     }
 
+    @Get('line-view')
+    async getLineView(
+        @Query('lineNumber') lineNumber: string,
+        @Query('repType') repType: string,
+        @Query('fromRange') fromRange: string,
+        @Query('toRange') toRange: string,
+        @Request() req: RequestX
+    ) {
+        if (!lineNumber) {
+            throw new BadRequestException('Line number is required');
+        }
+
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        const parsedLineNumber = Number.parseInt(lineNumber, 10);
+        const parsedFromRange = fromRange ? Number.parseInt(fromRange, 10) : undefined;
+        const parsedToRange = toRange ? Number.parseInt(toRange, 10) : undefined;
+
+        return this.accountsService.getLineViewReport(
+            clientId,
+            parsedLineNumber,
+            repType,
+            parsedFromRange,
+            parsedToRange
+        );
+    }
+
     @Get('search-details')
     async searchDetails(
         @Query('type') type: string,

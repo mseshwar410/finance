@@ -160,6 +160,139 @@ export class AccountsService {
         };
     }
 
+    async getLineViewReport(
+        clientId: number,
+        lineNumber: number,
+        repType: string,
+        fromRange?: number,
+        toRange?: number
+    ) {
+        // Fetch all active accounts for this line and client
+        const accounts = await this.prisma.loanAccount.findMany({
+            where: {
+                clientId,
+                lineNumber,
+                status: 'ACTIVE',
+                deletedAt: null
+            },
+            include: {
+                customer: true,
+                collections: {
+                    orderBy: {
+                        collectionDate: 'desc'
+                    }
+                }
+            }
+        });
+
+        const today = new Date();
+        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+        const getDaysDiff = (d1: Date, d2: Date) => {
+            const date1 = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate());
+            const date2 = new Date(d2.getFullYear(), d2.getMonth(), d2.getDate());
+            const diffTime = date2.getTime() - date1.getTime();
+            return Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+        };
+
+        const getDueEndDate = (openDate: Date, noOfDue: number, loanType: string | null) => {
+            const date = new Date(openDate);
+            if (loanType === 'Weekly') {
+                date.setDate(date.getDate() + (noOfDue * 7));
+            } else if (loanType === 'Monthly') {
+                date.setMonth(date.getMonth() + noOfDue);
+            } else {
+                date.setDate(date.getDate() + noOfDue);
+            }
+            return date;
+        };
+
+        const reportData = accounts.map(acc => {
+            const totalPaid = acc.collections.reduce((sum, col) => sum + col.collectedAmount, 0);
+            const paidDues = acc.collections.filter(col => col.collectedAmount > 0).length;
+            const amtBal = (acc.loanAmount + acc.interestAmount) - totalPaid;
+
+            // Find last payment date (most recent collection where collectedAmount > 0)
+            const lastPayment = acc.collections.find(col => col.collectedAmount > 0);
+            const lastPaidDate = lastPayment ? new Date(lastPayment.collectionDate) : null;
+
+            // Days since opened to today
+            const daysOpened = getDaysDiff(new Date(acc.openDate), startOfToday);
+
+            // Missed days: since last paid date to today. If no payment has been made yet, it's since openDate.
+            const missedDays = getDaysDiff(lastPaidDate || new Date(acc.openDate), startOfToday);
+
+            // Due end date
+            const dueEndDate = getDueEndDate(new Date(acc.openDate), acc.noOfDue, acc.loanType);
+
+            return {
+                id: acc.id,
+                customerId: acc.customer.id,
+                customerCode: acc.customerCode,
+                accountNo: acc.accountNo,
+                customerName: acc.customer.name,
+                mobile: acc.customer.mobileNumber || acc.customer.phone || '',
+                address: acc.customer.address || '',
+                area: acc.customer.area || '',
+                openDate: acc.openDate,
+                loanAmount: acc.loanAmount,
+                interestAmount: acc.interestAmount,
+                paidDues,
+                days: daysOpened,
+                amtPaid: totalPaid,
+                amtBal,
+                lPay: lastPaidDate,
+                mDays: missedDays,
+                overDueDays: acc.overDueDays,
+                dueEndDate
+            };
+        });
+
+        // Filter based on repType
+        const filteredData = reportData.filter(row => {
+            if (repType === 'CURRENTDUE LIST' || repType === 'CURRENT') {
+                return row.days <= row.overDueDays;
+            }
+            if (repType === 'OVERDUE LIST' || repType === 'OVERDUE') {
+                return row.days > row.overDueDays;
+            }
+            if (repType === 'DUE END LIST(TODAY)' || repType === 'DUE_END') {
+                const end = new Date(row.dueEndDate);
+                return (
+                    end.getFullYear() === startOfToday.getFullYear() &&
+                    end.getMonth() === startOfToday.getMonth() &&
+                    end.getDate() === startOfToday.getDate()
+                );
+            }
+            if (repType === 'DUE MISSED LIST' || repType === 'DUE_MISSED') {
+                if (fromRange !== undefined && toRange !== undefined) {
+                    return row.mDays >= fromRange && row.mDays <= toRange;
+                }
+                return true;
+            }
+            if (repType === 'CUSTOM LIST' || repType === 'CUSTOM') {
+                if (fromRange !== undefined && toRange !== undefined) {
+                    return row.days >= fromRange && row.days <= toRange;
+                }
+                return true;
+            }
+            // default is 'ALL LIST' / 'ALL'
+            return true;
+        });
+
+        // Sort by accountNo numerically
+        filteredData.sort((a, b) => {
+            const numA = Number.parseInt(a.accountNo, 10);
+            const numB = Number.parseInt(b.accountNo, 10);
+            if (!isNaN(numA) && !isNaN(numB)) {
+                return numA - numB;
+            }
+            return a.accountNo.localeCompare(b.accountNo);
+        });
+
+        return filteredData;
+    }
+
     async closeAccount(
         clientId: number,
         accountId: number,

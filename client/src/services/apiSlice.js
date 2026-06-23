@@ -217,6 +217,20 @@ export const apiSlice = createApi({
       },
       keepUnusedDataFor: 0,
     }),
+    getLineViewReport: builder.query({
+      query: (arg) => {
+        const { lineNumber, repType, fromRange, toRange } = arg || {};
+        let url = `/accounts/line-view?lineNumber=${lineNumber}&repType=${encodeURIComponent(repType || '')}`;
+        if (fromRange !== undefined && fromRange !== null) {
+          url += `&fromRange=${fromRange}`;
+        }
+        if (toRange !== undefined && toRange !== null) {
+          url += `&toRange=${toRange}`;
+        }
+        return url;
+      },
+      keepUnusedDataFor: 0,
+    }),
     getAccounts: builder.query({
       query: ({ status, lineNumber, fromDate, toDate } = {}) => {
         let url = '/accounts';
@@ -467,6 +481,8 @@ export const {
   useGetLoanAccountByIdQuery,
   useLazyGetLoanAccountByIdQuery,
   useUpdateLoanAccountMutation,
+  useGetLineViewReportQuery,
+  useLazyGetLineViewReportQuery,
   useGetAccountsQuery,
   useLazyGetAccountsQuery,
   useGetAccountCollectionsHistoryQuery,

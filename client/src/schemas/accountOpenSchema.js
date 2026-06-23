@@ -8,11 +8,7 @@ export const accountOpenSchema = yup.object().shape({
     then: () => yup.string().required('Customer ID is required'),
     otherwise: () => yup.string().optional()
   }),
-  lineNo: yup.string().when('accountType', {
-    is: 'NEW',
-    then: () => yup.string().required('Line number is required'),
-    otherwise: () => yup.string().optional()
-  }),
+  lineNo: yup.string().required('Line number is required'),
   openDate: yup.string().when('accountType', {
     is: 'NEW',
     then: () => yup.string().required('Open date is required'),

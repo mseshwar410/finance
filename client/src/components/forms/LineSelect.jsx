@@ -85,9 +85,15 @@ export default function LineSelect({
           ))}
         </select>
         <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 pointer-events-none" size={16} />
+        {compact && hasError && errorMsg && (
+          <span className="absolute top-full left-0 mt-0.5 text-[11px] text-red-500 font-semibold whitespace-nowrap bg-white px-1.5 py-0.5 rounded-md shadow-xs border border-red-100 z-10 flex items-center gap-1">
+            <AlertCircle size={10} />
+            {errorMsg}
+          </span>
+        )}
       </div>
 
-      {hasError && errorMsg && (
+      {!compact && hasError && errorMsg && (
         <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
           <AlertCircle size={14} />
           {errorMsg}

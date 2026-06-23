@@ -62,7 +62,7 @@ const SelectField = ({
         <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 pointer-events-none" size={16} />
       </div>
 
-      {hasError && (
+      {hasError && error.message && (
         <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
           <AlertCircle size={14} />
           {error.message}

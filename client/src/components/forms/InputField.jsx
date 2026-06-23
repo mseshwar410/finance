@@ -110,7 +110,7 @@ const InputField = ({
         )}
       </div>
 
-      {hasError && (
+      {hasError && error.message && (
         <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
           <AlertCircle size={14} />
           {error.message}

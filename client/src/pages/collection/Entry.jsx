@@ -44,7 +44,8 @@ import { CustomerInfoSkeleton, LoanSummarySkeleton, InputSkeleton, ActionButtons
 
 dayjs.extend(customParseFormat);
 
-import { renderAddressWithGpsLink, extractGpsCoords } from '../../utils/mapUtils';
+import { AddressMapPin } from '~/components/ui/AddressMapPin';
+import { renderAddressWithGpsLink } from '~/utils/mapUtils';
 
 export default function CollectionEntry() {
   const [triggerSearch, { isFetching: isSearchingQuery }] = useLazySearchAccountByNumberQuery();
@@ -330,15 +331,27 @@ export default function CollectionEntry() {
 
         toast.success('Collection entry saved successfully!');
 
-        // Reset and refocus for next account entry
-        setAccountNoSuffix('');
-        setAccountDetails(null);
-        setCollectionAmount('');
-        setCollectedAmount('0.00');
-        lastSearchedRef.current = '';
-        setTimeout(() => {
-          accountInputRef.current?.focus();
-        }, 50);
+        // Auto-advance to next account in custom collection order
+        if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {
+          const nextAccount = activeAccounts[currentIdx + 1];
+          setAccountNoSuffix(nextAccount.accountNumber);
+          lastSearchedRef.current = '';
+          loadAccount(nextAccount.accountNumber, true);
+          setTimeout(() => {
+            accountInputRef.current?.focus();
+            accountInputRef.current?.select();
+          }, 50);
+        } else {
+          // Reset and refocus for next account entry
+          setAccountNoSuffix('');
+          setAccountDetails(null);
+          setCollectionAmount('');
+          setCollectedAmount('0.00');
+          lastSearchedRef.current = '';
+          setTimeout(() => {
+            accountInputRef.current?.focus();
+          }, 50);
+        }
       } catch (err) {
         toast.error(err?.data?.message || 'Failed to save collection.');
       }
@@ -697,24 +710,7 @@ export default function CollectionEntry() {
                            {accountDetails.address && (
                              <div className="flex items-start pt-0.5">
                                <span className="w-20 font-semibold text-slate-500 flex-none flex items-center gap-1">
-                                 {(() => {
-                                   const coords = extractGpsCoords(accountDetails.address);
-                                   if (coords) {
-                                     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
-                                     return (
-                                       <a 
-                                         href={mapUrl} 
-                                         target="_blank" 
-                                         rel="noopener noreferrer" 
-                                         className="text-red-500 hover:text-red-700 flex-none mt-0.5"
-                                         onClick={(e) => e.stopPropagation()}
-                                       >
-                                         <MapPin size={13} />
-                                       </a>
-                                     );
-                                   }
-                                   return <MapPin size={13} className="text-slate-400 flex-none mt-0.5" />;
-                                 })()}
+                                 <AddressMapPin address={accountDetails.address} size={13} className="mt-0.5" />
                                  <span>Address:</span>
                                </span>
                                <span className="flex-1 font-medium text-slate-600 leading-normal max-h-[120px] overflow-y-auto pr-1 scrollbar-thin">
