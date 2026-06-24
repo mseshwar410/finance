@@ -102,3 +102,123 @@ export function ActionButtonsSkeleton() {
   );
 }
 
+export function MobileCollectionCardSkeleton() {
+  return (
+    <div className="flex-1 flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden animate-pulse min-h-[400px]">
+      {/* Card header skeleton */}
+      <div className="bg-slate-200 px-5 pt-5 pb-7 flex items-start gap-4">
+        <div className="w-16 h-20 bg-slate-300 rounded-xl flex-shrink-0" />
+        <div className="flex-1 pt-1 space-y-2">
+          <div className="h-7 w-20 bg-slate-300 rounded-lg" />
+          <div className="h-5 w-40 bg-slate-300 rounded-lg" />
+          <div className="h-4 w-24 bg-slate-300 rounded-lg" />
+        </div>
+      </div>
+
+      {/* Amount summary skeleton */}
+      <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50/50 flex-shrink-0">
+        <div className="py-3 px-2 flex flex-col items-center gap-1 border-r border-slate-100">
+          <div className="h-2 w-12 bg-slate-200 rounded-full" />
+          <div className="h-4 w-16 bg-slate-300 rounded-md" />
+        </div>
+        <div className="py-3 px-2 flex flex-col items-center gap-1 border-r border-slate-100">
+          <div className="h-2 w-12 bg-slate-200 rounded-full" />
+          <div className="h-4 w-16 bg-slate-300 rounded-md" />
+        </div>
+        <div className="py-3 px-2 flex flex-col items-center gap-1">
+          <div className="h-2 w-12 bg-slate-200 rounded-full" />
+          <div className="h-4 w-16 bg-slate-300 rounded-md" />
+        </div>
+      </div>
+
+      {/* Info rows skeleton */}
+      <div className="flex-1 px-4 py-3 space-y-4 overflow-y-auto">
+        {/* Mobile & Line No Row */}
+        <div className="flex items-center gap-3 border-b border-slate-100/70 pb-2.5">
+          <div className="w-7 h-7 bg-slate-100 rounded-lg flex-shrink-0" />
+          <div className="flex-1 grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <div className="h-2 w-10 bg-slate-200 rounded-full" />
+              <div className="h-4 w-20 bg-slate-300 rounded-md" />
+            </div>
+            <div className="space-y-1 flex flex-col items-end">
+              <div className="h-2 w-10 bg-slate-200 rounded-full" />
+              <div className="h-4 w-12 bg-slate-300 rounded-md" />
+            </div>
+          </div>
+        </div>
+
+        {/* Dates Row */}
+        <div className="flex items-center gap-3 border-b border-slate-100/70 pb-2.5">
+          <div className="w-7 h-7 bg-slate-100 rounded-lg flex-shrink-0" />
+          <div className="flex-1 grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <div className="h-2 w-12 bg-slate-200 rounded-full" />
+              <div className="h-4 w-20 bg-slate-300 rounded-md" />
+            </div>
+            <div className="space-y-1 flex flex-col items-end">
+              <div className="h-2 w-12 bg-slate-200 rounded-full" />
+              <div className="h-4 w-20 bg-slate-300 rounded-md" />
+            </div>
+          </div>
+        </div>
+
+        {/* Duration Row */}
+        <div className="flex items-center gap-3 border-b border-slate-100/70 pb-2.5">
+          <div className="w-7 h-7 bg-slate-100 rounded-lg flex-shrink-0" />
+          <div className="flex-1 grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <div className="h-2 w-14 bg-slate-200 rounded-full" />
+              <div className="h-6 w-24 bg-slate-300 rounded-lg" />
+            </div>
+            <div className="space-y-1 flex flex-col items-end">
+              <div className="h-2 w-16 bg-slate-200 rounded-full" />
+              <div className="h-4 w-12 bg-slate-300 rounded-md" />
+            </div>
+          </div>
+        </div>
+
+        {/* Opening/Due Bal Row */}
+        <div className="flex items-center gap-3 border-b border-slate-100/70 pb-2.5">
+          <div className="w-7 h-7 bg-slate-100 rounded-lg flex-shrink-0" />
+          <div className="flex-1 grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <div className="h-2 w-14 bg-slate-200 rounded-full" />
+              <div className="h-4 w-16 bg-slate-300 rounded-md" />
+            </div>
+            <div className="space-y-1 flex flex-col items-end">
+              <div className="h-2 w-12 bg-slate-200 rounded-full" />
+              <div className="h-4 w-14 bg-slate-300 rounded-md" />
+            </div>
+          </div>
+        </div>
+
+        {/* Weekly Payments status grid skeleton */}
+        <div className="py-2 space-y-2">
+          <div className="h-2.5 w-24 bg-slate-200 rounded-full" />
+          <div className="flex justify-between items-center bg-slate-50/50 p-2.5 rounded-xl border border-slate-100">
+            {Array.from({ length: 7 }).map((_, idx) => (
+              <div key={idx} className="flex flex-col items-center gap-1.5 flex-1">
+                <div className="h-2.5 w-3 bg-slate-200 rounded-full" />
+                <div className="w-7 h-7 rounded-full bg-slate-200" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Collection input strip skeleton */}
+      <div className="border-t border-slate-200 bg-slate-50/60 px-4 pt-3 pb-3 space-y-2.5 flex-shrink-0">
+        <div className="space-y-1.5">
+          <div className="h-2.5 w-20 bg-slate-200 rounded-full" />
+          <div className="h-10 w-full bg-slate-200 rounded-xl" />
+        </div>
+        <div className="flex gap-2">
+          <div className="h-8 flex-1 bg-slate-200 rounded-xl" />
+          <div className="h-8 flex-1 bg-slate-200 rounded-xl" />
+        </div>
+      </div>
+    </div>
+  );
+}
+

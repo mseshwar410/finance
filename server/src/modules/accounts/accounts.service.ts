@@ -131,6 +131,26 @@ export class AccountsService {
         const paidAmount = collections.reduce((sum, col) => sum + col.collectedAmount, 0);
         const paidDues = collections.filter(col => col.collectedAmount > 0).length;
 
+        // Calculate current week collections (Sunday to Saturday/Monday)
+        const today = new Date();
+        const dayOfWeek = today.getDay(); // 0 is Sunday, 1 is Monday, ..., 6 is Saturday
+        const startOfWeek = new Date(today);
+        startOfWeek.setDate(today.getDate() - dayOfWeek);
+        startOfWeek.setHours(0, 0, 0, 0);
+
+        const endOfWeek = new Date(startOfWeek);
+        endOfWeek.setDate(startOfWeek.getDate() + 8); 
+
+        const weeklyCollections = collections
+            .filter(col => {
+                const cDate = new Date(col.collectionDate);
+                return cDate >= startOfWeek && cDate < endOfWeek && !col.deletedAt;
+            })
+            .map(col => ({
+                date: new Date(col.collectionDate).toISOString().split('T')[0],
+                amount: col.collectedAmount
+            }));
+
         return {
             id: account.id,
             accountNo: account.accountNo,
@@ -156,7 +176,8 @@ export class AccountsService {
             weeklyDay: account.weeklyDay,
             balanceAmount: account.balanceAmount,
             noOfDays: account.noOfDays ?? 0,
-            overDueDays: account.overDueDays
+            overDueDays: account.overDueDays,
+            weeklyCollections
         };
     }
 

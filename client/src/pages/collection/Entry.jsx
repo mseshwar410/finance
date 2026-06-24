@@ -36,6 +36,7 @@ import {
 import { FieldWrapper, inputClass, datePickerSx } from './components/Shared';
 import { isValidAccountNo, getAccountNoRangeErrorMessage } from '../../utils/accountNoValidator';
 import HistoryModal from './components/HistoryModal';
+import CurrentCollectionModal from './components/CurrentCollectionModal';
 import LoanSummary from './components/LoanSummary';
 import CurrentCollectionPanel from './components/CurrentCollectionPanel';
 import CollectionConfirmModal from './components/CollectionConfirmModal';
@@ -100,8 +101,8 @@ export default function CollectionEntry() {
   const historyList = Array.isArray(historyData)
     ? historyData
     : Array.isArray(historyData?.data)
-    ? historyData.data
-    : [];
+      ? historyData.data
+      : [];
 
   const [triggerCurCol, { data: curColData, isFetching: isFetchingCurCol }] = useLazyGetCollectionsByDateQuery();
   const [saveCollection, { isLoading: isSaving }] = useSaveCollectionEntryMutation();
@@ -114,9 +115,9 @@ export default function CollectionEntry() {
   const activeAccounts = Array.isArray(activeOrderData)
     ? activeOrderData
     : Array.isArray(activeOrderData?.data)
-    ? activeOrderData.data
-    : [];
-  
+      ? activeOrderData.data
+      : [];
+
   // Find index of currently loaded account in the order sequence
   const currentIdx = activeAccounts.findIndex(
     (acc) => acc.accountNumber === accountDetails?.accountNo
@@ -124,14 +125,15 @@ export default function CollectionEntry() {
 
   // ── modals state ──
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [isCurColModalOpen, setIsCurColModalOpen] = useState(false);
 
   // Parse lines for dropdown
   const rawLines = dbLines?.data || dbLines;
   const lineOptions = Array.isArray(rawLines)
     ? rawLines.map((l) => ({
-        value: String(l.lineNumber),
-        label: `${l.lineName} (${l.lineNumber})`,
-      }))
+      value: String(l.lineNumber),
+      label: `${l.lineName} (${l.lineNumber})`,
+    }))
     : [];
   // Default set first line option when options load
   useEffect(() => {
@@ -150,8 +152,8 @@ export default function CollectionEntry() {
   const curColList = Array.isArray(curColData)
     ? curColData
     : Array.isArray(curColData?.data)
-    ? curColData.data
-    : [];
+      ? curColData.data
+      : [];
 
   // ── Fetch collection on selected date/line automatically ──
   useEffect(() => {
@@ -326,7 +328,7 @@ export default function CollectionEntry() {
         };
 
         await saveCollection(payload).unwrap();
-        
+
         // Refresh current day collections
         triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
 
@@ -428,16 +430,15 @@ export default function CollectionEntry() {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-        
+
                 <button
                   type="button"
                   onClick={handleOpenHistory}
                   disabled={!accountDetails}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs border ${
-                    accountDetails
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 shadow-md shadow-amber-600/20 cursor-pointer'
-                      : 'bg-slate-100 text-slate-400 border-slate-200 opacity-50 cursor-not-allowed'
-                  }`}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs border ${accountDetails
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 shadow-md shadow-amber-600/20 cursor-pointer'
+                    : 'bg-slate-100 text-slate-400 border-slate-200 opacity-50 cursor-not-allowed'
+                    }`}
                 >
                   <ReceiptText size={14} />
                   Pay Details
@@ -445,17 +446,24 @@ export default function CollectionEntry() {
                 <button
                   type="button"
                   onClick={() => {
-                    const nextVal = !showCurColPanel;
-                    setShowCurColPanel(nextVal);
-                    if (nextVal && collectionDate && lineNo) {
-                      triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+                    const isMobile = window.innerWidth < 1024;
+                    if (isMobile) {
+                      setIsCurColModalOpen(true);
+                      if (collectionDate && lineNo) {
+                        triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+                      }
+                    } else {
+                      const nextVal = !showCurColPanel;
+                      setShowCurColPanel(nextVal);
+                      if (nextVal && collectionDate && lineNo) {
+                        triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+                      }
                     }
                   }}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border ${
-                    showCurColPanel
-                      ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-100/70'
-                  }`}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border ${(showCurColPanel || isCurColModalOpen)
+                    ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-100/70'
+                    }`}
                 >
                   <Banknote size={14} />
                   Cur Col
@@ -465,11 +473,10 @@ export default function CollectionEntry() {
                   <button
                     type="button"
                     onClick={() => setShowCustomerInfo(!showCustomerInfo)}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border lg:hidden ${
-                      showCustomerInfo
-                        ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20'
-                        : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-100/70'
-                    }`}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border lg:hidden ${showCustomerInfo
+                      ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20'
+                      : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-100/70'
+                      }`}
                   >
                     <User size={14} />
                     Cust Info
@@ -479,42 +486,42 @@ export default function CollectionEntry() {
             </div>
 
             {/* ── MOBILE CARD VIEW: only visible on mobile (<lg), hides entire form ── */}
-            
-              <div className="block lg:hidden p-3">
-                <MobileCollectionCard
-                  accountDetails={accountDetails}
-                  activeAccounts={activeAccounts}
-                  currentIdx={currentIdx}
-                  collectionAmount={collectionAmount}
-                  onCollectionAmountChange={(val) => setCollectionAmount(val)}
-                  paymentMode={paymentMode}
-                  onPaymentModeChange={(mode) => setPaymentMode(mode)}
-                  collectedAmount={collectedAmount}
-                  collectionDate={collectionDate}
-                  onSave={handleSave}
-                  onPrev={handlePrev}
-                  onNext={handleNext}
-                  isSaving={isSaving}
-                  isSearching={isSearching}
-                  fmt={fmt}
-                  formatDate={formatDate}
-                  closeDateStr={closeDateStr}
-                  lineNo={lineNo}
-                  lineOptions={lineOptions}
-                  accountNoSuffix={accountNoSuffix}
-                  onAccountNoChange={(val) => {
-                    setAccountNoSuffix(val.replace(/\D/g, ''));
-                    setErrors((p) => ({ ...p, accountNo: undefined }));
-                    setAccountDetails(null);
-                    lastSearchedRef.current = '';
-                  }}
-                  onLineChange={handleLineChange}
-                  onSearch={handleAccountSearch}
-                  errors={errors}
-                  accountInputRef={accountInputRef}
-                />
-              </div>
-          
+
+            <div className="block lg:hidden p-3">
+              <MobileCollectionCard
+                accountDetails={accountDetails}
+                activeAccounts={activeAccounts}
+                currentIdx={currentIdx}
+                collectionAmount={collectionAmount}
+                onCollectionAmountChange={(val) => setCollectionAmount(val)}
+                paymentMode={paymentMode}
+                onPaymentModeChange={(mode) => setPaymentMode(mode)}
+                collectedAmount={collectedAmount}
+                collectionDate={collectionDate}
+                onSave={handleSave}
+                onPrev={handlePrev}
+                onNext={handleNext}
+                isSaving={isSaving}
+                isSearching={isSearching}
+                fmt={fmt}
+                formatDate={formatDate}
+                closeDateStr={closeDateStr}
+                lineNo={lineNo}
+                lineOptions={lineOptions}
+                accountNoSuffix={accountNoSuffix}
+                onAccountNoChange={(val) => {
+                  setAccountNoSuffix(val.replace(/\D/g, ''));
+                  setErrors((p) => ({ ...p, accountNo: undefined }));
+                  setAccountDetails(null);
+                  lastSearchedRef.current = '';
+                }}
+                onLineChange={handleLineChange}
+                onSearch={handleAccountSearch}
+                errors={errors}
+                accountInputRef={accountInputRef}
+              />
+            </div>
+
             {/* ── DESKTOP FORM: only visible on desktop (lg+) ── */}
             <div className="hidden lg:block p-4 sm:p-5">
               {/* ── Three-column layout ── */}
@@ -525,7 +532,7 @@ export default function CollectionEntry() {
                     <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 border-b border-slate-100 pb-1.5">
                       Collection Input
                     </h3>
-                    
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5 mt-3 max-w-2xl">
                       {/* Line No */}
                       <FieldWrapper label="Line No" icon={Hash} required error={errors.lineNo} id="line-select">
@@ -642,13 +649,12 @@ export default function CollectionEntry() {
                               setPaymentMode('CASH');
                               setErrors((p) => ({ ...p, paymentMode: undefined }));
                             }}
-                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
-                              isSearching || isSaving || !accountDetails
-                                ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
-                                : paymentMode === 'CASH'
+                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${isSearching || isSaving || !accountDetails
+                              ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
+                              : paymentMode === 'CASH'
                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
-                            }`}
+                              }`}
                           >
                             <Wallet size={14} />
                             CASH
@@ -660,13 +666,12 @@ export default function CollectionEntry() {
                               setPaymentMode('UPI');
                               setErrors((p) => ({ ...p, paymentMode: undefined }));
                             }}
-                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
-                              isSearching || isSaving || !accountDetails
-                                ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
-                                : paymentMode === 'UPI'
+                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${isSearching || isSaving || !accountDetails
+                              ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
+                              : paymentMode === 'UPI'
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
-                            }`}
+                              }`}
                           >
                             <CreditCard size={14} />
                             UPI
@@ -729,35 +734,35 @@ export default function CollectionEntry() {
                             </div>
                           )}
                           {accountDetails.phone && (
-                             <div className="flex items-start">
-                               <span className="w-20 font-semibold text-slate-500 flex-none">Mobile:</span>
-                               <a
-                                 href={`tel:${accountDetails.phone}`}
-                                 className="flex-1 font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
-                                 onClick={(e) => e.stopPropagation()}
-                               >
-                                 <Phone size={13} className="text-blue-500 flex-none" />
-                                 <span>{accountDetails.phone}</span>
-                               </a>
-                             </div>
-                           )}
-                           {accountDetails.guarantorCode && (
-                             <div className="flex items-start">
-                               <span className="w-20 font-semibold text-slate-500 flex-none">Guarantor:</span>
-                               <span className="flex-1 font-semibold text-slate-700">{accountDetails.guarantorCode}</span>
-                             </div>
-                           )}
-                           {accountDetails.address && (
-                             <div className="flex items-start pt-0.5">
-                               <span className="w-20 font-semibold text-slate-500 flex-none flex items-center gap-1">
-                                 <AddressMapPin address={accountDetails.address} size={13} className="mt-0.5" />
-                                 <span>Address:</span>
-                               </span>
-                               <span className="flex-1 font-medium text-slate-600 leading-normal max-h-[120px] overflow-y-auto pr-1 scrollbar-thin">
-                                 {renderAddressWithGpsLink(accountDetails.address)}
-                               </span>
-                             </div>
-                           )}
+                            <div className="flex items-start">
+                              <span className="w-20 font-semibold text-slate-500 flex-none">Mobile:</span>
+                              <a
+                                href={`tel:${accountDetails.phone}`}
+                                className="flex-1 font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Phone size={13} className="text-blue-500 flex-none" />
+                                <span>{accountDetails.phone}</span>
+                              </a>
+                            </div>
+                          )}
+                          {accountDetails.guarantorCode && (
+                            <div className="flex items-start">
+                              <span className="w-20 font-semibold text-slate-500 flex-none">Guarantor:</span>
+                              <span className="flex-1 font-semibold text-slate-700">{accountDetails.guarantorCode}</span>
+                            </div>
+                          )}
+                          {accountDetails.address && (
+                            <div className="flex items-start pt-0.5">
+                              <span className="w-20 font-semibold text-slate-500 flex-none flex items-center gap-1">
+                                <AddressMapPin address={accountDetails.address} size={13} className="mt-0.5" />
+                                <span>Address:</span>
+                              </span>
+                              <span className="flex-1 font-medium text-slate-600 leading-normal max-h-[120px] overflow-y-auto pr-1 scrollbar-thin">
+                                {renderAddressWithGpsLink(accountDetails.address)}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : null}
@@ -810,7 +815,7 @@ export default function CollectionEntry() {
 
                 {/* ── COLUMN 2: Loan Detail Summary (spans 3 columns if panel open, otherwise 5) ── */}
                 <div className={`${showCurColPanel ? 'lg:col-span-3' : 'lg:col-span-5'} space-y-3 flex flex-col transition-all duration-300`}>
-                
+
                   <div className="flex-1 mt-3">
                     {isSearching ? (
                       <LoanSummarySkeleton />
@@ -864,6 +869,21 @@ export default function CollectionEntry() {
         accountDetails={accountDetails}
         formatDate={formatDate}
         fmt={fmt}
+      />
+
+      {/* ─────────────────────────────── CURRENT COLLECTION MODAL (MOBILE) ─────────────────────────────── */}
+      <CurrentCollectionModal
+        isOpen={isCurColModalOpen}
+        onClose={() => setIsCurColModalOpen(false)}
+        isFetching={isFetchingCurCol}
+        curColData={curColData}
+        collectionDate={collectionDate}
+        fmt={fmt}
+        onRefetch={() => {
+          if (collectionDate && lineNo) {
+            triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+          }
+        }}
       />
 
       {/* ─────────────────────────────── COLLECTION CONFIRM MODAL ─────────────────────────────── */}

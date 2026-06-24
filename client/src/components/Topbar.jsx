@@ -85,41 +85,44 @@ export default function Topbar() {
 
         {/* Right Section - Actions & User Menu */}
         <div className="flex items-center gap-2">
-          {/* Notifications */}
-          <button className={`p-2 rounded-lg transition-colors relative ${
-            isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-          }`}>
-            <Bell className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-            <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-          </button>
-
-          {/* Language Toggle */}
-          <button
-            onClick={toggleLanguage}
-            className={`p-2 rounded-lg transition-colors ${
+          {/* Action buttons - Hidden on mobile */}
+          <div className="hidden md:flex items-center gap-2">
+            {/* Notifications */}
+            <button className={`p-2 rounded-lg transition-colors relative ${
               isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-            }`}
-            title={language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}
-          >
-            <span className={`text-sm font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-              {language === 'en' ? 'தமிழ்' : 'EN'}
-            </span>
-          </button>
+            }`}>
+              <Bell className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+              <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+            </button>
 
-          {/* Theme Toggle */}
-          <button
-            onClick={toggleTheme}
-            className={`p-2 rounded-lg transition-colors ${
-              isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-            }`}
-            title={isDarkMode ? t('switch-to-light') : t('switch-to-dark')}
-          >
-            {isDarkMode ? (
-              <Sun className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-            ) : (
-              <Moon className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-            )}
-          </button>
+            {/* Language Toggle */}
+            <button
+              onClick={toggleLanguage}
+              className={`p-2 rounded-lg transition-colors ${
+                isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+              }`}
+              title={language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}
+            >
+              <span className={`text-sm font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                {language === 'en' ? 'தமிழ்' : 'EN'}
+              </span>
+            </button>
+
+            {/* Theme Toggle */}
+            <button
+              onClick={toggleTheme}
+              className={`p-2 rounded-lg transition-colors ${
+                isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+              }`}
+              title={isDarkMode ? t('switch-to-light') : t('switch-to-dark')}
+            >
+              {isDarkMode ? (
+                <Sun className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+              ) : (
+                <Moon className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+              )}
+            </button>
+          </div>
 
           {/* User Menu Dropdown */}
           <DropdownMenu>
@@ -158,6 +161,36 @@ export default function Topbar() {
                 <Settings className="mr-2 h-4 w-4" />
                 <span>{t('settings')}</span>
               </DropdownMenuItem>
+
+              {/* Mobile-only items for notifications, theme and language */}
+              <div className="md:hidden">
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="cursor-pointer flex items-center justify-between">
+                  <div className="flex items-center">
+                    <Bell className="mr-2 h-4 w-4" />
+                    <span>Notifications</span>
+                  </div>
+                  <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={toggleLanguage} className="cursor-pointer">
+                  <Languages className="mr-2 h-4 w-4" />
+                  <span>{language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer">
+                  {isDarkMode ? (
+                    <>
+                      <Sun className="mr-2 h-4 w-4" />
+                      <span>{t('switch-to-light')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="mr-2 h-4 w-4" />
+                      <span>{t('switch-to-dark')}</span>
+                    </>
+                  )}
+                </DropdownMenuItem>
+              </div>
+
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600">
                 <LogOut className="mr-2 h-4 w-4" />
