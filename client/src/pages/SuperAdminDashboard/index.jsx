@@ -18,8 +18,8 @@ const StatCard = ({ title, value, icon: Icon, color, subtitle, loading }) => (
 );
 
 const SuperAdminDashboard = () => {
-    const { data: statsResponse, isLoading: isLoadingStats } = useGetClientStatsQuery();
-    const { data: clientsResponse, isLoading: isLoadingClients } = useGetClientsQuery();
+    const { data: statsResponse, isLoading: isLoadingStats, refetch: refetchStats } = useGetClientStatsQuery();
+    const { data: clientsResponse, isLoading: isLoadingClients, refetch: refetchClients } = useGetClientsQuery();
 
     const stats = statsResponse?.data || statsResponse || {
         totalAdmins: 0,
@@ -32,6 +32,7 @@ const SuperAdminDashboard = () => {
     const loading = isLoadingStats || isLoadingClients;
 
     return (
+
         <div className="p-4 sm:p-6 space-y-6">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -106,11 +107,10 @@ const SuperAdminDashboard = () => {
                                                 <p className="text-sm text-gray-500">{client.phone || client.email}</p>
                                             </div>
                                         </div>
-                                        <span className={`text-xs font-semibold px-2 py-1 rounded-full ${
-                                            client.status === 'ACTIVE'
-                                                ? 'bg-green-100 text-green-800'
-                                                : 'bg-red-100 text-red-800'
-                                        }`}>
+                                        <span className={`text-xs font-semibold px-2 py-1 rounded-full ${client.status === 'ACTIVE'
+                                            ? 'bg-green-100 text-green-800'
+                                            : 'bg-red-100 text-red-800'
+                                            }`}>
                                             {client.status}
                                         </span>
                                     </div>
