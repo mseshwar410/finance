@@ -243,7 +243,7 @@ model LoanAccount {
   accountType          String       // NEW, RENEWAL
   lineNumber           Int
   openDate             DateTime
-  accountNo            String
+  accountNo            Int
   loanAmount           Float
   interestAmount       Float
   processingAmount     Float

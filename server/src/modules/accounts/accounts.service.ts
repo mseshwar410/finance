@@ -68,7 +68,7 @@ export class AccountsService {
 
     async checkAvailability(accountNo: string, clientId: number, lineNumber?: number) {
         const numVal = Number.parseInt(accountNo, 10);
-        const searchAccNo = !isNaN(numVal) ? String(numVal) : accountNo;
+        const searchAccNo = !isNaN(numVal) ? numVal : 0;
 
         const whereClause: any = {
             accountNo: searchAccNo,
@@ -101,7 +101,7 @@ export class AccountsService {
 
     async searchActiveAccount(accountNo: string, clientId: number, lineNumber?: number) {
         const numVal = Number.parseInt(accountNo, 10);
-        const searchAccNo = !isNaN(numVal) ? String(numVal) : accountNo;
+        const searchAccNo = !isNaN(numVal) ? numVal : 0;
 
         const whereClause: any = {
             accountNo: searchAccNo,
@@ -303,12 +303,12 @@ export class AccountsService {
 
         // Sort by accountNo numerically
         filteredData.sort((a, b) => {
-            const numA = Number.parseInt(a.accountNo, 10);
-            const numB = Number.parseInt(b.accountNo, 10);
+            const numA = typeof a.accountNo === 'number' ? a.accountNo : Number.parseInt(a.accountNo, 10);
+            const numB = typeof b.accountNo === 'number' ? b.accountNo : Number.parseInt(b.accountNo, 10);
             if (!isNaN(numA) && !isNaN(numB)) {
                 return numA - numB;
             }
-            return a.accountNo.localeCompare(b.accountNo);
+            return String(a.accountNo).localeCompare(String(b.accountNo));
         });
 
         return filteredData;
@@ -361,7 +361,7 @@ export class AccountsService {
 
         if (type === 'accountNo') {
             const numVal = Number.parseInt(query, 10);
-            const normalizedQuery = !isNaN(numVal) ? String(numVal) : query;
+            const normalizedQuery = !isNaN(numVal) ? numVal : 0;
             whereClause.accountNo = normalizedQuery;
         } else if (type === 'customerId') {
             whereClause.customerCode = { contains: query };
@@ -467,7 +467,7 @@ export class AccountsService {
         if (isNaN(numVal) || numVal < 1 || numVal > 999) {
             throw new BadRequestException('Account number must be between 1 and 999.');
         }
-        const accountNo = String(numVal);
+        const accountNo = numVal;
 
         // 4. Parse open date
         let parsedOpenDate: Date;
@@ -527,7 +527,7 @@ export class AccountsService {
                         where: {
                             clientId,
                             lineNumber: data.lineNumber,
-                            accountNo: data.collectionOrderNo,
+                            accountNo: Number.parseInt(data.collectionOrderNo, 10),
                             status: 'ACTIVE'
                         }
                     });
@@ -674,7 +674,7 @@ export class AccountsService {
 
         let maxVal = 0;
         for (const acc of accounts) {
-            const numVal = Number.parseInt(acc.accountNo, 10);
+            const numVal = acc.accountNo;
             if (!Number.isNaN(numVal) && numVal > maxVal) {
                 maxVal = numVal;
             }
@@ -725,7 +725,7 @@ export class AccountsService {
             if (isNaN(numVal) || numVal < 1 || numVal > 999) {
                 throw new BadRequestException('Account number must be between 1 and 999.');
             }
-            const normalizedAccNo = String(numVal);
+            const normalizedAccNo = numVal;
 
             if (normalizedAccNo !== existingAccount.accountNo) {
                 const duplicate = await this.prisma.loanAccount.findFirst({

@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm, FormProvider } from 'react-hook-form';
-import { 
-  ArrowLeft, 
-  Search, 
+import {
+  ArrowLeft,
+  Search,
   AlertCircle,
   Calendar,
   Filter,
@@ -58,7 +58,7 @@ export default function AccountReports() {
 
   // Lazy query for accounts, triggered on search
   const [triggerGetAccounts, { data: accountsResponse, isFetching: isFetchingAccounts, error }] = useLazyGetAccountsQuery();
-  
+
   // Query lines for Line No filter selection
   const { data: linesResponse, isLoading: isLoadingLines } = useGetLinesQuery();
 
@@ -455,211 +455,194 @@ export default function AccountReports() {
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <div className="w-full max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-32px)] md:max-w-[calc(100vw-48px)] lg:max-w-7xl mx-auto p-3 sm:p-4 md:p-6 space-y-6 print:max-w-full print:p-0 print:m-0 print:shadow-none">
-      
-      {/* Print-Only Header */}
-      <div className="hidden print:block text-center border-b pb-4 print:mb-6">
-        <h2 className="text-xl font-bold text-slate-900">LOAN ACCOUNT REPORT</h2>
-        <p className="text-xs text-slate-500">
-          Generated on: {dayjs().format('DD/MM/YYYY')} {dayjs().format('hh:mm A')}
-        </p>
-        <div className="mt-2 text-xs flex justify-center gap-6">
-          <span><strong>Status:</strong> {appliedFilters.status || 'All'}</span>
-          {appliedFilters.line && <span><strong>Line No:</strong> Line {appliedFilters.line}</span>}
-          {appliedFilters.fromDate && <span><strong>From Date:</strong> {dayjs(appliedFilters.fromDate).format('DD/MM/YYYY')}</span>}
-          {appliedFilters.toDate && <span><strong>To Date:</strong> {dayjs(appliedFilters.toDate).format('DD/MM/YYYY')}</span>}
-        </div>
-      </div>
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 print:hidden">
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={handleBack}
-            className="p-2 hover:bg-slate-100 rounded-lg transition text-slate-600"
-            title="Go Back"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800">Account Reports</h1>
-            <p className="text-slate-500 text-sm">Filter and generate PDF reports for loan accounts</p>
+        {/* Print-Only Header */}
+        <div className="hidden print:block text-center border-b pb-4 print:mb-6">
+          <h2 className="text-xl font-bold text-slate-900">LOAN ACCOUNT REPORT</h2>
+          <p className="text-xs text-slate-500">
+            Generated on: {dayjs().format('DD/MM/YYYY')} {dayjs().format('hh:mm A')}
+          </p>
+          <div className="mt-2 text-xs flex justify-center gap-6">
+            <span><strong>Status:</strong> {appliedFilters.status || 'All'}</span>
+            {appliedFilters.line && <span><strong>Line No:</strong> Line {appliedFilters.line}</span>}
+            {appliedFilters.fromDate && <span><strong>From Date:</strong> {dayjs(appliedFilters.fromDate).format('DD/MM/YYYY')}</span>}
+            {appliedFilters.toDate && <span><strong>To Date:</strong> {dayjs(appliedFilters.toDate).format('DD/MM/YYYY')}</span>}
           </div>
         </div>
-      </div>
 
-      {/* Filters Form Block */}
-      <FormProvider {...methods}>
-        <form onSubmit={handleSubmit(handleSearchSubmit)} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4 print:hidden">
-          <div className="flex justify-between gap-2 text-slate-700 font-semibold text-sm border-b pb-2">
-            <div className="flex items-center gap-2">
-              <Filter size={16} />
-              <span>Filter Criteria</span>
-            </div>
-
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-full pl-1.5 pr-3 py-1 shadow-sm">
-              <span className="h-6 min-w-[24px] px-1.5 flex items-center justify-center text-xs font-extrabold text-white bg-blue-600 rounded-full shadow-sm">
-                {processedData?.length || 0}
-              </span>
-              <span className="text-xs font-semibold text-slate-600 tracking-wide">
-                Accounts Found
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-12 gap-3 items-start">
-            {/* Status Dropdown */}
-            <div className="flex flex-col gap-1.5 lg:col-span-3">
-              <SelectField
-                name="status"
-                label="Account Status/Type"
-                options={statusOptions}
-                compact
-              />
-            </div>
-
-            {/* Line Selection */}
-            <div className="flex flex-col gap-1.5 lg:col-span-2">
-              <LineSelect
-                name="line"
-                label="Line Number"
-                compact
-                includeAllOption
-                 required="Please select a line number."
-              />
-            </div>
-
-            {/* Date Range - From */}
-            <div className="flex flex-col gap-1.5 lg:col-span-2">
-              <DatePickerField
-                name="fromDate"
-                label="From Date"
-                compact
-              />
-            </div>
-
-            {/* Date Range - To */}
-            <div className="flex flex-col gap-1.5 lg:col-span-2">
-              <DatePickerField
-                name="toDate"
-                label="To Date"
-                compact
-              />
-            </div>
-
-            {/* Search Button */}
-            <div className="lg:col-span-2">
-              <div className="hidden lg:block text-xs mb-1.5 opacity-0 select-none">&nbsp;</div>
-              <button
-                type="submit"
-                disabled={isFetchingAccounts}
-                className="w-full flex items-center justify-center gap-2 px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:bg-blue-300 text-white rounded-lg font-bold text-sm transition shadow-md shadow-blue-500/10 h-[38px] cursor-pointer"
-              >
-                <Search size={16} />
-                {isFetchingAccounts ? 'Loading...' : 'Search'}
-              </button>
-            </div>
-
-            {/* Download/Export Icon Dropdown */}
-            <div className="relative lg:col-span-1">
-              <div className="hidden lg:block text-xs mb-1.5 opacity-0 select-none">&nbsp;</div>
-              <button
-                type="button"
-                onClick={() => setIsExportOpen(!isExportOpen)}
-                className="w-full flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition shadow-sm h-[38px] cursor-pointer"
-                title="Download / Export"
-              >
-                <Download size={18} />
-              </button>
-              
-              {isExportOpen && (
-                <>
-                  <div 
-                    className="fixed inset-0 z-30" 
-                    onClick={() => setIsExportOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-40">
-                    {/* Print / PDF */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExportOpen(false);
-                        handlePrint();
-                      }}
-                      className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
-                    >
-                      <Printer size={16} className="text-slate-500" />
-                      Print / PDF
-                    </button>
-
-                    {/* Excel */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExportOpen(false);
-                        handleExportExcel();
-                      }}
-                      className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
-                    >
-                      <FileSpreadsheet size={16} className="text-emerald-600" />
-                      Excel (CSV)
-                    </button>
-
-                    {/* Word */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExportOpen(false);
-                        handleExportWord();
-                      }}
-                      className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
-                    >
-                      <FileText size={16} className="text-indigo-600" />
-                      Word (DOC)
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </form>
-      </FormProvider>
-
-      {/* Table Section */}
-      <div className="w-full min-w-0">
-        {(isFetchingAccounts || hasSearched) ? (
-          <DataTable
-            data={processedData}
-            columns={columns}
-            totalsRow={totalsRow}
-            loading={isFetchingAccounts}
-            isPrinting={isPrinting}
-            virtualized={true}
-            selectedId={selectedAccountId}
-            onRowClick={(row) => setSelectedAccountId(row && row.id === selectedAccountId ? null : row?.id || null)}
-            emptyState={
-              <div className="flex flex-col items-center justify-center py-8 text-slate-400">
-                <BookOpen className="mx-auto mb-2 text-slate-300" size={32} />
-                <p className="font-semibold text-slate-700">No matching records found.</p>
-                <p className="text-xs text-slate-400 mt-1">Modify filters and click Search.</p>
+        {/* Filters Form Block */}
+        <FormProvider {...methods}>
+          <form onSubmit={handleSubmit(handleSearchSubmit)} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4 print:hidden">
+            <div className="flex justify-between gap-2 text-slate-700 font-semibold text-sm border-b pb-2">
+              <div className="flex items-center gap-2">
+                <Filter size={16} />
+                <span>Filter Criteria</span>
               </div>
-            }
-            loadingState={
-              <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-3"></div>
-                <p className="text-sm text-slate-600 font-medium">Fetching accounts...</p>
-              </div>
-            }
-          />
-        ) : (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center">
-            <Search className="mx-auto mb-2 text-slate-300 animate-pulse" size={32} />
-            <p className="font-semibold text-slate-700">Ready to Search Accounts</p>
-            <p className="text-xs text-slate-400 mt-1">Select filters above and click Search to load data.</p>
-          </div>
-        )}
-      </div>
 
-    </div>
-  </LocalizationProvider>
+              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-full pl-1.5 pr-3 py-1 shadow-sm">
+                <span className="h-6 min-w-[24px] px-1.5 flex items-center justify-center text-xs font-extrabold text-white bg-blue-600 rounded-full shadow-sm">
+                  {processedData?.length || 0}
+                </span>
+                <span className="text-xs font-semibold text-slate-600 tracking-wide">
+                  Accounts Found
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-12 gap-3 items-start">
+              {/* Status Dropdown */}
+              <div className="flex flex-col gap-1.5 lg:col-span-3">
+                <SelectField
+                  name="status"
+                  label="Account Status/Type"
+                  options={statusOptions}
+                  compact
+                />
+              </div>
+
+              {/* Line Selection */}
+              <div className="flex flex-col gap-1.5 lg:col-span-2">
+                <LineSelect
+                  name="line"
+                  label="Line Number"
+                  compact
+                  includeAllOption
+                  required="Please select a line number."
+                />
+              </div>
+
+              {/* Date Range - From */}
+              <div className="flex flex-col gap-1.5 lg:col-span-2">
+                <DatePickerField
+                  name="fromDate"
+                  label="From Date"
+                  compact
+                />
+              </div>
+
+              {/* Date Range - To */}
+              <div className="flex flex-col gap-1.5 lg:col-span-2">
+                <DatePickerField
+                  name="toDate"
+                  label="To Date"
+                  compact
+                />
+              </div>
+
+              {/* Search Button */}
+              <div className="lg:col-span-2">
+                <div className="hidden lg:block text-xs mb-1.5 opacity-0 select-none">&nbsp;</div>
+                <button
+                  type="submit"
+                  disabled={isFetchingAccounts}
+                  className="w-full flex items-center justify-center gap-2 px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:bg-blue-300 text-white rounded-lg font-bold text-sm transition shadow-md shadow-blue-500/10 h-[38px] cursor-pointer"
+                >
+                  <Search size={16} />
+                  {isFetchingAccounts ? 'Loading...' : 'Search'}
+                </button>
+              </div>
+
+              {/* Download/Export Icon Dropdown */}
+              <div className="relative lg:col-span-1">
+                <div className="hidden lg:block text-xs mb-1.5 opacity-0 select-none">&nbsp;</div>
+                <button
+                  type="button"
+                  onClick={() => setIsExportOpen(!isExportOpen)}
+                  className="w-full flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition shadow-sm h-[38px] cursor-pointer"
+                  title="Download / Export"
+                >
+                  <Download size={18} />
+                </button>
+
+                {isExportOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setIsExportOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-40">
+                      {/* Print / PDF */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExportOpen(false);
+                          handlePrint();
+                        }}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
+                      >
+                        <Printer size={16} className="text-slate-500" />
+                        Print / PDF
+                      </button>
+
+                      {/* Excel */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExportOpen(false);
+                          handleExportExcel();
+                        }}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
+                      >
+                        <FileSpreadsheet size={16} className="text-emerald-600" />
+                        Excel (CSV)
+                      </button>
+
+                      {/* Word */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExportOpen(false);
+                          handleExportWord();
+                        }}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
+                      >
+                        <FileText size={16} className="text-indigo-600" />
+                        Word (DOC)
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </form>
+        </FormProvider>
+
+        {/* Table Section */}
+        <div className="w-full min-w-0">
+          {(isFetchingAccounts || hasSearched) ? (
+            <DataTable
+              data={processedData}
+              columns={columns}
+              totalsRow={totalsRow}
+              loading={isFetchingAccounts}
+              isPrinting={isPrinting}
+              virtualized={true}
+              selectedId={selectedAccountId}
+              onRowClick={(row) => setSelectedAccountId(row && row.id === selectedAccountId ? null : row?.id || null)}
+              emptyState={
+                <div className="flex flex-col items-center justify-center py-8 text-slate-400">
+                  <BookOpen className="mx-auto mb-2 text-slate-300" size={32} />
+                  <p className="font-semibold text-slate-700">No matching records found.</p>
+                  <p className="text-xs text-slate-400 mt-1">Modify filters and click Search.</p>
+                </div>
+              }
+              loadingState={
+                <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-3"></div>
+                  <p className="text-sm text-slate-600 font-medium">Fetching accounts...</p>
+                </div>
+              }
+            />
+          ) : (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center">
+              <Search className="mx-auto mb-2 text-slate-300 animate-pulse" size={32} />
+              <p className="font-semibold text-slate-700">Ready to Search Accounts</p>
+              <p className="text-xs text-slate-400 mt-1">Select filters above and click Search to load data.</p>
+            </div>
+          )}
+        </div>
+
+      </div>
+    </LocalizationProvider>
   );
 }

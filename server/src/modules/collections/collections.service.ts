@@ -243,11 +243,12 @@ export class CollectionsService {
     }
 
     async updateCollectionOrder(clientId: number, accounts: string[]) {
-        const operations = accounts.map((accountNo, i) => {
+        const operations = accounts.map((accountNoStr, i) => {
+            const accountNo = Number.parseInt(accountNoStr, 10);
             return this.prisma.loanAccount.updateMany({
                 where: {
                     clientId,
-                    accountNo,
+                    accountNo: !isNaN(accountNo) ? accountNo : 0,
                     status: 'ACTIVE'
                 },
                 data: {

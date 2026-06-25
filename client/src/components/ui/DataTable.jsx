@@ -132,7 +132,7 @@ export default function DataTable({
       <div
         ref={virtualized ? containerRef : null}
         onScroll={virtualized ? handleScroll : null}
-        style={!isPrinting && virtualized ? { maxHeight } : undefined}
+        style={!isPrinting ? { maxHeight, overflowY: 'auto' } : undefined}
         className="w-full overflow-auto print:max-h-none print:overflow-visible"
       >
         <table className={`w-full text-left border-collapse whitespace-nowrap md:whitespace-normal print:w-full print:border-collapse ${tableClassName}`}>

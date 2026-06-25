@@ -261,7 +261,7 @@ export default function LineView() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50/50 p-3 sm:p-4 md:p-6 print:p-0 print:bg-white">
+    <div className="bg-slate-50/50 p-3 sm:p-4 md:p-6 print:p-0 print:bg-white">
       <div className="w-full max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-32px)] md:max-w-[calc(100vw-48px)] lg:max-w-7xl mx-auto space-y-3 sm:space-y-4">
         {/* Header Title Section */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-white rounded-xl p-3 sm:p-4 shadow-xs print:hidden">
@@ -409,14 +409,14 @@ export default function LineView() {
           </div>
         </div>
 
-        {/* Data Table */}
+        {/* Data Table — scrolls internally */}
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
           <DataTable
             data={reportData}
             columns={columns}
             loading={isLoadingReport}
             virtualized={false}
-            maxHeight="calc(100vh - 260px)"
+            maxHeight="calc(100vh - 310px)"
           />
         </div>
       </div>
