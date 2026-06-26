@@ -119,7 +119,7 @@ export default function ThittamReport() {
         const isUpi = col.paymentMode === 'UPI';
 
         if (acc) {
-          const maturityDate = dayjs(acc.openDate).add(acc.noOfDue, 'day');
+          const maturityDate = dayjs(acc.openDate).add(acc.overDueDays, 'day');
           const isMaturityPassed = dayjs(selectedDateStr).isAfter(maturityDate, 'day');
           if (isMaturityPassed) {
             dbOverdueCollection += col.collectedAmount;
