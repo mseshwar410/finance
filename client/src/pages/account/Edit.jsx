@@ -115,7 +115,7 @@ export default function AccountEdit() {
       setAccountDetails(res);
       
       // Populate edit fields
-      setAccountNo(res.accountNo || '');
+      setAccountNo(res.accountNo?.toString() || '');
       setLoanAmount(res.loanAmount?.toString() || '');
       setInterestAmount(res.interestAmount?.toString() || '');
       setNoOfDue(res.noOfDue?.toString() || '');
@@ -265,7 +265,7 @@ export default function AccountEdit() {
       // Update local state with updated fields
       setAccountDetails(prev => ({
         ...prev,
-        accountNo,
+        accountNo: parseInt(accountNo, 10),
         loanAmount: parseFloat(loanAmount),
         interestAmount: parseFloat(interestAmount),
         noOfDue: parseInt(noOfDue, 10),

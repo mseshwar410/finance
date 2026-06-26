@@ -1,4 +1,14 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { PrismaClient } from '@prisma/client';
+
+// Load DATABASE_URL from JSON config since this project uses JSON-based env files
+const env = process.env.NODE_ENV || 'development';
+const configPath = path.resolve(__dirname, '..', 'envs', `${env}.json`);
+const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+const { host, port, username, password, database } = config.database.sql;
+process.env.DATABASE_URL = `mysql://${username}:${encodeURIComponent(password)}@${host}:${port}/${database}`;
+
 const prisma = new PrismaClient();
 
 function toISTDateParts(d: Date) {

@@ -19,7 +19,7 @@ function toISTMidnightUTC(d: Date) {
 
 @Injectable()
 export class AccountsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService) { }
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
         const user = await this.prisma.superAdmin.findUnique({
@@ -139,7 +139,7 @@ export class AccountsService {
         startOfWeek.setHours(0, 0, 0, 0);
 
         const endOfWeek = new Date(startOfWeek);
-        endOfWeek.setDate(startOfWeek.getDate() + 8); 
+        endOfWeek.setDate(startOfWeek.getDate() + 8);
 
         const weeklyCollections = collections
             .filter(col => {
@@ -216,15 +216,9 @@ export class AccountsService {
             return Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
         };
 
-        const getDueEndDate = (openDate: Date, noOfDue: number, loanType: string | null) => {
+        const getDueEndDate = (openDate: Date, overDueDays: number) => {
             const date = new Date(openDate);
-            if (loanType === 'Weekly') {
-                date.setDate(date.getDate() + (noOfDue * 7));
-            } else if (loanType === 'Monthly') {
-                date.setMonth(date.getMonth() + noOfDue);
-            } else {
-                date.setDate(date.getDate() + noOfDue);
-            }
+            date.setDate(date.getDate() + overDueDays);
             return date;
         };
 
@@ -243,8 +237,8 @@ export class AccountsService {
             // Missed days: since last paid date to today. If no payment has been made yet, it's since openDate.
             const missedDays = getDaysDiff(lastPaidDate || new Date(acc.openDate), startOfToday);
 
-            // Due end date
-            const dueEndDate = getDueEndDate(new Date(acc.openDate), acc.noOfDue, acc.loanType);
+            // Due end date: openDate + overDueDays
+            const dueEndDate = getDueEndDate(new Date(acc.openDate), acc.overDueDays);
 
             return {
                 id: acc.id,

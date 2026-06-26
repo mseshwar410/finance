@@ -149,7 +149,7 @@ export default function CollectionOrder() {
   const handleSortByAccountNo = () => {
     if (items.length > 0) {
       const sorted = [...items].sort((a, b) => {
-        return a.accountNumber.localeCompare(b.accountNumber, undefined, { numeric: true, sensitivity: 'base' });
+        return String(a.accountNumber).localeCompare(String(b.accountNumber), undefined, { numeric: true, sensitivity: 'base' });
       });
       setItems(sorted);
       setHasUnsavedChanges(true);

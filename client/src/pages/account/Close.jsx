@@ -80,7 +80,7 @@ export default function AccountClose() {
       const res = raw?.data || raw;
       setAccountDetails(res);
       if (res.accountNo) {
-        setAccountNoSuffix(res.accountNo);
+        setAccountNoSuffix(String(res.accountNo));
       }
       setErrors({});
       setAdjType('discount');

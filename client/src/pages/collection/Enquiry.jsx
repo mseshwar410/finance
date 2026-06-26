@@ -52,7 +52,7 @@ export default function CollectionEnquiry() {
       if (sortConfig.key === 'collectionAmt') {
         aVal = Number(aVal) || 0;
         bVal = Number(bVal) || 0;
-      } else if (sortConfig.key === 'lineNumber') {
+      } else if (sortConfig.key === 'lineNumber' || sortConfig.key === 'accountNo') {
         aVal = Number(aVal) || 0;
         bVal = Number(bVal) || 0;
       } else {

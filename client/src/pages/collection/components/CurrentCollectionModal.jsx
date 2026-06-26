@@ -46,8 +46,8 @@ export default function CurrentCollectionModal({
 
   const sortedColList = [...curColList].sort((a, b) => {
     if (sortKey === 'accountNo') {
-      const valA = a.accountNo || '';
-      const valB = b.accountNo || '';
+      const valA = String(a.accountNo || '');
+      const valB = String(b.accountNo || '');
       return sortDirection === 'asc'
         ? valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' })
         : valB.localeCompare(valA, undefined, { numeric: true, sensitivity: 'base' });
