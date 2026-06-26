@@ -58,9 +58,9 @@ export default function ThittamReport() {
     const rawLines = dbLines?.data || dbLines;
     return Array.isArray(rawLines)
       ? rawLines.map((l) => ({
-          value: String(l.lineNumber),
-          label: `${l.lineName} (${l.lineNumber})`
-        }))
+        value: String(l.lineNumber),
+        label: `${l.lineName} (${l.lineNumber})`
+      }))
       : [];
   }, [dbLines]);
 
@@ -243,7 +243,7 @@ export default function ThittamReport() {
       if (col.collectedAmount <= 0) return false;
       const acc = lineAccounts.find(a => a.accountNo === col.accountNo);
       if (acc) {
-        const maturityDate = dayjs(acc.openDate).add(acc.noOfDue, 'day');
+        const maturityDate = dayjs(acc.openDate).add(acc.overDueDays, 'day');
         const isMaturityPassed = dayjs(reportDate).isAfter(maturityDate, 'day');
         return !isMaturityPassed;
       }
@@ -262,7 +262,7 @@ export default function ThittamReport() {
       if (col.collectedAmount <= 0) return false;
       const acc = lineAccounts.find(a => a.accountNo === col.accountNo);
       if (acc) {
-        const maturityDate = dayjs(acc.openDate).add(acc.noOfDue, 'day');
+        const maturityDate = dayjs(acc.openDate).add(acc.overDueDays, 'day');
         const isMaturityPassed = dayjs(reportDate).isAfter(maturityDate, 'day');
         return isMaturityPassed;
       }
@@ -277,7 +277,7 @@ export default function ThittamReport() {
       toast.error('Please select a Line Number first.');
       return;
     }
-    
+
     try {
       await Promise.all([
         triggerGetAccounts({ lineNumber: parseInt(lineNo, 10) }).unwrap(),
@@ -285,7 +285,7 @@ export default function ThittamReport() {
         triggerGetCashInHand({ lineNumber: parseInt(lineNo, 10), date: reportDate }).unwrap(),
         triggerGetVouchers({ dateFrom: reportDate, dateTo: reportDate, lineNumber: parseInt(lineNo, 10) }).unwrap()
       ]);
-      
+
       setIsSearched(true);
       toast.success('Thittam Report generated successfully!');
     } catch (err) {
@@ -388,7 +388,7 @@ export default function ThittamReport() {
 
   return (
     <div className="bg-gradient-to-br from-slate-50 to-slate-100 min-h-screen p-3 sm:p-4 md:p-6 print:bg-white print:p-0 print:min-h-0 print:overflow-visible">
-      
+
       {/* Print-Only Header */}
       <div className="hidden print:block text-center border-b border-slate-200 pb-4 print:mb-6">
         <h1 className="text-2xl font-bold text-slate-800 tracking-tight">THITTAM REPORT</h1>
@@ -399,7 +399,7 @@ export default function ThittamReport() {
       </div>
 
       <div className="max-w-7xl mx-auto space-y-4 print:max-w-full print:p-0 print:m-0 print:shadow-none">
-        
+
         {/* Header Block */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4 print:hidden">
           <div className="flex items-center gap-3">
@@ -461,7 +461,7 @@ export default function ThittamReport() {
             {/* Date Picker */}
             <div className="flex flex-col gap-1.5 md:col-span-4">
               <label className="text-xs font-bold text-slate-500">Date</label>
-              <div 
+              <div
                 onClick={() => {
                   try {
                     dateInputRef.current?.showPicker();
@@ -512,10 +512,10 @@ export default function ThittamReport() {
         {/* Main Report Body */}
         {isSearched && values ? (
           <div className="space-y-4">
-            
+
             {/* Top Summaries Header Grid (print:hidden) */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 print:hidden">
-              
+
               {/* Card 1: Today's Collection */}
               <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs flex items-center gap-3">
                 <div className="bg-emerald-50 text-emerald-600 p-2.5 rounded-xl border border-emerald-100">
@@ -574,7 +574,7 @@ export default function ThittamReport() {
 
             {/* Split Grid for Credit and Debit tables */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 print:grid-cols-2 print:gap-4">
-              
+
               {/* ── LEFT COLUMN: CREDIT SHEET ── */}
               <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col justify-between">
                 <div>
@@ -584,7 +584,7 @@ export default function ThittamReport() {
                   </div>
 
                   <div className="divide-y divide-slate-100">
-                    
+
                     {/* Opening Balance */}
                     <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
                       <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Opening Balance</div>
@@ -607,7 +607,7 @@ export default function ThittamReport() {
                             <span>₹{fmt(values.currentCollectionUPI)}</span>
                           </div>
                         )}
-                        <span 
+                        <span
                           onClick={() => setIsCurrentColModalOpen(true)}
                           className="font-mono font-bold text-blue-600 text-sm cursor-pointer hover:text-blue-800"
                         >
@@ -629,7 +629,7 @@ export default function ThittamReport() {
                             <span>₹{fmt(values.overdueCollectionUPI)}</span>
                           </div>
                         )}
-                        <span 
+                        <span
                           onClick={() => setIsOverdueColModalOpen(true)}
                           className="font-mono font-bold text-blue-600 text-sm cursor-pointer hover:text-blue-800"
                         >
@@ -762,7 +762,7 @@ export default function ThittamReport() {
                       </div>
                     </div>
 
-               
+
 
                   </div>
                 </div>
@@ -777,7 +777,7 @@ export default function ThittamReport() {
                   </div>
 
                   <div className="divide-y divide-slate-100">
-                    
+
                     {/* Group Number */}
                     <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
                       <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Group Number</div>
