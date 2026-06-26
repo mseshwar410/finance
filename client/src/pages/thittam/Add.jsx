@@ -22,6 +22,7 @@ import {
   useLazyGetCashInHandQuery,
   useLazyGetVouchersQuery
 } from '~services/apiSlice';
+import CurrentCollectionModal from '../collection/components/CurrentCollectionModal';
 
 // Helper to format currency in Indian format (e.g. 21,83,732)
 const fmt = (v) => {
@@ -40,6 +41,8 @@ export default function ThittamReport() {
   const [lineNo, setLineNo] = useState('');
   const [reportDate, setReportDate] = useState(dayjs().format('YYYY-MM-DD'));
   const [isSearched, setIsSearched] = useState(false);
+  const [isCurrentColModalOpen, setIsCurrentColModalOpen] = useState(false);
+  const [isOverdueColModalOpen, setIsOverdueColModalOpen] = useState(false);
   const dateInputRef = React.useRef(null);
 
   // ── Lazy Queries ──
@@ -228,6 +231,45 @@ export default function ThittamReport() {
       lvDebitAmount
     };
   }, [accountsData, collectionsData, cashInHandData, vouchersData, isSearched, lineNo, reportDate]);
+
+  const currentCollectionList = useMemo(() => {
+    if (!isSearched) return [];
+    const accounts = Array.isArray(accountsData) ? accountsData : (accountsData?.data || []);
+    const collections = Array.isArray(collectionsData) ? collectionsData : (collectionsData?.data || []);
+    const selectedLineNum = parseInt(lineNo, 10);
+    const lineAccounts = accounts.filter(acc => acc.lineNumber === selectedLineNum);
+
+    return collections.filter(col => {
+      if (col.collectedAmount <= 0) return false;
+      const acc = lineAccounts.find(a => a.accountNo === col.accountNo);
+      if (acc) {
+        const maturityDate = dayjs(acc.openDate).add(acc.noOfDue, 'day');
+        const isMaturityPassed = dayjs(reportDate).isAfter(maturityDate, 'day');
+        return !isMaturityPassed;
+      }
+      return true;
+    });
+  }, [accountsData, collectionsData, isSearched, lineNo, reportDate]);
+
+  const overdueCollectionList = useMemo(() => {
+    if (!isSearched) return [];
+    const accounts = Array.isArray(accountsData) ? accountsData : (accountsData?.data || []);
+    const collections = Array.isArray(collectionsData) ? collectionsData : (collectionsData?.data || []);
+    const selectedLineNum = parseInt(lineNo, 10);
+    const lineAccounts = accounts.filter(acc => acc.lineNumber === selectedLineNum);
+
+    return collections.filter(col => {
+      if (col.collectedAmount <= 0) return false;
+      const acc = lineAccounts.find(a => a.accountNo === col.accountNo);
+      if (acc) {
+        const maturityDate = dayjs(acc.openDate).add(acc.noOfDue, 'day');
+        const isMaturityPassed = dayjs(reportDate).isAfter(maturityDate, 'day');
+        return isMaturityPassed;
+      }
+      return false;
+    });
+  }, [accountsData, collectionsData, isSearched, lineNo, reportDate]);
+
 
   // ── Handle Search click ──
   const handleSearch = async () => {
@@ -552,6 +594,7 @@ export default function ThittamReport() {
                     </div>
 
                     {/* Current Collection */}
+                    {/* Current Collection */}
                     <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
                       <div className="col-span-7 text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
                         <span>Current Collection</span>
@@ -564,7 +607,12 @@ export default function ThittamReport() {
                             <span>₹{fmt(values.currentCollectionUPI)}</span>
                           </div>
                         )}
-                        <span className="font-mono font-bold text-slate-800 text-sm">₹{fmt(values.currentCollection)}</span>
+                        <span 
+                          onClick={() => setIsCurrentColModalOpen(true)}
+                          className="font-mono font-bold text-blue-600 text-sm cursor-pointer hover:text-blue-800"
+                        >
+                          ₹{fmt(values.currentCollection)}
+                        </span>
                       </div>
                     </div>
 
@@ -581,7 +629,12 @@ export default function ThittamReport() {
                             <span>₹{fmt(values.overdueCollectionUPI)}</span>
                           </div>
                         )}
-                        <span className="font-mono font-bold text-slate-800 text-sm">₹{fmt(values.overdueCollection)}</span>
+                        <span 
+                          onClick={() => setIsOverdueColModalOpen(true)}
+                          className="font-mono font-bold text-blue-600 text-sm cursor-pointer hover:text-blue-800"
+                        >
+                          ₹{fmt(values.overdueCollection)}
+                        </span>
                       </div>
                     </div>
 
@@ -910,6 +963,28 @@ export default function ThittamReport() {
                 Print / PDF
               </button>
             </div>
+
+            {/* Current Collection Modal */}
+            <CurrentCollectionModal
+              isOpen={isCurrentColModalOpen}
+              onClose={() => setIsCurrentColModalOpen(false)}
+              isFetching={isFetchingCollections}
+              curColData={currentCollectionList}
+              collectionDate={dayjs(reportDate)}
+              fmt={fmt}
+              title="Current Collection"
+            />
+
+            {/* Overdue Collection Modal */}
+            <CurrentCollectionModal
+              isOpen={isOverdueColModalOpen}
+              onClose={() => setIsOverdueColModalOpen(false)}
+              isFetching={isFetchingCollections}
+              curColData={overdueCollectionList}
+              collectionDate={dayjs(reportDate)}
+              fmt={fmt}
+              title="Overdue Collection"
+            />
 
           </div>
         ) : (

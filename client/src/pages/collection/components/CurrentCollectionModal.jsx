@@ -10,7 +10,8 @@ export default function CurrentCollectionModal({
   curColData,
   collectionDate,
   fmt,
-  onRefetch
+  onRefetch,
+  title = "Current Date Collection"
 }) {
   // Safe extraction of the collections list array from RTK Query object
   const curColList = Array.isArray(curColData)
@@ -86,7 +87,7 @@ export default function CurrentCollectionModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Current Date Collection"
+      title={title}
       subtitle={subtitle}
       icon={Wallet}
       maxWidth="max-w-2xl"
