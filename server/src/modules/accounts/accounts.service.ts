@@ -647,7 +647,8 @@ export class AccountsService {
         return this.prisma.loanAccount.findMany({
             where: whereClause,
             include: {
-                customer: true
+                customer: true,
+                collections: true
             },
             orderBy: [{ collectionOrder: 'asc' }, { accountNo: 'asc' }]
         });

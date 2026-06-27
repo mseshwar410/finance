@@ -51,7 +51,7 @@ function AccountFormContent({ handleBack }) {
     clearErrors,
     getValues,
     reset,
-    formState: { errors }
+    formState: { errors, isSubmitting }
   } = useFormContext();
 
   const accountType = watch('accountType');
@@ -114,7 +114,6 @@ function AccountFormContent({ handleBack }) {
   const [triggerCheckCustomer, { isFetching: isCheckingCustomer }] = useLazyCheckCustomerQuery();
   const [triggerSearchAccount, { isFetching: isSearchingAccount }] = useLazySearchAccountByNumberQuery();
   const [triggerCheckAvailability, { isFetching: isCheckingAvailability }] = useLazyCheckAccountAvailabilityQuery();
-  const [createLoanAccount, { isLoading: isSubmitting }] = useCreateLoanAccountMutation();
 
   const [customerDetails, setCustomerDetails] = useState(null);
   const [accountNoCheckMessage, setAccountNoCheckMessage] = useState('');
@@ -128,6 +127,14 @@ function AccountFormContent({ handleBack }) {
       setCustomerDetails(null);
     }
   }, [customerId]);
+
+  // Clear account verification status/message when accountNo is cleared (e.g. after form reset)
+  useEffect(() => {
+    if (!accountNo) {
+      setAccountNoCheckMessage('');
+      setAccountNoVerified(false);
+    }
+  }, [accountNo]);
 
   // Clear subsequent dependent fields when customerDetails changes
   useEffect(() => {
@@ -184,7 +191,7 @@ function AccountFormContent({ handleBack }) {
     setValue('loanAmount', '');
     setValue('interestAmount', '');
     setValue('processingAmount', '');
-    setValue('overDueDays', '');
+    setValue('overDueDays', 100);
     setValue('noOfDue', '');
     setValue('dueAmount', '');
     setValue('previousCustomerAcNo', '');
@@ -205,12 +212,14 @@ function AccountFormContent({ handleBack }) {
       setCustomerDetails(res);
       setValue('customerId', res.customerCode);
       clearErrors('customerId');
+      return res;
     } catch (err) {
       setCustomerDetails(null);
       setError('customerId', {
         type: 'manual',
         message: err?.data?.message || t('msg-customer-not-found')
       });
+      throw err;
     }
   }, [triggerCheckCustomer, setValue, setError, clearErrors, t]);
 
@@ -234,7 +243,7 @@ function AccountFormContent({ handleBack }) {
         }
       }, 50);
     } catch (err) {
-      toast.error(t('msg-customer-not-found'));
+      toast.error(err?.data?.message || t('msg-customer-not-found'));
     } finally {
       isFetchingCustomerRef.current = false;
     }
@@ -247,7 +256,7 @@ function AccountFormContent({ handleBack }) {
       reset(formData);
       
       if (formData.customerId) {
-        loadCustomer(formData.customerId);
+        loadCustomer(formData.customerId).catch(() => {});
       }
       
       // Clear navigation state

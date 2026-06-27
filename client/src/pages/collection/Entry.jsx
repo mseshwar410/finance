@@ -23,13 +23,16 @@ import {
   User,
   Phone
 } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { setLineCollections, setLineOrder, setLineCustomerEntryData, setBulkLineCustomerEntryData, addCollectionToQueue, updateQueueStatus, removeQueueItem } from '~store/slices/collectionSlice';
 import {
   useLazySearchAccountByNumberQuery,
   useGetLinesQuery,
   useLazyGetAccountCollectionsHistoryQuery,
   useLazyGetCollectionsByDateQuery,
   useSaveCollectionEntryMutation,
-  useGetCollectionOrderQuery
+  useGetCollectionOrderQuery,
+  useLazyGetAccountsQuery
 } from '~services/apiSlice';
 
 // Modular child components
@@ -106,17 +109,27 @@ export default function CollectionEntry() {
 
   const [triggerCurCol, { data: curColData, isFetching: isFetchingCurCol }] = useLazyGetCollectionsByDateQuery();
   const [saveCollection, { isLoading: isSaving }] = useSaveCollectionEntryMutation();
+  const [triggerGetAccounts] = useLazyGetAccountsQuery();
+
+  const dispatch = useDispatch();
+  const cachedCollections = useSelector((state) => state.collection.lineCollections);
+  const cachedOrders = useSelector((state) => state.collection.lineOrder);
+  const queue = useSelector((state) => state.collection.queue);
+  const lineCustomerEntryData = useSelector((state) => state.collection.lineCustomerEntryData);
+  const syncingIdsRef = useRef(new Set());
 
   // ── custom collection order query ──
   const { data: activeOrderData } = useGetCollectionOrderQuery(
     lineNo ? parseInt(lineNo, 10) : undefined,
     { skip: !lineNo }
   );
+
+  const activeAccountsFromRedux = cachedOrders[lineNo] || [];
   const activeAccounts = Array.isArray(activeOrderData)
     ? activeOrderData
     : Array.isArray(activeOrderData?.data)
       ? activeOrderData.data
-      : [];
+      : activeAccountsFromRedux;
 
   // Find index of currently loaded account in the order sequence
   const currentIdx = activeAccounts.findIndex(
@@ -149,11 +162,13 @@ export default function CollectionEntry() {
   };
 
   // Parse collection date list
+  const cacheKey = `${lineNo}_${collectionDate ? collectionDate.format('YYYY-MM-DD') : ''}`;
+  const curColListFromRedux = cachedCollections[cacheKey] || [];
   const curColList = Array.isArray(curColData)
     ? curColData
     : Array.isArray(curColData?.data)
       ? curColData.data
-      : [];
+      : curColListFromRedux;
 
   // ── Fetch collection on selected date/line automatically ──
   useEffect(() => {
@@ -161,6 +176,196 @@ export default function CollectionEntry() {
       triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
     }
   }, [collectionDate, lineNo, triggerCurCol]);
+
+  // Sync active accounts order to Redux cache
+  useEffect(() => {
+    if (activeOrderData && lineNo) {
+      const dataToCache = Array.isArray(activeOrderData)
+        ? activeOrderData
+        : Array.isArray(activeOrderData.data)
+          ? activeOrderData.data
+          : [];
+      dispatch(setLineOrder({
+        lineNumber: lineNo,
+        data: dataToCache
+      }));
+    }
+  }, [activeOrderData, lineNo, dispatch]);
+
+  // Sync collections by date/line to Redux cache
+  useEffect(() => {
+    if (curColData && lineNo && collectionDate) {
+      const dataToCache = Array.isArray(curColData)
+        ? curColData
+        : Array.isArray(curColData.data)
+          ? curColData.data
+          : [];
+      dispatch(setLineCollections({
+        lineNumber: lineNo,
+        date: collectionDate.format('YYYY-MM-DD'),
+        data: dataToCache
+      }));
+    }
+  }, [curColData, lineNo, collectionDate, dispatch]);
+
+  // Fetch all active accounts for the selected line number and store them in Redux cache
+  useEffect(() => {
+    if (!lineNo) return;
+
+    const fetchAndCacheLineAccounts = async () => {
+      try {
+        const raw = await triggerGetAccounts({ status: 'ACTIVE', lineNumber: parseInt(lineNo, 10) }).unwrap();
+        const accountsList = raw?.data || raw;
+
+        if (Array.isArray(accountsList)) {
+          const today = new Date();
+          const dayOfWeek = today.getDay();
+          const startOfWeek = new Date(today);
+          startOfWeek.setDate(today.getDate() - dayOfWeek);
+          startOfWeek.setHours(0, 0, 0, 0);
+          const endOfWeek = new Date(startOfWeek);
+          endOfWeek.setDate(startOfWeek.getDate() + 8);
+
+          const dataMap = {};
+          accountsList.forEach(acc => {
+            const collections = acc.collections || [];
+            const paidAmount = collections.reduce((sum, col) => sum + col.collectedAmount, 0);
+            const paidDues = collections.filter(col => col.collectedAmount > 0).length;
+
+            const weeklyCollections = collections
+              .filter(col => {
+                const cDate = new Date(col.collectionDate);
+                return cDate >= startOfWeek && cDate < endOfWeek && !col.deletedAt;
+              })
+              .map(col => ({
+                date: new Date(col.collectionDate).toISOString().split('T')[0],
+                amount: col.collectedAmount
+              }));
+
+            dataMap[String(acc.accountNo)] = {
+              id: acc.id,
+              accountNo: acc.accountNo,
+              customerCode: acc.customerCode,
+              customerId: acc.customer?.id,
+              customerName: acc.customer?.name,
+              address: acc.customer?.address,
+              phone: acc.customer?.mobileNumber || acc.customer?.phone,
+              guarantorCode: acc.customer?.guarantorCode,
+              creditLimit: acc.customer?.creditLimit || 0,
+              lineNumber: acc.lineNumber,
+              loanAmount: acc.loanAmount,
+              interestAmount: acc.interestAmount,
+              processingAmount: acc.processingAmount,
+              noOfDue: acc.noOfDue,
+              dueAmount: acc.dueAmount,
+              previousCustomerAcNo: acc.previousCustomerAcNo,
+              paidAmount,
+              paidDues,
+              status: acc.status,
+              openDate: acc.openDate,
+              loanType: acc.loanType,
+              weeklyDay: acc.weeklyDay,
+              balanceAmount: acc.loanAmount + acc.interestAmount - paidAmount,
+              noOfDays: Math.floor((today.getTime() - new Date(acc.openDate).getTime()) / (1000 * 60 * 60 * 24)),
+              overDueDays: acc.overDueDays,
+              weeklyCollections
+            };
+          });
+
+          dispatch(setBulkLineCustomerEntryData({
+            lineNumber: lineNo,
+            dataMap
+          }));
+        }
+      } catch (err) {
+        console.error('Failed to fetch and cache line accounts:', err);
+      }
+    };
+
+    fetchAndCacheLineAccounts();
+  }, [lineNo, triggerGetAccounts, dispatch]);
+
+  // Background Sync Worker
+  useEffect(() => {
+    const pendingItems = queue.filter(item => item.status === 'pending' && !syncingIdsRef.current.has(item.id));
+    if (pendingItems.length === 0) return;
+
+    if (!navigator.onLine) {
+      pendingItems.forEach(item => {
+        dispatch(updateQueueStatus({ id: item.id, status: 'failed', error: 'Offline' }));
+      });
+      return;
+    }
+
+    const processSync = async () => {
+      for (const item of pendingItems) {
+        syncingIdsRef.current.add(item.id);
+        try {
+          const payload = {
+            loanAccountId: item.loanAccountId,
+            collectionDate: item.date,
+            collectionAmount: item.collectionAmount,
+            collectedAmount: item.collectedAmount,
+            paymentMode: item.paymentMode
+          };
+          await saveCollection(payload).unwrap();
+          dispatch(updateQueueStatus({ id: item.id, status: 'success' }));
+          triggerCurCol({ date: item.date, lineNumber: item.lineNumber });
+        } catch (err) {
+          const errMsg = err?.data?.message || err?.message || 'Sync failed';
+          dispatch(updateQueueStatus({ id: item.id, status: 'failed', error: errMsg }));
+        } finally {
+          syncingIdsRef.current.delete(item.id);
+        }
+      }
+    };
+
+    processSync();
+  }, [queue, saveCollection, triggerCurCol, dispatch]);
+
+  // Clean up successful queue items once they appear in the server-loaded collection list
+  useEffect(() => {
+    if (curColList.length > 0 && queue.length > 0) {
+      const successfulItems = queue.filter(item => item.status === 'success');
+      successfulItems.forEach(item => {
+        const found = curColList.some(col => col.accountNo === item.accountNo);
+        if (found) {
+          dispatch(removeQueueItem(item.id));
+        }
+      });
+    }
+  }, [curColList, queue, dispatch]);
+
+  // Watch for coming online to automatically retry failed queue items
+  useEffect(() => {
+    const handleOnline = () => {
+      const failedItems = queue.filter(item => item.status === 'failed');
+      if (failedItems.length > 0) {
+        toast.info('Device online. Retrying failed collections...');
+        failedItems.forEach(item => {
+          dispatch(updateQueueStatus({ id: item.id, status: 'pending', error: '' }));
+        });
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [queue, dispatch]);
+
+  // Actions for reuploading
+  const handleReuploadSingle = useCallback((item) => {
+    dispatch(updateQueueStatus({ id: item.id, status: 'pending', error: '' }));
+  }, [dispatch]);
+
+  const handleReuploadAll = useCallback(() => {
+    const failedItems = queue.filter(item => item.status === 'failed');
+    if (failedItems.length === 0) return;
+    toast.info(`Retrying ${failedItems.length} failed collections...`);
+    failedItems.forEach(item => {
+      dispatch(updateQueueStatus({ id: item.id, status: 'pending', error: '' }));
+    });
+  }, [queue, dispatch]);
 
   // Update collectedAmount when curColList or accountDetails changes
   useEffect(() => {
@@ -191,6 +396,22 @@ export default function CollectionEntry() {
       return accountDetails;
     }
     lastSearchedRef.current = searchKey;
+
+    // Check if account details exist in Redux cache first
+    const cachedDetails = lineCustomerEntryData[lineNo]?.[fullAccNo];
+    if (cachedDetails) {
+      setAccountDetails(cachedDetails);
+      setCollectionAmount(String(cachedDetails.dueAmount));
+      setErrors((p) => ({ ...p, accountNo: undefined }));
+      if (cachedDetails.accountNo) {
+        setAccountNoSuffix(cachedDetails.accountNo);
+      }
+      if (!skipToast) {
+        toast.success(`Account ${fullAccNo} loaded from cache successfully!`);
+      }
+      return cachedDetails;
+    }
+
     setLocalSearching(true);
     try {
       const raw = await triggerSearch({ accountNo: fullAccNo, lineNumber: lineNo }).unwrap();
@@ -209,6 +430,13 @@ export default function CollectionEntry() {
         }
         return null;
       }
+
+      // Store fetched account details in Redux cache
+      dispatch(setLineCustomerEntryData({
+        lineNumber: lineNo,
+        accountNo: fullAccNo,
+        data: res
+      }));
 
       setAccountDetails(res);
       setCollectionAmount(String(res.dueAmount));
@@ -237,7 +465,7 @@ export default function CollectionEntry() {
     } finally {
       setLocalSearching(false);
     }
-  }, [triggerSearch, lineNo, accountDetails]);
+  }, [lineNo, accountDetails, lineCustomerEntryData, triggerSearch, dispatch]);
 
 
 
@@ -318,45 +546,41 @@ export default function CollectionEntry() {
     if (Object.keys(newErrors).length > 0) return;
 
     const executeSave = async () => {
-      try {
-        const payload = {
-          loanAccountId: accountDetails.id,
-          collectionDate: collectionDate.format('YYYY-MM-DD'),
-          collectionAmount: accountDetails.dueAmount,
-          collectedAmount: parseFloat(collectionAmount),
-          paymentMode
-        };
+      const queueItem = {
+        id: `col_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        loanAccountId: accountDetails.id,
+        accountNo: accountDetails.accountNo,
+        customerName: accountDetails.customerName,
+        lineNumber: lineNo,
+        date: collectionDate.format('YYYY-MM-DD'),
+        collectionAmount: accountDetails.dueAmount,
+        collectedAmount: parseFloat(collectionAmount),
+        paymentMode
+      };
 
-        await saveCollection(payload).unwrap();
+      dispatch(addCollectionToQueue(queueItem));
+      toast.success('Collection entry added to background queue.');
 
-        // Refresh current day collections
-        triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
-
-        toast.success('Collection entry saved successfully!');
-
-        // Auto-advance to next account in custom collection order
-        if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {
-          const nextAccount = activeAccounts[currentIdx + 1];
-          setAccountNoSuffix(nextAccount.accountNumber);
-          lastSearchedRef.current = '';
-          loadAccount(nextAccount.accountNumber, true);
-          setTimeout(() => {
-            accountInputRef.current?.focus();
-            accountInputRef.current?.select();
-          }, 50);
-        } else {
-          // Reset and refocus for next account entry
-          setAccountNoSuffix('');
-          setAccountDetails(null);
-          setCollectionAmount('');
-          setCollectedAmount('0.00');
-          lastSearchedRef.current = '';
-          setTimeout(() => {
-            accountInputRef.current?.focus();
-          }, 50);
-        }
-      } catch (err) {
-        toast.error(err?.data?.message || 'Failed to save collection.');
+      // Auto-advance to next account in custom collection order
+      if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {
+        const nextAccount = activeAccounts[currentIdx + 1];
+        setAccountNoSuffix(nextAccount.accountNumber);
+        lastSearchedRef.current = '';
+        loadAccount(nextAccount.accountNumber, true);
+        setTimeout(() => {
+          accountInputRef.current?.focus();
+          accountInputRef.current?.select();
+        }, 50);
+      } else {
+        // Reset and refocus for next account entry
+        setAccountNoSuffix('');
+        setAccountDetails(null);
+        setCollectionAmount('');
+        setCollectedAmount('0.00');
+        lastSearchedRef.current = '';
+        setTimeout(() => {
+          accountInputRef.current?.focus();
+        }, 50);
       }
     };
 
@@ -847,6 +1071,9 @@ export default function CollectionEntry() {
                             triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
                           }
                         }}
+                        queue={queue.filter(item => item.lineNumber === lineNo && item.date === (collectionDate ? collectionDate.format('YYYY-MM-DD') : ''))}
+                        onReuploadSingle={handleReuploadSingle}
+                        onReuploadAll={handleReuploadAll}
                       />
                     </div>
                   </div>
@@ -884,6 +1111,9 @@ export default function CollectionEntry() {
             triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
           }
         }}
+        queue={queue.filter(item => item.lineNumber === lineNo && item.date === (collectionDate ? collectionDate.format('YYYY-MM-DD') : ''))}
+        onReuploadSingle={handleReuploadSingle}
+        onReuploadAll={handleReuploadAll}
       />
 
       {/* ─────────────────────────────── COLLECTION CONFIRM MODAL ─────────────────────────────── */}

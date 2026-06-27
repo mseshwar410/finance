@@ -1,13 +1,18 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { apiSlice } from '~services/apiSlice';
 import { pincodeApi } from '~services/pincodeApi';
+import { persistStore, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER } from 'redux-persist';
+import rootReducer from './rootReducer';
 
 export const store = configureStore({
-  reducer: {
-    [apiSlice.reducerPath]: apiSlice.reducer,
-    [pincodeApi.reducerPath]: pincodeApi.reducer,
-  },
+  reducer: rootReducer,
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(apiSlice.middleware, pincodeApi.middleware),
+    getDefaultMiddleware({
+      serializableCheck: {
+        ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+      },
+    }).concat(apiSlice.middleware, pincodeApi.middleware),
   devTools: import.meta.env.DEV,
 });
+
+export const persistor = persistStore(store);

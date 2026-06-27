@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect } from "react";
 import { store } from "~store";
 import { apiSlice } from "~services/apiSlice";
 import { pincodeApi } from "~services/pincodeApi";
+import { clearCollectionData } from "~store/slices/collectionSlice";
 
 const AuthContext = createContext();
 
@@ -32,11 +33,13 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("user");
     localStorage.removeItem("originalTokens");
     localStorage.removeItem("originalUser");
+    localStorage.removeItem("redux_collections");
     setTokens(null);
     setUser(null);
     setIsImpersonating(false);
     store.dispatch(apiSlice.util.resetApiState());
     store.dispatch(pincodeApi.util.resetApiState());
+    store.dispatch(clearCollectionData());
   };
 
   const refreshAccessToken = async () => {

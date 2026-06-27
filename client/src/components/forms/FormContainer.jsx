@@ -17,9 +17,9 @@ const FormContainer = ({
     defaultValues
   });
 
-  const handleSubmit = methods.handleSubmit((data) => {
+  const handleSubmit = methods.handleSubmit(async (data) => {
     if (onSubmit) {
-      onSubmit(data, methods);
+      await onSubmit(data, methods);
     }
   });
 
