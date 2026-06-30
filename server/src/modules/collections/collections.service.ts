@@ -116,10 +116,12 @@ export class CollectionsService {
             for (const c of collections) {
                 runningTotalPaid += c.collectedAmount;
                 const balanceAmount = totalLoan - runningTotalPaid;
-                await tx.collection.update({
-                    where: { id: c.id },
-                    data: { balanceAmount }
-                });
+                if (c.balanceAmount !== balanceAmount) {
+                    await tx.collection.update({
+                        where: { id: c.id },
+                        data: { balanceAmount }
+                    });
+                }
             }
 
             // Update parent LoanAccount's cached paidAmount and balanceAmount
@@ -132,6 +134,9 @@ export class CollectionsService {
             });
 
             return col;
+        }, {
+            maxWait: 5000,
+            timeout: 10000
         });
 
         // Fetch all collections to return updated summary
@@ -339,10 +344,12 @@ export class CollectionsService {
                 for (const c of allCollections) {
                     runningTotalPaid += c.collectedAmount;
                     const balanceAmount = totalLoan - runningTotalPaid;
-                    await tx.collection.update({
-                        where: { id: c.id },
-                        data: { balanceAmount }
-                    });
+                    if (c.balanceAmount !== balanceAmount) {
+                        await tx.collection.update({
+                            where: { id: c.id },
+                            data: { balanceAmount }
+                        });
+                    }
                 }
 
                 await tx.loanAccount.update({
@@ -355,6 +362,9 @@ export class CollectionsService {
             }
 
             return upsertedCollections;
+        }, {
+            maxWait: 15000,
+            timeout: 30000
         });
 
         return {
