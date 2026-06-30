@@ -110,6 +110,7 @@ export default function CollectionEntry() {
   const queue = useSelector((state) => state.collection.queue);
   const lineCustomerEntryData = useSelector((state) => state.collection.lineCustomerEntryData);
   const syncingIdsRef = useRef(new Set());
+  const isSyncingRef = useRef(false);
 
   // ── custom collection order query ──
   const { data: activeOrderData } = useGetCollectionOrderQuery(
@@ -280,6 +281,8 @@ export default function CollectionEntry() {
 
   // Background Sync Worker
   useEffect(() => {
+    if (isSyncingRef.current) return;
+
     const pendingItems = queue.filter(item => item.status === 'pending' && !syncingIdsRef.current.has(item.id));
     if (pendingItems.length === 0) return;
 
@@ -291,6 +294,7 @@ export default function CollectionEntry() {
     }
 
     const processSync = async () => {
+      isSyncingRef.current = true;
       pendingItems.forEach(item => syncingIdsRef.current.add(item.id));
       try {
         const payload = pendingItems.map(item => ({
@@ -322,6 +326,7 @@ export default function CollectionEntry() {
         });
       } finally {
         pendingItems.forEach(item => syncingIdsRef.current.delete(item.id));
+        isSyncingRef.current = false;
       }
     };
 
