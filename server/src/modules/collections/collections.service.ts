@@ -266,111 +266,167 @@ export class CollectionsService {
 
     async upsertBulkCollections(clientId: number, collections: SaveCollectionDto[], superAdminId?: number) {
         if (collections.length === 0) {
-            return { success: true, count: 0 };
+            return { success: true, count: 0, collections: [] };
         }
 
-        const results = await this.prisma.$transaction(async tx => {
-            const affectedLoanAccountIds = new Set<number>();
-            const upsertedCollections = [];
+        const accountIds = Array.from(new Set(collections.map(c => c.loanAccountId)));
 
-            for (const data of collections) {
-                const parsedDate = this.normalizeDate(data.collectionDate);
-
-                const loanAccount = await tx.loanAccount.findFirst({
-                    where: {
-                        id: data.loanAccountId,
-                        clientId
-                    }
-                });
-
-                if (!loanAccount) {
-                    throw new BadRequestException(`Loan account ID ${data.loanAccountId} not found`);
-                }
-
-                affectedLoanAccountIds.add(data.loanAccountId);
-
-                const existing = await tx.collection.findUnique({
-                    where: {
-                        clientId_loanAccountId_collectionDate: {
-                            clientId,
-                            loanAccountId: data.loanAccountId,
-                            collectionDate: parsedDate
-                        }
-                    }
-                });
-
-                let col;
-                if (existing) {
-                    col = await tx.collection.update({
-                        where: { id: existing.id },
-                        data: {
-                            collectionAmount: data.collectionAmount,
-                            collectedAmount: data.collectedAmount,
-                            paymentMode: data.paymentMode || 'CASH',
-                            updatedBy: superAdminId ?? null
-                        }
-                    });
-                } else {
-                    col = await tx.collection.create({
-                        data: {
-                            clientId,
-                            loanAccountId: data.loanAccountId,
-                            collectionDate: parsedDate,
-                            collectionAmount: data.collectionAmount,
-                            collectedAmount: data.collectedAmount,
-                            paymentMode: data.paymentMode || 'CASH',
-                            createdBy: superAdminId ?? null,
-                            updatedBy: superAdminId ?? null
-                        }
-                    });
-                }
-                upsertedCollections.push(col);
-            }
-
-            for (const loanAccountId of affectedLoanAccountIds) {
-                const loanAccount = await tx.loanAccount.findUnique({
-                    where: { id: loanAccountId }
-                });
-
-                if (!loanAccount) continue;
-
-                const allCollections = await tx.collection.findMany({
-                    where: { loanAccountId },
-                    orderBy: [{ collectionDate: 'asc' }, { id: 'asc' }]
-                });
-
-                let runningTotalPaid = 0;
-                const totalLoan = loanAccount.loanAmount + loanAccount.interestAmount;
-                for (const c of allCollections) {
-                    runningTotalPaid += c.collectedAmount;
-                    const balanceAmount = totalLoan - runningTotalPaid;
-                    if (c.balanceAmount !== balanceAmount) {
-                        await tx.collection.update({
-                            where: { id: c.id },
-                            data: { balanceAmount }
-                        });
-                    }
-                }
-
-                await tx.loanAccount.update({
-                    where: { id: loanAccountId },
-                    data: {
-                        paidAmount: runningTotalPaid,
-                        balanceAmount: totalLoan - runningTotalPaid
-                    }
-                });
-            }
-
-            return upsertedCollections;
-        }, {
-            maxWait: 15000,
-            timeout: 30000
+        // 1. Fetch all relevant loan accounts
+        const loanAccounts = await this.prisma.loanAccount.findMany({
+            where: { id: { in: accountIds }, clientId }
         });
+        const loanAccountMap = new Map(loanAccounts.map(a => [a.id, a]));
+
+        // Check if all requested accounts exist
+        for (const id of accountIds) {
+            if (!loanAccountMap.has(id)) {
+                throw new BadRequestException(`Loan account ID ${id} not found`);
+            }
+        }
+
+        // 2. Fetch all existing collections for these accounts
+        const allCollections = await this.prisma.collection.findMany({
+            where: { loanAccountId: { in: accountIds }, clientId },
+            orderBy: [{ collectionDate: 'asc' }, { id: 'asc' }]
+        });
+
+        // Group existing collections by loanAccountId
+        const collectionsByAccount = new Map<number, any[]>();
+        for (const id of accountIds) {
+            collectionsByAccount.set(id, []);
+        }
+        for (const c of allCollections) {
+            collectionsByAccount.get(c.loanAccountId)?.push(c);
+        }
+
+        const operations: any[] = [];
+        let tempIdCounter = -1;
+
+        // 3. Process each input collection in-memory
+        for (const input of collections) {
+            const parsedDate = this.normalizeDate(input.collectionDate);
+            const accountCols = collectionsByAccount.get(input.loanAccountId) || [];
+
+            // Find if there's an existing collection for this date
+            const existingIndex = accountCols.findIndex(c => 
+                new Date(c.collectionDate).getTime() === parsedDate.getTime()
+            );
+
+            if (existingIndex !== -1) {
+                // Update in-memory
+                const existing = accountCols[existingIndex];
+                existing.collectionAmount = input.collectionAmount;
+                existing.collectedAmount = input.collectedAmount;
+                existing.paymentMode = input.paymentMode || 'CASH';
+                existing.updatedBy = superAdminId ?? null;
+            } else {
+                // Create a temporary object in-memory
+                const newCol = {
+                    id: tempIdCounter--,
+                    loanAccountId: input.loanAccountId,
+                    collectionDate: parsedDate,
+                    collectionAmount: input.collectionAmount,
+                    collectedAmount: input.collectedAmount,
+                    paymentMode: input.paymentMode || 'CASH',
+                    createdBy: superAdminId ?? null,
+                    updatedBy: superAdminId ?? null,
+                    balanceAmount: 0 // Will be calculated below
+                };
+                accountCols.push(newCol);
+            }
+        }
+
+        // 4. Sort and Recalculate running balance for each affected loanAccountId
+        for (const loanAccountId of accountIds) {
+            const loanAccount = loanAccountMap.get(loanAccountId)!;
+            const accountCols = collectionsByAccount.get(loanAccountId) || [];
+
+            // Sort collections: by date asc, then by id asc (new items with negative temp IDs will be placed in their order of insertion at the end of the same day)
+            accountCols.sort((a, b) => {
+                const diff = new Date(a.collectionDate).getTime() - new Date(b.collectionDate).getTime();
+                if (diff !== 0) return diff;
+                return a.id - b.id;
+            });
+
+            let runningTotalPaid = 0;
+            const totalLoan = loanAccount.loanAmount + loanAccount.interestAmount;
+
+            for (const c of accountCols) {
+                runningTotalPaid += c.collectedAmount;
+                const balanceAmount = totalLoan - runningTotalPaid;
+
+                if (c.id > 0) {
+                    // Existing collection: check if balanceAmount changed
+                    if (c.balanceAmount !== balanceAmount) {
+                        operations.push(this.prisma.collection.update({
+                            where: { id: c.id },
+                            data: {
+                                collectionAmount: c.collectionAmount,
+                                collectedAmount: c.collectedAmount,
+                                paymentMode: c.paymentMode,
+                                balanceAmount,
+                                updatedBy: superAdminId ?? null
+                            }
+                        }));
+                    } else {
+                        // If collection was modified but running balance didn't change (e.g. only paymentMode changed)
+                        const matchingInput = collections.find(inp => 
+                            inp.loanAccountId === loanAccountId && 
+                            this.normalizeDate(inp.collectionDate).getTime() === new Date(c.collectionDate).getTime()
+                        );
+                        if (matchingInput) {
+                            operations.push(this.prisma.collection.update({
+                                where: { id: c.id },
+                                data: {
+                                    collectionAmount: c.collectionAmount,
+                                    collectedAmount: c.collectedAmount,
+                                    paymentMode: c.paymentMode,
+                                    updatedBy: superAdminId ?? null
+                                }
+                            }));
+                        }
+                    }
+                } else {
+                    // New collection: queue it for creation with computed balanceAmount
+                    c.balanceAmount = balanceAmount;
+                    operations.push(this.prisma.collection.create({
+                        data: {
+                            clientId,
+                            loanAccountId: c.loanAccountId,
+                            collectionDate: c.collectionDate,
+                            collectionAmount: c.collectionAmount,
+                            collectedAmount: c.collectedAmount,
+                            paymentMode: c.paymentMode,
+                            balanceAmount: c.balanceAmount,
+                            createdBy: c.createdBy,
+                            updatedBy: c.updatedBy
+                        }
+                    }));
+                }
+            }
+
+            // Queue parent LoanAccount update
+            operations.push(this.prisma.loanAccount.update({
+                where: { id: loanAccountId },
+                data: {
+                    paidAmount: runningTotalPaid,
+                    balanceAmount: totalLoan - runningTotalPaid
+                }
+            }));
+        }
+
+        // 5. Execute all operations in a single database transaction batch
+        const transactionResults = await this.prisma.$transaction(operations);
+
+        // Extract and filter the returned collection records
+        const upsertedCollections = transactionResults.filter(res => 
+            res && typeof res === 'object' && 'collectionDate' in res
+        );
 
         return {
             success: true,
-            count: results.length,
-            collections: results
+            count: upsertedCollections.length,
+            collections: upsertedCollections
         };
     }
 }
