@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { User, Settings, LogOut, ChevronDown, Bell, Sun, Moon, Languages } from "lucide-react";
+import { User, Settings, LogOut, ChevronDown, Bell, Sun, Moon, Languages, Home } from "lucide-react";
 
 export default function Topbar() {
   const { user, logout, isImpersonating, exitImpersonation } = useAuth();
@@ -85,6 +85,18 @@ export default function Topbar() {
 
         {/* Right Section - Actions & User Menu */}
         <div className="flex items-center gap-2">
+          {/* Home Button */}
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              isDarkMode ? 'hover:bg-gray-800 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
+            }`}
+            title="Dashboard"
+          >
+            <Home className="w-5 h-5" />
+          </button>
+
           {/* Action buttons - Hidden on mobile */}
           <div className="hidden md:flex items-center gap-2">
             {/* Notifications */}

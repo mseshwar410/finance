@@ -2,6 +2,12 @@ import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
+dayjs.extend(customParseFormat);
+
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import {
   Search,
   Lock,
@@ -27,9 +33,8 @@ function SummaryRow({ label, value, highlight = false, alert = false }) {
   return (
     <div className="flex items-center justify-between py-2.5 border-b border-slate-100 last:border-0">
       <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</span>
-      <span className={`font-bold text-sm ${
-        alert ? 'text-rose-600' : highlight ? 'text-emerald-600' : 'text-slate-800'
-      }`}>
+      <span className={`font-bold text-sm ${alert ? 'text-rose-600' : highlight ? 'text-emerald-600' : 'text-slate-800'
+        }`}>
         {value}
       </span>
     </div>
@@ -47,6 +52,7 @@ export default function AccountClose() {
   const [errors, setErrors] = useState({});
   const [adjType, setAdjType] = useState('discount');
   const [adjAmount, setAdjAmount] = useState('');
+  const [closeDate, setCloseDate] = useState(dayjs().format('DD-MM-YYYY'));
 
   // ── Confirmation Modal State ──
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -58,6 +64,7 @@ export default function AccountClose() {
     setErrors({});
     setAdjType('discount');
     setAdjAmount('');
+    setCloseDate(dayjs().format('DD-MM-YYYY'));
   };
 
   const handleSearch = useCallback(async () => {
@@ -105,7 +112,8 @@ export default function AccountClose() {
   const handleConfirmClose = async () => {
     setIsConfirmOpen(false);
     try {
-      const payload = { id: accountDetails.id };
+      const formattedDate = dayjs(closeDate, 'DD-MM-YYYY').format('YYYY-MM-DD');
+      const payload = { id: accountDetails.id, closedDate: formattedDate };
       if (adjAmountNum > 0) {
         if (adjType === 'discount') {
           payload.discount = adjAmountNum;
@@ -122,6 +130,7 @@ export default function AccountClose() {
       setErrors({});
       setAdjType('discount');
       setAdjAmount('');
+      setCloseDate(dayjs().format('DD-MM-YYYY'));
     } catch (err) {
       toast.error(err?.data?.message || 'Failed to close account.');
     }
@@ -140,13 +149,14 @@ export default function AccountClose() {
     ? Math.max(0, balanceVal - adjAmountNum)
     : balanceVal + adjAmountNum;
 
-  const openDateStr = accountDetails?.openDate ? dayjs(accountDetails.openDate).format('DD/MM/YYYY') : '—';
+  const openDateStr = accountDetails?.openDate ? dayjs(accountDetails.openDate).format('DD-MM-YYYY') : '—';
   const closeDateStr = accountDetails?.openDate
-    ? dayjs(accountDetails.openDate).add(accountDetails.noOfDue, 'day').format('DD/MM/YYYY')
+    ? dayjs(accountDetails.openDate).add(accountDetails.noOfDue, 'day').format('DD-MM-YYYY')
     : '—';
 
   return (
-    <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 min-h-screen">
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 min-h-screen">
       <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {/* Header banner */}
         <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100 bg-slate-50">
@@ -198,10 +208,9 @@ export default function AccountClose() {
                     setAccountDetails(null);
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                  className={`w-full px-4 py-3 pr-12 rounded-xl border text-slate-800 text-sm outline-none focus:ring-2 focus:border-transparent ${
-                    !lineNo ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed select-none' :
+                  className={`w-full px-4 py-3 pr-12 rounded-xl border text-slate-800 text-sm outline-none focus:ring-2 focus:border-transparent ${!lineNo ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed select-none' :
                     errors.accountNo ? 'border-red-300 bg-red-50 focus:ring-red-400' : 'border-slate-300 bg-white focus:ring-blue-500'
-                  }`}
+                    }`}
                 />
                 <button
                   type="button"
@@ -257,13 +266,56 @@ export default function AccountClose() {
                 <SummaryRow label="Balance Amount" value={`₹${fmt(balanceVal)}`} alert={balanceVal > 0} />
               </div>
 
-              {/* Adjustment Details (Optional) */}
+              {/* Closure Settings */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <span>Adjustment Details</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-200/50 text-slate-600 border border-slate-300/30">Optional</span>
+                  <span>Closure Settings</span>
                 </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {/* Close Date */}
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Close Date</label>
+                    <DatePicker
+                      value={closeDate ? dayjs(closeDate, 'DD-MM-YYYY') : null}
+                      format="DD/MM/YYYY"
+                      onChange={(v) => {
+                        setCloseDate(v ? v.format('DD-MM-YYYY') : '');
+                      }}
+                      slotProps={{
+                        textField: {
+                          size: 'small',
+                          fullWidth: true,
+                          sx: {
+                            '& .MuiOutlinedInput-root': {
+                              borderRadius: '8px',
+                              height: '38px',
+                              backgroundColor: 'white',
+                              fontFamily: 'inherit',
+                              fontSize: '0.8125rem',
+                              '& fieldset': {
+                                borderColor: '#cbd5e1',
+                              },
+                              '&:hover fieldset': {
+                                borderColor: '#3b82f6',
+                              },
+                              '&.Mui-focused fieldset': {
+                                borderColor: '#3b82f6',
+                                borderWidth: '1px',
+                              },
+                            },
+                            '& .MuiInputBase-input': {
+                              padding: '8px 12px',
+                              color: '#1e293b',
+                              fontWeight: 600,
+                              fontFamily: 'inherit',
+                            },
+                          },
+                        },
+                      }}
+                    />
+                  </div>
+
+                  {/* Adjustment Type */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Adjustment Type</label>
                     <select
@@ -278,8 +330,10 @@ export default function AccountClose() {
                       <option value="penalty">Penalty (Addition)</option>
                     </select>
                   </div>
+
+                  {/* Adjustment Amount */}
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Amount</label>
+                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Adjustment Amount</label>
                     <input
                       type="text"
                       value={adjAmount}
@@ -353,7 +407,7 @@ export default function AccountClose() {
             {/* Modal Body */}
             <div className="p-6 space-y-4">
               <p className="text-sm text-slate-600 leading-relaxed">
-                Are you sure you want to close account <strong className="text-slate-800">{accountDetails?.accountNo}</strong>?
+                Are you sure you want to close account <strong className="text-slate-800">{accountDetails?.accountNo}</strong> on <strong className="text-slate-800">{closeDate}</strong>?
               </p>
 
               {balanceVal > 0 ? (
@@ -400,5 +454,6 @@ export default function AccountClose() {
         </div>
       )}
     </div>
+    </LocalizationProvider>
   );
 }

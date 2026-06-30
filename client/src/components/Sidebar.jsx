@@ -38,7 +38,6 @@ export default function Sidebar({ isMobile = false, onToggle }) {
   };
 
   const employeeMenu = [
-    { label: "Dashboard", link: "/" },
     { label: "Collection Entry", link: "/collection/entry" },
     { label: "Account Details", link: "/account/details" },
     { label: "My Profile", link: "/users/add" },

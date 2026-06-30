@@ -180,7 +180,7 @@ export class AccountsController {
     @Patch(':id/close')
     async closeAccount(
         @Param('id') id: string,
-        @Body() body: { discount?: number; penalty?: number },
+        @Body() body: { discount?: number; penalty?: number; closedDate?: string },
         @Request() req: RequestX
     ) {
         const user = req.user as any;
@@ -196,7 +196,8 @@ export class AccountsController {
             Number.parseInt(id, 10),
             Number.parseInt(superAdminId),
             body.discount,
-            body.penalty
+            body.penalty,
+            body.closedDate
         );
     }
 

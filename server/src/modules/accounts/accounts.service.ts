@@ -313,7 +313,8 @@ export class AccountsService {
         accountId: number,
         superAdminId?: number,
         discount?: number,
-        penalty?: number
+        penalty?: number,
+        customClosedDate?: string
     ) {
         const account = await this.prisma.loanAccount.findFirst({
             where: {
@@ -327,7 +328,9 @@ export class AccountsService {
             throw new NotFoundException('Active account not found.');
         }
 
-        const closedDate = toISTMidnightUTC(new Date());
+        const closedDate = customClosedDate
+            ? toISTMidnightUTC(new Date(customClosedDate))
+            : toISTMidnightUTC(new Date());
         const d1 = new Date(account.openDate);
         const d2 = closedDate;
         const diffTime = d2.getTime() - d1.getTime();
