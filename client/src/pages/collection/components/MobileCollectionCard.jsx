@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Phone, Calendar, Wallet, CreditCard, Clock, CheckCircle2, User, Activity, Search, Hash, Check } from 'lucide-react';
+import { Phone, Calendar, Wallet, CreditCard, Clock, CheckCircle2, User, Activity, Search, Hash, Check, ChevronDown } from 'lucide-react';
 
 import dayjs from 'dayjs';
 import { MobileCollectionCardSkeleton } from './SkeletonLoader';
@@ -11,43 +11,8 @@ const getDuration = (noOfDays) => {
   return `${d}D|${Math.floor(d / 7)}W|${Math.floor(d / 30)}M`;
 };
 
-// ── Progress bar ──
-function ProgressBar({ value, max, color = 'violet' }) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
-  const colors = {
-    violet: 'from-violet-500 to-purple-500',
-    emerald: 'from-emerald-400 to-teal-400',
-    rose: 'from-rose-400 to-pink-500',
-  };
-  return (
-    <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
-      <div
-        className={`h-1.5 bg-gradient-to-r ${colors[color]} rounded-full transition-all duration-500`}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
 
-// ── Info row ──
-function InfoRow({ icon: Icon, label, value, valueClass = '', onClick }) {
-  return (
-    <div
-      className={`flex items-start gap-3 py-2.5 border-b border-slate-100/70 last:border-0 ${onClick ? 'cursor-pointer group' : ''}`}
-      onClick={onClick}
-    >
-      <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-        <Icon size={13} className="text-slate-500" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</p>
-        <p className={`text-sm font-semibold text-slate-800 mt-0.5 leading-snug break-words ${valueClass} ${onClick ? 'group-hover:text-violet-700 transition-colors' : ''}`}>
-          {value || '—'}
-        </p>
-      </div>
-    </div>
-  );
-}
+
 
 // ── Main component ──
 export default function MobileCollectionCard({
@@ -59,6 +24,8 @@ export default function MobileCollectionCard({
   paymentMode,
   onPaymentModeChange,
   collectedAmount,
+  collectionDate,
+  onCollectionDateChange,
   onSave,
   onPrev,
   onNext,
@@ -79,6 +46,7 @@ export default function MobileCollectionCard({
 }) {
   const [animKey, setAnimKey] = useState(0);
   const [slideDir, setSlideDir] = useState(null);
+  const [isSettingsExpanded, setIsSettingsExpanded] = useState(false);
   const prevIdx = useRef(currentIdx);
 
   const today = dayjs();
@@ -163,22 +131,57 @@ export default function MobileCollectionCard({
 
       {/* ── Search bar ── */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-2 mb-2 space-y-1.5">
-        {/* Line select */}
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
-            <Hash size={13} className="text-slate-500" />
+        {/* Accordion Toggle Header */}
+        <button
+          type="button"
+          onClick={() => setIsSettingsExpanded(!isSettingsExpanded)}
+          className="w-full flex items-center justify-between px-2 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors text-xs font-semibold text-slate-600 cursor-pointer"
+        >
+          <div className="flex items-center gap-2">
+            <Calendar size={13} className="text-slate-500" />
+            <span>
+              {lineNo ? `Line: ${lineOptions.find(o => o.value === lineNo)?.label || lineNo}` : 'No Line selected'}
+              {collectionDate ? ` | Date: ${collectionDate.format('DD/MM/YYYY')}` : ''}
+            </span>
           </div>
-          <select
-            value={lineNo}
-            onChange={onLineChange}
-            className="flex-1 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 focus:border-violet-400 transition-all"
-          >
-            <option value="">Select Line</option>
-            {lineOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        </div>
+          <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${isSettingsExpanded ? 'rotate-180' : ''}`} />
+        </button>
+
+        {/* Collapsible content */}
+        {isSettingsExpanded && (
+          <div className="space-y-1.5 pt-1.5 border-t border-slate-100 animate-in slide-in-from-top duration-200">
+            {/* Line select */}
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
+                <Hash size={13} className="text-slate-500" />
+              </div>
+              <select
+                value={lineNo}
+                onChange={onLineChange}
+                className="flex-1 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 focus:border-violet-400 transition-all"
+              >
+                <option value="">Select Line</option>
+                {lineOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Collection Date select */}
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
+                <Calendar size={13} className="text-slate-500" />
+              </div>
+              <input
+                type="date"
+                disabled={isSearching}
+                value={collectionDate ? collectionDate.format('YYYY-MM-DD') : ''}
+                onChange={(e) => onCollectionDateChange?.(e.target.value ? dayjs(e.target.value) : null)}
+                className="flex-1 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 focus:border-violet-400 transition-all"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Account no + search */}
         <div className="flex items-center gap-2">
