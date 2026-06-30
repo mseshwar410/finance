@@ -657,7 +657,7 @@ export default function CollectionEntry() {
                   <ReceiptText size={16} />
                 </div>
                 <div>
-                  <h1 className="text-sm font-bold text-slate-800"> v1</h1>
+                  <h1 className="text-sm font-bold text-slate-800">Collection Entry v1</h1>
                   <p className="text-slate-400 text-xs">Search account to load loan details</p>
                 </div>
               </div>
