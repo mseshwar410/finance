@@ -290,6 +290,14 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['LoanAccount'],
     }),
+    saveBulkCollectionEntries: builder.mutation({
+      query: (body) => ({
+        url: '/collections/bulk',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['LoanAccount'],
+    }),
     closeLoanAccount: builder.mutation({
       query: ({ id, ...body }) => ({
         url: `/accounts/${id}/close`,
@@ -490,6 +498,7 @@ export const {
   useGetCollectionsByDateQuery,
   useLazyGetCollectionsByDateQuery,
   useSaveCollectionEntryMutation,
+  useSaveBulkCollectionEntriesMutation,
   useCloseLoanAccountMutation,
   useSearchAccountDetailsQuery,
   useLazySearchAccountDetailsQuery,

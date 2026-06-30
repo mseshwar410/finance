@@ -25,15 +25,7 @@ import {
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setLineCollections, setLineOrder, setLineCustomerEntryData, setBulkLineCustomerEntryData, addCollectionToQueue, updateQueueStatus, removeQueueItem } from '~store/slices/collectionSlice';
-import {
-  useLazySearchAccountByNumberQuery,
-  useGetLinesQuery,
-  useLazyGetAccountCollectionsHistoryQuery,
-  useLazyGetCollectionsByDateQuery,
-  useSaveCollectionEntryMutation,
-  useGetCollectionOrderQuery,
-  useLazyGetAccountsQuery
-} from '~services/apiSlice';
+import { useLazySearchAccountByNumberQuery, useGetLinesQuery, useLazyGetAccountCollectionsHistoryQuery, useLazyGetCollectionsByDateQuery, useSaveBulkCollectionEntriesMutation, useGetCollectionOrderQuery, useLazyGetAccountsQuery } from '~services/apiSlice';
 
 // Modular child components
 import { FieldWrapper, inputClass, datePickerSx } from './components/Shared';
@@ -108,7 +100,8 @@ export default function CollectionEntry() {
       : [];
 
   const [triggerCurCol, { data: curColData, isFetching: isFetchingCurCol }] = useLazyGetCollectionsByDateQuery();
-  const [saveCollection, { isLoading: isSaving }] = useSaveCollectionEntryMutation();
+  const [saveBulkCollection] = useSaveBulkCollectionEntriesMutation();
+  const isSaving = false;
   const [triggerGetAccounts] = useLazyGetAccountsQuery();
 
   const dispatch = useDispatch();
@@ -298,30 +291,46 @@ export default function CollectionEntry() {
     }
 
     const processSync = async () => {
-      for (const item of pendingItems) {
-        syncingIdsRef.current.add(item.id);
-        try {
-          const payload = {
-            loanAccountId: item.loanAccountId,
-            collectionDate: item.date,
-            collectionAmount: item.collectionAmount,
-            collectedAmount: item.collectedAmount,
-            paymentMode: item.paymentMode
-          };
-          await saveCollection(payload).unwrap();
+      pendingItems.forEach(item => syncingIdsRef.current.add(item.id));
+      try {
+        const payload = pendingItems.map(item => ({
+          loanAccountId: item.loanAccountId,
+          collectionDate: item.date,
+          collectionAmount: item.collectionAmount,
+          collectedAmount: item.collectedAmount,
+          paymentMode: item.paymentMode
+        }));
+        await saveBulkCollection(payload).unwrap();
+
+        pendingItems.forEach(item => {
           dispatch(updateQueueStatus({ id: item.id, status: 'success' }));
-          triggerCurCol({ date: item.date, lineNumber: item.lineNumber });
-        } catch (err) {
-          const errMsg = err?.data?.message || err?.message || 'Sync failed';
+        });
+
+        // Trigger curCol fetch for unique combinations of date/lineNumber
+        const uniqueKeys = new Set();
+        pendingItems.forEach(item => {
+          const key = `${item.date}_${item.lineNumber}`;
+          if (!uniqueKeys.has(key)) {
+            uniqueKeys.add(key);
+            triggerCurCol({ date: item.date, lineNumber: item.lineNumber });
+          }
+        });
+      } catch (err) {
+        const errMsg = err?.data?.message || err?.message || 'Sync failed';
+        pendingItems.forEach(item => {
           dispatch(updateQueueStatus({ id: item.id, status: 'failed', error: errMsg }));
-        } finally {
-          syncingIdsRef.current.delete(item.id);
-        }
+        });
+      } finally {
+        pendingItems.forEach(item => syncingIdsRef.current.delete(item.id));
       }
     };
 
-    processSync();
-  }, [queue, saveCollection, triggerCurCol, dispatch]);
+    const timer = setTimeout(() => {
+      processSync();
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [queue, saveBulkCollection, triggerCurCol, dispatch]);
 
   // Clean up successful queue items once they appear in the server-loaded collection list
   useEffect(() => {
@@ -648,7 +657,7 @@ export default function CollectionEntry() {
                   <ReceiptText size={16} />
                 </div>
                 <div>
-                  <h1 className="text-sm font-bold text-slate-800">Collection Entry</h1>
+                  <h1 className="text-sm font-bold text-slate-800"> v1</h1>
                   <p className="text-slate-400 text-xs">Search account to load loan details</p>
                 </div>
               </div>

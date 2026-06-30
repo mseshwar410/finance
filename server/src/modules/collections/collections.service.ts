@@ -258,4 +258,109 @@ export class CollectionsService {
         });
         return this.prisma.$transaction(operations);
     }
+
+    async upsertBulkCollections(clientId: number, collections: SaveCollectionDto[], superAdminId?: number) {
+        if (collections.length === 0) {
+            return { success: true, count: 0 };
+        }
+
+        const results = await this.prisma.$transaction(async tx => {
+            const affectedLoanAccountIds = new Set<number>();
+            const upsertedCollections = [];
+
+            for (const data of collections) {
+                const parsedDate = this.normalizeDate(data.collectionDate);
+
+                const loanAccount = await tx.loanAccount.findFirst({
+                    where: {
+                        id: data.loanAccountId,
+                        clientId
+                    }
+                });
+
+                if (!loanAccount) {
+                    throw new BadRequestException(`Loan account ID ${data.loanAccountId} not found`);
+                }
+
+                affectedLoanAccountIds.add(data.loanAccountId);
+
+                const existing = await tx.collection.findUnique({
+                    where: {
+                        clientId_loanAccountId_collectionDate: {
+                            clientId,
+                            loanAccountId: data.loanAccountId,
+                            collectionDate: parsedDate
+                        }
+                    }
+                });
+
+                let col;
+                if (existing) {
+                    col = await tx.collection.update({
+                        where: { id: existing.id },
+                        data: {
+                            collectionAmount: data.collectionAmount,
+                            collectedAmount: data.collectedAmount,
+                            paymentMode: data.paymentMode || 'CASH',
+                            updatedBy: superAdminId ?? null
+                        }
+                    });
+                } else {
+                    col = await tx.collection.create({
+                        data: {
+                            clientId,
+                            loanAccountId: data.loanAccountId,
+                            collectionDate: parsedDate,
+                            collectionAmount: data.collectionAmount,
+                            collectedAmount: data.collectedAmount,
+                            paymentMode: data.paymentMode || 'CASH',
+                            createdBy: superAdminId ?? null,
+                            updatedBy: superAdminId ?? null
+                        }
+                    });
+                }
+                upsertedCollections.push(col);
+            }
+
+            for (const loanAccountId of affectedLoanAccountIds) {
+                const loanAccount = await tx.loanAccount.findUnique({
+                    where: { id: loanAccountId }
+                });
+
+                if (!loanAccount) continue;
+
+                const allCollections = await tx.collection.findMany({
+                    where: { loanAccountId },
+                    orderBy: [{ collectionDate: 'asc' }, { id: 'asc' }]
+                });
+
+                let runningTotalPaid = 0;
+                const totalLoan = loanAccount.loanAmount + loanAccount.interestAmount;
+                for (const c of allCollections) {
+                    runningTotalPaid += c.collectedAmount;
+                    const balanceAmount = totalLoan - runningTotalPaid;
+                    await tx.collection.update({
+                        where: { id: c.id },
+                        data: { balanceAmount }
+                    });
+                }
+
+                await tx.loanAccount.update({
+                    where: { id: loanAccountId },
+                    data: {
+                        paidAmount: runningTotalPaid,
+                        balanceAmount: totalLoan - runningTotalPaid
+                    }
+                });
+            }
+
+            return upsertedCollections;
+        });
+
+        return {
+            success: true,
+            count: results.length,
+            collections: results
+        };
+    }
 }
