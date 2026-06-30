@@ -12,7 +12,7 @@ export const store = configureStore({
         ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
       },
     }).concat(apiSlice.middleware, pincodeApi.middleware),
-  devTools: import.meta.env.DEV,
+  devTools: true,
 });
 
 export const persistor = persistStore(store);
