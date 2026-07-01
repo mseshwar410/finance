@@ -5,6 +5,7 @@ import {
     Get,
     HttpCode,
     Param,
+    Patch,
     Post,
     Put,
     Request,
@@ -126,5 +127,17 @@ export class AddNewAddressController {
             }
             throw err;
         }
+    }
+
+    @Patch(':id/gps')
+    async updateGps(@Param('id') id: string, @Body() body: { address: string }, @Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        if (!body.address || typeof body.address !== 'string') {
+            throw new BadRequestException('Address string is required');
+        }
+
+        return await this.addNewAddressService.updateGps(id, body.address, Number.parseInt(superAdminId));
     }
 }

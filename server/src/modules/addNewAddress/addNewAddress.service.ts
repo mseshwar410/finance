@@ -188,4 +188,28 @@ export class AddNewAddressService {
             };
         });
     }
+
+    async updateGps(id: string, address: string, superAdminId?: number) {
+        const customer = await this.prisma.customer.findUnique({
+            where: { customerCode: id }
+        });
+
+        if (!customer) {
+            throw new NotFoundException('Customer record not found');
+        }
+
+        const updatedCustomer = await this.prisma.customer.update({
+            where: { id: customer.id },
+            data: {
+                address,
+                updatedBy: superAdminId ?? null
+            }
+        });
+
+        return {
+            id: updatedCustomer.customerCode,
+            address: updatedCustomer.address,
+            success: true
+        };
+    }
 }

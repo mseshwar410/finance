@@ -59,6 +59,7 @@ export default defineConfig({
   server: {
     host: true,       // Allow access from mobile
     port: 5173,       // Optional: default Vite port
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5050',

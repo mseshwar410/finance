@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Phone, Calendar, Wallet, CreditCard, Clock, CheckCircle2, User, Activity, Search, Hash, Check, ChevronDown } from 'lucide-react';
-
+import { Phone, Calendar, Wallet, CreditCard, Clock, CheckCircle2, User, Activity, Search, Hash, ChevronDown, X, ReceiptText, Banknote, MapPin } from 'lucide-react';
 import dayjs from 'dayjs';
+import { toast } from 'sonner';
+import { AddressMapPin } from '~/components/ui/AddressMapPin';
+import { extractGpsCoords, renderAddressWithGpsLink } from '~/utils/mapUtils';
+import { useUpdateAddressGpsMutation } from '~/services/apiSlice';
 import { MobileCollectionCardSkeleton } from './SkeletonLoader';
 
 // ── Duration helper ──
@@ -43,8 +46,344 @@ export default function MobileCollectionCard({
   onSearch,
   errors = {},
   accountInputRef,
+  onPayDetails,
+  onCurCol,
 }) {
   const [animKey, setAnimKey] = useState(0);
+  const [localQuery, setLocalQuery] = useState(accountNoSuffix !== undefined && accountNoSuffix !== null ? String(accountNoSuffix) : '');
+  const [isFocused, setIsFocused] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [pendingSearch, setPendingSearch] = useState(null);
+  const blurTimeoutRef = useRef(null);
+
+  const [isLocating, setIsLocating] = useState(false);
+  const [nearbyCustomers, setNearbyCustomers] = useState([]);
+  const nearbyDropdownRef = useRef(null);
+
+  const [updateAddressGps] = useUpdateAddressGpsMutation();
+  const [isUpdatingGps, setIsUpdatingGps] = useState(false);
+
+  const handleUpdateCustomerGps = () => {
+    const customerCode = accountDetails?.customerCode;
+    if (!customerCode) {
+      toast.error('No customer loaded.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      toast.error('Geolocation is not supported by your browser.');
+      return;
+    }
+
+    setIsUpdatingGps(true);
+    toast.info('Fetching current GPS coordinates...');
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        try {
+          let baseAddress = accountDetails.address || '';
+          baseAddress = baseAddress.replace(/\n?GPS:\s*\[?-?\d+\.\d+,\s*-?\d+\.\d+\]?/gi, '').trim();
+
+          const newAddress = `${baseAddress}\nGPS: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+
+          await updateAddressGps({ id: customerCode, address: newAddress }).unwrap();
+          toast.success('GPS coordinates added to customer address successfully!');
+
+          onSearch?.();
+        } catch (err) {
+          console.error('Error updating customer GPS:', err);
+          toast.error(err?.data?.message || err?.message || 'Failed to update customer GPS.');
+        } finally {
+          setIsUpdatingGps(false);
+        }
+      },
+      (error) => {
+        setIsUpdatingGps(false);
+        console.error('GPS error:', error);
+        toast.error('Failed to get current location. Please check your GPS settings.');
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 8000,
+        maximumAge: 0,
+      }
+    );
+  };
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (nearbyDropdownRef.current && !nearbyDropdownRef.current.contains(e.target)) {
+        const gpsButton = e.target.closest('[title="Search nearby active customers"]');
+        if (!gpsButton) {
+          setNearbyCustomers([]);
+        }
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, []);
+
+  const isNumeric = (str) => /^\d*$/.test(str);
+
+  const getHaversineDistance = (lat1, lon1, lat2, lon2) => {
+    const R = 6371000; // Radius of Earth in meters
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  };
+
+  const handleGpsSearch = () => {
+    if (!lineNo) {
+      toast.error('Please select a line first.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      toast.error('Geolocation is not supported by your browser.');
+      return;
+    }
+
+    setIsLocating(true);
+    setNearbyCustomers([]);
+
+    const options = {
+      enableHighAccuracy: true,
+      timeout: 2500, // Try for 2.5 seconds with high accuracy, then fallback
+      maximumAge: 5000, // Allow 5 seconds caching to speed up consecutive taps
+    };
+
+    const handleSuccess = (position) => {
+      const { latitude, longitude } = position.coords;
+      const matches = [];
+      (activeAccounts || []).forEach((acc) => {
+        if (acc.address) {
+          const coords = extractGpsCoords(acc.address);
+          if (coords) {
+            const distance = getHaversineDistance(
+              latitude,
+              longitude,
+              parseFloat(coords.lat),
+              parseFloat(coords.lng)
+            );
+            // Filter matches within 10 meters (matches user's updated threshold)
+            if (distance <= 100) {
+              matches.push({ ...acc, distance });
+            }
+          }
+        }
+      });
+
+      setIsLocating(false);
+
+      if (matches.length === 0) {
+        toast.info(`No active customers found within range of your location (Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}).`);
+        return;
+      }
+
+      matches.sort((a, b) => a.distance - b.distance);
+
+      if (matches.length === 1) {
+        handleSelectAccount(matches[0]);
+        toast.success(`Loaded nearest customer: ${matches[0].customerName} (${Math.round(matches[0].distance)}m away)`);
+      } else {
+        setNearbyCustomers(matches);
+        toast.success(`Found ${matches.length} customers nearby.`);
+      }
+    };
+
+    const handleError = (error) => {
+      // Fallback to low accuracy on timeout/failure
+      if (options.enableHighAccuracy) {
+        console.warn('High accuracy geolocation failed or timed out, retrying with low accuracy...', error);
+        options.enableHighAccuracy = false;
+        options.timeout = 10000; // Allow 10 seconds for low accuracy
+        navigator.geolocation.getCurrentPosition(handleSuccess, handleFinalError, options);
+      } else {
+        handleFinalError(error);
+      }
+    };
+
+    const handleFinalError = (error) => {
+      setIsLocating(false);
+      console.error('Geolocation final error:', error);
+      switch (error.code) {
+        case error.PERMISSION_DENIED:
+          toast.error('Location permission denied. Please allow location access.');
+          break;
+        case error.POSITION_UNAVAILABLE:
+          toast.error('Location information is unavailable.');
+          break;
+        case error.TIMEOUT:
+          toast.error('Location request timed out. Please check your GPS signal.');
+          break;
+        default:
+          toast.error('An unknown error occurred while getting location.');
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(handleSuccess, handleError, options);
+  };
+
+  const suggestions = React.useMemo(() => {
+    if (!lineNo || !activeAccounts) return [];
+    const query = String(localQuery || '').trim().toLowerCase();
+
+    return activeAccounts.filter(acc => {
+      const accNo = String(acc.accountNumber || '').toLowerCase();
+      const custName = String(acc.customerName || '').toLowerCase();
+      if (!query) return true;
+      return accNo.includes(query) || custName.includes(query);
+    });
+  }, [activeAccounts, localQuery, lineNo]);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setLocalQuery(accountNoSuffix !== undefined && accountNoSuffix !== null ? String(accountNoSuffix) : '');
+    }
+  }, [accountNoSuffix, isFocused]);
+
+  useEffect(() => {
+    if (pendingSearch !== null) {
+      const isTargetMatched = accountNoSuffix === pendingSearch ||
+        (accountNoSuffix === '' && !/^\d+$/.test(pendingSearch));
+
+      if (isTargetMatched) {
+        setPendingSearch(null);
+        onSearch?.();
+      }
+    }
+  }, [accountNoSuffix, pendingSearch, onSearch]);
+
+  useEffect(() => {
+    setFocusedIndex(-1);
+  }, [suggestions]);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+    };
+  }, []);
+
+  const handleClearInput = () => {
+    setLocalQuery('');
+    onAccountNoChange?.('');
+    setIsFocused(true);
+    setTimeout(() => {
+      accountInputRef.current?.focus();
+    }, 50);
+  };
+
+  const handleInputChange = (e) => {
+    const val = e.target.value;
+    setLocalQuery(val);
+    setNearbyCustomers([]);
+    if (isNumeric(val)) {
+      onAccountNoChange?.(val);
+    }
+  };
+
+  const handleInputFocus = () => {
+    if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+    setIsFocused(true);
+  };
+
+  const handleInputBlur = () => {
+    blurTimeoutRef.current = setTimeout(() => {
+      setIsFocused(false);
+      setPendingSearch((currPending) => {
+        if (currPending === null) {
+          setLocalQuery(accountNoSuffix || '');
+        }
+        return currPending;
+      });
+    }, 200);
+  };
+
+  const handleSelectAccount = (acc) => {
+    if (blurTimeoutRef.current) {
+      clearTimeout(blurTimeoutRef.current);
+      blurTimeoutRef.current = null;
+    }
+    const accNoStr = acc.accountNumber !== undefined && acc.accountNumber !== null ? String(acc.accountNumber) : '';
+    setLocalQuery(accNoStr);
+    setPendingSearch(accNoStr);
+    onAccountNoChange?.(accNoStr);
+    setIsFocused(false);
+    setNearbyCustomers([]);
+    accountInputRef.current?.blur();
+  };
+
+  const handleSearchClick = () => {
+    const queryStr = String(localQuery || '').trim().toLowerCase();
+    const exactMatch = suggestions.find(
+      s => String(s.accountNumber) === String(localQuery || '') || s.customerName.toLowerCase() === queryStr
+    );
+    if (exactMatch) {
+      handleSelectAccount(exactMatch);
+    } else if (suggestions.length === 1) {
+      handleSelectAccount(suggestions[0]);
+    } else {
+      const q = String(localQuery || '');
+      if (String(accountNoSuffix) === q) {
+        onSearch?.();
+      } else {
+        setPendingSearch(q);
+        onAccountNoChange?.(q);
+      }
+    }
+    setIsFocused(false);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (suggestions.length > 0) {
+        setIsFocused(true);
+        setFocusedIndex((prev) => (prev + 1) % suggestions.length);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (suggestions.length > 0) {
+        setIsFocused(true);
+        setFocusedIndex((prev) => (prev - 1 + suggestions.length) % suggestions.length);
+      }
+    } else if (e.key === 'Enter') {
+      if (isFocused && focusedIndex >= 0 && focusedIndex < suggestions.length) {
+        e.preventDefault();
+        handleSelectAccount(suggestions[focusedIndex]);
+      } else {
+        const queryStr = String(localQuery || '').trim().toLowerCase();
+        const exactMatch = suggestions.find(
+          s => String(s.accountNumber) === String(localQuery || '') || s.customerName.toLowerCase() === queryStr
+        );
+        if (exactMatch) {
+          e.preventDefault();
+          handleSelectAccount(exactMatch);
+        } else if (suggestions.length === 1) {
+          e.preventDefault();
+          handleSelectAccount(suggestions[0]);
+        } else {
+          const q = String(localQuery || '');
+          if (String(accountNoSuffix) === q) {
+            onSearch?.();
+          } else {
+            setPendingSearch(q);
+            onAccountNoChange?.(q);
+          }
+        }
+      }
+      setIsFocused(false);
+    } else if (e.key === 'Escape') {
+      setIsFocused(false);
+      accountInputRef.current?.blur();
+    }
+  };
   const [slideDir, setSlideDir] = useState(null);
   const [isSettingsExpanded, setIsSettingsExpanded] = useState(false);
   const prevIdx = useRef(currentIdx);
@@ -183,29 +522,139 @@ export default function MobileCollectionCard({
           </div>
         )}
 
-        {/* Account no + search */}
-        <div className="flex items-center gap-2">
+        <form
+          action=""
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSearchClick();
+          }}
+          className="flex items-center gap-2"
+        >
           <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
             <CreditCard size={13} className="text-slate-500" />
           </div>
-          <input
-            ref={accountInputRef}
-            type="text"
-            inputMode="numeric"
-            value={accountNoSuffix || ''}
-            maxLength={3}
-            placeholder={lineNo ? 'Account No (e.g. 7)' : 'Select line first'}
-            disabled={!lineNo || isSearching}
-            onChange={(e) => onAccountNoChange?.(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && onSearch?.()}
-            className={`flex-1 text-sm font-semibold text-slate-800 bg-white border rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 transition-all ${errors.accountNo
-              ? 'border-red-300 focus:ring-red-400/40 focus:border-red-400'
-              : 'border-slate-200 focus:ring-violet-400/40 focus:border-violet-400'
-              } disabled:opacity-50`}
-          />
+          <div className="relative flex-1">
+            <input
+              ref={accountInputRef}
+              type="search"
+              value={localQuery}
+              autoComplete="off"
+              placeholder={lineNo ? 'Account No or Name' : 'Select line first'}
+              disabled={!lineNo || isSearching}
+              onChange={handleInputChange}
+              onFocus={handleInputFocus}
+              onBlur={handleInputBlur}
+              onKeyDown={handleKeyDown}
+              className={`w-full text-sm font-semibold text-slate-800 bg-white border rounded-xl pl-3 pr-8 py-1.5 focus:outline-none focus:ring-2 transition-all ${errors.accountNo
+                ? 'border-red-300 focus:ring-red-400/40 focus:border-red-400'
+                : 'border-slate-200 focus:ring-violet-400/40 focus:border-violet-400'
+                } disabled:opacity-50`}
+            />
+
+            {localQuery && (
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleClearInput();
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-0.5 rounded-full hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
+
+            {/* Suggestions Dropdown */}
+            {isFocused && lineNo && !isSearching && suggestions.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-slate-100">
+                {suggestions.map((acc, index) => (
+                  <div
+                    key={acc.id || acc.accountNumber}
+                    onClick={() => handleSelectAccount(acc)}
+                    className={`flex items-center justify-between px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${focusedIndex === index
+                      ? 'bg-violet-50 text-violet-700'
+                      : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] flex-shrink-0">
+                        #{acc.accountNumber}
+                      </span>
+                      <span className="truncate text-slate-800">{acc.customerName}</span>
+                    </div>
+                    {acc.weeklyDay && (
+                      <span className="text-[10px] text-slate-400 capitalize flex-shrink-0 ml-2">
+                        {acc.weeklyDay}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* No matches dropdown */}
+            {isFocused && lineNo && !isSearching && String(localQuery || '').trim() !== '' && suggestions.length === 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-3 text-center text-xs font-semibold text-slate-400">
+                No matching accounts found
+              </div>
+            )}
+
+            {/* Nearby Customers Dropdown */}
+            {nearbyCustomers.length > 0 && (
+              <div
+                ref={nearbyDropdownRef}
+                className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-slate-100"
+              >
+                <div className="flex items-center justify-between px-3 py-1.5 bg-rose-50 text-rose-700 text-[10px] font-bold sticky top-0 z-10 border-b border-rose-100">
+                  <span>NEARBY CUSTOMERS</span>
+                  <button
+                    type="button"
+                    onClick={() => setNearbyCustomers([])}
+                    className="p-0.5 rounded-full hover:bg-rose-100 text-rose-500 hover:text-rose-700 cursor-pointer"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+                {nearbyCustomers.map((acc) => (
+                  <div
+                    key={acc.id || acc.accountNumber}
+                    onClick={() => {
+                      handleSelectAccount(acc);
+                      setNearbyCustomers([]);
+                    }}
+                    className="flex items-center justify-between px-3 py-2 text-xs font-semibold cursor-pointer transition-colors text-slate-700 hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] flex-shrink-0">
+                        #{acc.accountNumber}
+                      </span>
+                      <span className="truncate text-slate-800">{acc.customerName}</span>
+                    </div>
+                    <span className="text-[10px] text-rose-500 font-bold flex-shrink-0 ml-2">
+                      {acc.distance >= 1000
+                        ? `${(acc.distance / 1000).toFixed(1)} km`
+                        : `${Math.round(acc.distance)} m`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
-            onClick={onSearch}
+            onClick={handleGpsSearch}
+            disabled={isLocating || !lineNo}
+            title="Search nearby active customers"
+            className="flex items-center justify-center p-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-500 hover:text-rose-600 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isLocating ? (
+              <div className="w-4 h-4 border-2 border-rose-500/30 border-t-rose-500 rounded-full animate-spin" />
+            ) : (
+              <MapPin size={15} />
+            )}
+          </button>
+          <button
+            type="submit"
             disabled={isSearching || !lineNo}
             className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs transition-all shadow-sm shadow-violet-600/20 disabled:opacity-50 cursor-pointer"
           >
@@ -215,7 +664,7 @@ export default function MobileCollectionCard({
               <Search size={14} />
             )}
           </button>
-        </div>
+        </form>
         {errors.accountNo && (
           <p className="text-xs text-red-500 font-semibold pl-9">{errors.accountNo}</p>
         )}
@@ -276,6 +725,30 @@ export default function MobileCollectionCard({
                   </p>
                 )}
               </div>
+
+              {/* Action buttons inside header */}
+              <div className="flex flex-col gap-1.5 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={onPayDetails}
+                  disabled={!accountDetails}
+                  className={`flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[10px] border transition-all ${accountDetails
+                    ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 border-amber-500/30 shadow-sm cursor-pointer'
+                    : 'bg-white/5 text-white/30 border-white/10 opacity-50 cursor-not-allowed'
+                    }`}
+                >
+                  <ReceiptText size={12} />
+                  Pay
+                </button>
+                <button
+                  type="button"
+                  onClick={onCurCol}
+                  className="flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[10px] cursor-pointer border bg-emerald-500/20 text-emerald-100 border-emerald-500/30 hover:bg-emerald-500/30 transition-all"
+                >
+                  <Banknote size={12} />
+                  Cur Col
+                </button>
+              </div>
             </div>
             {/* Badges */}
             <div className="relative mt-1.5 flex items-center gap-2">
@@ -333,6 +806,38 @@ export default function MobileCollectionCard({
                 </div>
               </div>
             </div>
+
+            {/* Address / GPS */}
+
+            <div className="flex gap-2 py-1.5 border-b border-slate-100/70">
+              <div className="w-6 h-6 rounded-md bg-slate-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <MapPin size={11} className="text-slate-500" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Address & GPS</p>
+                    {extractGpsCoords(accountDetails?.address) && (
+                      <AddressMapPin address={accountDetails?.address} size={11} className="text-rose-500 hover:text-rose-700" />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleUpdateCustomerGps}
+                    disabled={isUpdatingGps}
+                    title="Pin current GPS coordinates to this customer's address"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 hover:bg-violet-100 text-violet-600 border border-violet-100 text-[8px] font-bold cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    <MapPin size={8} className="animate-pulse" />
+                    {isUpdatingGps ? 'Saving...' : extractGpsCoords(accountDetails?.address) ? 'Update GPS' : 'Add GPS'}
+                  </button>
+                </div>
+                <div className="text-xs font-semibold text-slate-600 leading-normal max-h-[60px] overflow-y-auto pr-1 scrollbar-thin mt-0.5">
+                  {renderAddressWithGpsLink(accountDetails?.address)}
+                </div>
+              </div>
+            </div>
+
 
             <div className="flex gap-2 py-1.5 border-b border-slate-100/70">
               <div className="w-6 h-6 rounded-md bg-slate-100 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -523,6 +1028,13 @@ export default function MobileCollectionCard({
         @keyframes slideInRight {
           from { opacity: 0; transform: translateX(-32px); }
           to   { opacity: 1; transform: translateX(0); }
+        }
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration {
+          -webkit-appearance: none;
+          display: none;
         }
       `}</style>
     </div>

@@ -137,6 +137,18 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: (result, error, { id }) => ['Address', { type: 'Address', id }],
     }),
+    updateAddressGps: builder.mutation({
+      query: ({ id, address }) => ({
+        url: `/addresses/${id}/gps`,
+        method: 'PATCH',
+        body: { address },
+      }),
+      invalidatesTags: (result, error, { id }) => [
+        'Address',
+        { type: 'Address', id },
+        'LoanAccount'
+      ],
+    }),
 
     // Line endpoints
     getLines: builder.query({
@@ -478,6 +490,7 @@ export const {
   useCreateAddressMutation,
   useSaveCollectionOrderMutation,
   useUpdateAddressMutation,
+  useUpdateAddressGpsMutation,
   useGetLinesQuery,
   useGetNextLineNumberQuery,
   useLazyGetNextLineNumberQuery,

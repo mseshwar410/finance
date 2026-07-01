@@ -16,8 +16,8 @@ export default function CurrentCollectionPanel({
   const curColList = Array.isArray(curColData)
     ? curColData
     : Array.isArray(curColData?.data)
-    ? curColData.data
-    : [];
+      ? curColData.data
+      : [];
 
   // Merge server list with local queue items
   const mergedList = [...curColList.map(item => ({ ...item, isSynced: true, queueStatus: 'success' }))];
@@ -57,11 +57,10 @@ export default function CurrentCollectionPanel({
       return <ArrowUpDown size={10} className="opacity-40" />;
     }
     return (
-      <ArrowUpDown 
-        size={10} 
-        className={`text-blue-500 font-bold transition-transform duration-200 ${
-          sortDirection === 'desc' ? 'rotate-180' : ''
-        }`} 
+      <ArrowUpDown
+        size={10}
+        className={`text-blue-500 font-bold transition-transform duration-200 ${sortDirection === 'desc' ? 'rotate-180' : ''
+          }`}
       />
     );
   };
@@ -70,7 +69,7 @@ export default function CurrentCollectionPanel({
     if (sortKey === 'accountNo') {
       const valA = String(a.accountNo || '');
       const valB = String(b.accountNo || '');
-      return sortDirection === 'asc' 
+      return sortDirection === 'asc'
         ? valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' })
         : valB.localeCompare(valA, undefined, { numeric: true, sensitivity: 'base' });
     }
@@ -155,8 +154,8 @@ export default function CurrentCollectionPanel({
         ) : (
           <div className="border border-slate-200/60 dark:border-slate-800/65 rounded-xl overflow-hidden flex-1 flex flex-col">
             <div className="bg-slate-50/80 dark:bg-slate-900/60 px-3 py-2 border-b border-slate-200/60 dark:border-slate-800/60 flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none">
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => handleSort('accountNo')}
                 className="flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider flex-1 text-left min-w-0"
               >
@@ -169,8 +168,8 @@ export default function CurrentCollectionPanel({
               >
                 TIME {getSortIcon('time')}
               </button>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => handleSort('collectedAmount')}
                 className="flex items-center justify-end gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider w-28 flex-none"
               >
@@ -187,11 +186,10 @@ export default function CurrentCollectionPanel({
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{col.accountNo}</p>
                         {isPaid && (
-                          <span className={`inline-flex items-center gap-0.5 text-[8px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-wider ${
-                            isUPI 
-                              ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/30 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40' 
+                          <span className={`inline-flex items-center gap-0.5 text-[8px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-wider ${isUPI
+                              ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/30 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40'
                               : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40'
-                          }`}>
+                            }`}>
                             {isUPI ? <CreditCard size={8} /> : <Wallet size={8} />}
                             {col.paymentMode || 'CASH'}
                           </span>
@@ -230,9 +228,8 @@ export default function CurrentCollectionPanel({
                       {col.queueStatus === 'success' && (
                         <Check size={12} className="text-emerald-500 font-extrabold" title="Synced Successfully" />
                       )}
-                      <span className={`text-xs font-extrabold ${
-                        isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
-                      }`}>
+                      <span className={`text-xs font-extrabold ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+                        }`}>
                         ₹{fmt(col.collectedAmount)}
                       </span>
                     </div>

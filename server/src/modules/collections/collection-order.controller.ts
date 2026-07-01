@@ -28,7 +28,10 @@ export class CollectionOrderController {
             customerName: acc.customer.name,
             lineNumber: acc.lineNumber,
             status: acc.status,
-            weeklyDay: acc.weeklyDay
+            weeklyDay: acc.weeklyDay,
+            address: acc.customer.address,
+            phone: acc.customer.phone || acc.customer.mobileNumber || '',
+            customerCode: acc.customer.customerCode
         }));
     }
 

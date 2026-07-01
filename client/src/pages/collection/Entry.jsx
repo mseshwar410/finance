@@ -648,7 +648,7 @@ export default function CollectionEntry() {
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             {/* Sub-header */}
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50/60 flex-wrap gap-3">
-              <div className="flex items-center gap-2.5">
+              <div className="hidden lg:flex items-center gap-2.5">
                 <div className="bg-gradient-to-r from-emerald-500 to-teal-500 p-2 rounded-xl text-white">
                   <ReceiptText size={16} />
                 </div>
@@ -658,7 +658,7 @@ export default function CollectionEntry() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="hidden lg:flex items-center gap-2 flex-wrap">
 
                 <button
                   type="button"
@@ -752,6 +752,15 @@ export default function CollectionEntry() {
                 onSearch={handleAccountSearch}
                 errors={errors}
                 accountInputRef={accountInputRef}
+                onPayDetails={handleOpenHistory}
+                onCurCol={() => {
+                  setIsCurColModalOpen(true);
+                  if (collectionDate && lineNo) {
+                    triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
+                  }
+                }}
+                showCustomerInfo={showCustomerInfo}
+                onCustomerInfoToggle={() => setShowCustomerInfo(!showCustomerInfo)}
               />
             </div>
 
