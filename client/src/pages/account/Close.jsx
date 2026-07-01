@@ -8,19 +8,7 @@ dayjs.extend(customParseFormat);
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import {
-  Search,
-  Lock,
-  Calendar,
-  Hash,
-  CreditCard,
-  User,
-  Activity,
-  AlertTriangle,
-  CheckCircle,
-  HelpCircle,
-  X
-} from 'lucide-react';
+import { Search, Lock, Calendar, Hash, CreditCard, User, Activity, AlertTriangle, CheckCircle, HelpCircle, X, Loader2 } from 'lucide-react';
 import {
   useLazySearchAccountByNumberQuery,
   useCloseLoanAccountMutation
@@ -365,9 +353,16 @@ export default function AccountClose() {
                   type="button"
                   onClick={handleCloseTrigger}
                   disabled={isClosing}
-                  className="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-bold transition-all shadow-lg shadow-red-500/20 text-sm"
+                  className="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-bold transition-all shadow-lg shadow-red-500/20 text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Close Account
+                  {isClosing ? (
+                    <>
+                      <Loader2 className="animate-spin" size={16} />
+                      Closing...
+                    </>
+                  ) : (
+                    'Close Account'
+                  )}
                 </button>
               </div>
             </div>

@@ -71,8 +71,8 @@ export class AuthService {
 
         // Generate tokens
         const payload = { sub: superAdmin.id, email: superAdmin.email, role, uniqueCode, companyName };
-        const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
-        const refreshToken = this.jwtService.sign(payload, { expiresIn: '1d' });
+        const accessToken = this.jwtService.sign(payload, { expiresIn: '3h' });
+        const refreshToken = this.jwtService.sign(payload, { expiresIn: '24h' });
 
         return {
             accessToken,
@@ -285,8 +285,8 @@ export class AuthService {
             }
 
             const newPayload = { sub: superAdmin.id, email: superAdmin.email, role, uniqueCode, companyName };
-            const accessToken = this.jwtService.sign(newPayload, { expiresIn: '1h' });
-            const newRefreshToken = this.jwtService.sign(newPayload, { expiresIn: '1d' });
+            const accessToken = this.jwtService.sign(newPayload, { expiresIn: '3h' });
+            const newRefreshToken = this.jwtService.sign(newPayload, { expiresIn: '24h' });
 
             return {
                 accessToken,
