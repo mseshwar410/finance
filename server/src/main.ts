@@ -44,7 +44,11 @@ class App {
             const withRawBody = !!rawBody;
             const { bodyLimit } = this.getInstance().initialConfig;
             this.useBodyParser(contentType, withRawBody, { bodyLimit }, (req: any, body: any, done: any) => {
-                if (!body || (Buffer.isBuffer(body) && body.length === 0) || (typeof body === 'string' && body.trim() === '')) {
+                if (
+                    !body ||
+                    (Buffer.isBuffer(body) && body.length === 0) ||
+                    (typeof body === 'string' && body.trim() === '')
+                ) {
                     return done(null, {});
                 }
                 const { onProtoPoisoning, onConstructorPoisoning } = this.instance.initialConfig;

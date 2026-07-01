@@ -11,6 +11,27 @@ export function useVirtual({
   const [containerHeight, setContainerHeight] = useState(initialContainerHeight);
   const containerRef = useRef(null);
 
+  // Synchronously reset scroll state during render if items length or first item identifier changes
+  const [prevItems, setPrevItems] = useState(items);
+  const getIdentifier = (item) => item?.id ?? item?.key ?? item;
+  const itemsChanged = items.length !== prevItems.length || 
+    (items.length > 0 && getIdentifier(items[0]) !== getIdentifier(prevItems[0]));
+  
+  if (itemsChanged) {
+    setPrevItems(items);
+    setScrollTop(0);
+  }
+
+  const firstId = items[0] ? getIdentifier(items[0]) : null;
+  const itemsLen = items.length;
+
+  // Reset DOM scrollbar to top when items content/length changes
+  useEffect(() => {
+    if (containerRef.current) {
+      containerRef.current.scrollTop = 0;
+    }
+  }, [itemsLen, firstId]);
+
   const handleScroll = (e) => {
     setScrollTop(e.currentTarget.scrollTop);
   };

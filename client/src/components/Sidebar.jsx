@@ -57,7 +57,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
 
   // ------------------- DESKTOP -------------------
   const DesktopSidebar = (
-    <aside className={`hidden md:flex flex-col h-screen bg-white border-r border-gray-200/60 shadow-xl transition-all duration-300 ease-in-out backdrop-blur-sm ${
+    <aside className={`hidden lg:flex flex-col h-screen bg-white border-r border-gray-200/60 shadow-xl transition-all duration-300 ease-in-out backdrop-blur-sm ${
       isCollapsed ? 'w-16' : 'w-72'
     }`}>
 
@@ -213,7 +213,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
   const MobileSidebar = (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200">
+        <Button variant="ghost" className="lg:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200">
           <Menu size={24} />
         </Button>
       </SheetTrigger>

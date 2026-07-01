@@ -158,7 +158,7 @@ export default function LineView() {
         </span>
       )
     },
-     {
+    {
       key: 'accountNo',
       label: 'AC No',
       align: 'center',
@@ -285,112 +285,115 @@ export default function LineView() {
 
         {/* Filters Header Section */}
         <FormProvider {...methods}>
-          <div className="bg-white p-3 sm:p-4 rounded-xl shadow-xs border border-slate-200 print:hidden space-y-3 sm:space-y-4">
-            {/* Row 1: Line No + From + To + Buttons */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 items-center">
-              {/* Line No — spans 2 cols on md */}
-              <div className="flex items-center gap-2 sm:col-span-2 md:col-span-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider w-16 sm:w-20 shrink-0">Line No</span>
-                <LineSelect
-                  name="lineNo"
-                  placeholder="Select Line"
-                  className="flex-1 min-w-0"
-                  compact
-                  required="Line selection is required"
-                />
-              </div>
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 print:hidden overflow-hidden">
 
-              {/* From + To side-by-side on mobile too */}
-              <div className="flex items-center gap-2 sm:col-span-1 md:col-span-1 relative">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider w-10 sm:w-12 shrink-0">From</span>
-                <div className="relative flex-1 min-w-0">
-                  <InputField
-                    name="fromRange"
-                    type="number"
-                    placeholder="From"
-                    disabled={repType !== 'CUSTOM LIST' && repType !== 'DUE MISSED LIST'}
+            {/* ── Section 1: Controls ── */}
+            <div className="p-3 sm:p-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+
+                {/* Line No */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Line No</span>
+                  <LineSelect
+                    name="lineNo"
+                    placeholder="Select Line"
+                    className="w-full"
+                    compact
+                    required="Line selection is required"
+                  />
+                </div>
+
+                {/* Rep Type */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Rep Type</span>
+                  <SelectField
+                    name="repType"
+                    options={repTypeOptions}
                     compact
                     className="w-full"
                   />
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2 sm:col-span-1 md:col-span-1 relative">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider w-6 sm:w-8 shrink-0">To</span>
-                <div className="relative flex-1 min-w-0">
-                  <InputField
-                    name="toRange"
-                    type="number"
-                    placeholder="To"
-                    disabled={repType !== 'CUSTOM LIST' && repType !== 'DUE MISSED LIST'}
-                    compact
-                    className="w-full"
-                  />
-                  {validationError && (
-                    <span className="absolute top-full left-0 mt-0.5 text-[9px] text-red-500 font-semibold whitespace-nowrap bg-white px-1.5 py-0.5 rounded-md shadow-xs border border-red-100 z-10">
-                      {validationError}
-                    </span>
-                  )}
+                {/* From / To Range */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Range</span>
+                  <div className="flex gap-2 items-center min-w-0">
+                    <div className="flex-1 min-w-0">
+                      <InputField
+                        name="fromRange"
+                        type="number"
+                        placeholder="From"
+                        disabled={repType !== 'CUSTOM LIST' && repType !== 'DUE MISSED LIST'}
+                        compact
+                        className="w-full"
+                      />
+                    </div>
+                    <div className="text-slate-300 text-sm font-bold shrink-0">—</div>
+                    <div className="flex-1 min-w-0 relative">
+                      <InputField
+                        name="toRange"
+                        type="number"
+                        placeholder="To"
+                        disabled={repType !== 'CUSTOM LIST' && repType !== 'DUE MISSED LIST'}
+                        compact
+                        className="w-full"
+                      />
+                      {validationError && (
+                        <span className="absolute top-full left-0 mt-0.5 text-[9px] text-red-500 font-semibold whitespace-nowrap bg-white px-1.5 py-0.5 rounded-md shadow-sm border border-red-100 z-10">
+                          {validationError}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              {/* Action Buttons */}
-              <div className="sm:col-span-2 md:col-span-2 flex gap-2">
-                <button
-                  onClick={handleSubmit(handleSearch)}
-                  disabled={isLoadingReport}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs transition cursor-pointer shadow-sm disabled:opacity-50"
-                >
-                  <Search size={14} />
-                  <span>Search</span>
-                </button>
-                <button
-                  onClick={() => window.print()}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs transition cursor-pointer shadow-sm"
-                >
-                  <Printer size={14} />
-                  <span>Print</span>
-                </button>
+                {/* Action Buttons */}
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleSubmit(handleSearch)}
+                    disabled={isLoadingReport}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs transition-all cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Search size={14} />
+                    <span>Search</span>
+                  </button>
+                  <button
+                    onClick={() => window.print()}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs transition-all cursor-pointer shadow-sm"
+                  >
+                    <Printer size={14} />
+                    <span>Print</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Row 2: Rep Type + Summary Cards */}
-            <div className="flex flex-col sm:flex-row gap-3 pt-3 sm:pt-4 border-t border-slate-100">
-              {/* Rep Type */}
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider w-16 sm:w-20 shrink-0">Rep Type</span>
-                <SelectField
-                  name="repType"
-                  options={repTypeOptions}
-                  compact
-                  className="w-40 sm:w-48"
-                />
-              </div>
-
-              {/* Summary Cards — wraps naturally on small screens */}
-              <div className="flex-1 grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2">
-                <div className="bg-blue-50/80 px-2.5 py-1.5 rounded-lg border border-blue-100 flex flex-col justify-center">
-                  <span className="text-[9px] text-blue-500 font-bold uppercase tracking-wider">Accounts</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-blue-800">{reportData.length}</span>
+            {/* ── Section 2: Summary Cards ── */}
+            <div className="border-t border-slate-100 bg-slate-50/60 px-3 py-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div className="bg-white rounded-lg border border-blue-100 px-3 py-2 flex flex-col gap-0.5 shadow-xs">
+                  <span className="text-[9px] text-blue-400 font-bold uppercase tracking-widest">Accounts</span>
+                  <span className="text-sm font-extrabold text-blue-700 leading-tight">{reportData.length}</span>
                 </div>
-                <div className="bg-slate-50/80 px-2.5 py-1.5 rounded-lg border border-slate-100 flex flex-col justify-center">
-                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Loan Amt</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-blue-700">₹{fmt(totals.totalLoan)}</span>
+                <div className="bg-white rounded-lg border border-slate-200 px-3 py-2 flex flex-col gap-0.5 shadow-xs">
+                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Loan Amt</span>
+                  <span className="text-sm font-extrabold text-blue-700 leading-tight">₹{fmt(totals.totalLoan)}</span>
                 </div>
-                <div className="bg-slate-50/80 px-2.5 py-1.5 rounded-lg border border-slate-100 flex flex-col justify-center">
-                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Int Amt</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-blue-700">₹{fmt(totals.totalInt)}</span>
+                <div className="bg-white rounded-lg border border-slate-200 px-3 py-2 flex flex-col gap-0.5 shadow-xs">
+                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Int Amt</span>
+                  <span className="text-sm font-extrabold text-violet-600 leading-tight">₹{fmt(totals.totalInt)}</span>
                 </div>
-                <div className="bg-slate-50/80 px-2.5 py-1.5 rounded-lg border border-slate-100 flex flex-col justify-center">
-                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Paid Amt</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-emerald-700">₹{fmt(totals.totalPaid)}</span>
+                <div className="bg-white rounded-lg border border-emerald-100 px-3 py-2 flex flex-col gap-0.5 shadow-xs">
+                  <span className="text-[9px] text-emerald-500 font-bold uppercase tracking-widest">Paid Amt</span>
+                  <span className="text-sm font-extrabold text-emerald-700 leading-tight">₹{fmt(totals.totalPaid)}</span>
                 </div>
-                <div className="bg-slate-50/80 px-2.5 py-1.5 rounded-lg border border-slate-100 flex flex-col justify-center">
-                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Bal Amt</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-amber-700">₹{fmt(totals.totalBal)}</span>
+                <div className="bg-white rounded-lg border border-amber-100 px-3 py-2 flex flex-col gap-0.5 shadow-xs col-span-2 sm:col-span-1">
+                  <span className="text-[9px] text-amber-500 font-bold uppercase tracking-widest">Bal Amt</span>
+                  <span className="text-sm font-extrabold text-amber-700 leading-tight">₹{fmt(totals.totalBal)}</span>
                 </div>
               </div>
             </div>
+
           </div>
         </FormProvider>
 
@@ -399,7 +402,7 @@ export default function LineView() {
           <h1 className="text-xl font-bold text-slate-800">Line View Report</h1>
           <p className="text-xs text-slate-500 mt-1">
             Line No: {lineNo} | Report Type: {repType} | Total Records: {reportData.length}
-            { (repType === 'CUSTOM LIST' || repType === 'DUE MISSED LIST') && ` | Range: ${fromRange} to ${toRange}` }
+            {(repType === 'CUSTOM LIST' || repType === 'DUE MISSED LIST') && ` | Range: ${fromRange} to ${toRange}`}
           </p>
           <div className="grid grid-cols-4 gap-2 text-center text-xs font-semibold mt-4">
             <div>Loan Amt: ₹{fmt(totals.totalLoan)}</div>

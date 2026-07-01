@@ -66,7 +66,11 @@ export class CollectionsController {
             validatedCollections.push(validationResult.data);
         }
 
-        return this.collectionsService.upsertBulkCollections(clientId, validatedCollections, Number.parseInt(superAdminId));
+        return this.collectionsService.upsertBulkCollections(
+            clientId,
+            validatedCollections,
+            Number.parseInt(superAdminId)
+        );
     }
 
     @Get('account/:loanAccountId')

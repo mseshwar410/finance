@@ -266,6 +266,14 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: (result, error, { id }) => ['LoanAccount', { type: 'LoanAccount', id }],
     }),
+    importAccounts: builder.mutation({
+      query: (body) => ({
+        url: '/accounts/import',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['LoanAccount', 'Line'],
+    }),
     getAccountCollectionsHistory: builder.query({
       query: (loanAccountId) => `/collections/account/${loanAccountId}`,
     }),
@@ -500,6 +508,7 @@ export const {
   useSaveCollectionEntryMutation,
   useSaveBulkCollectionEntriesMutation,
   useCloseLoanAccountMutation,
+  useImportAccountsMutation,
   useSearchAccountDetailsQuery,
   useLazySearchAccountDetailsQuery,
   useGetNextAccountNumberQuery,

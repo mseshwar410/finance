@@ -1,16 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Plus,
-  Search,
-  Edit,
-  Eye,
-  MapPin,
-  Phone,
-  User,
-  Filter
-} from 'lucide-react';
+import { Plus, Search, Edit, Eye, MapPin, Phone, User, Filter } from 'lucide-react';
 import { useGetAddressesQuery } from '~services/apiSlice';
+import { useVirtual } from '~components/useVirtual';
 import { renderAddressWithGpsLink, extractGpsCoords } from '../../utils/mapUtils';
 
 export default function AddressList() {
@@ -19,7 +11,9 @@ export default function AddressList() {
   const [sortConfig, setSortConfig] = useState({ key: 'customerId', direction: 'asc' });
 
   const { data: addressesResponse, isLoading, error } = useGetAddressesQuery();
-  const addresses = addressesResponse?.data || addressesResponse || [];
+  const addresses = useMemo(() => {
+    return addressesResponse?.data || addressesResponse || [];
+  }, [addressesResponse]);
 
   const formattedData = useMemo(() => {
     return addresses.map(item => ({
@@ -60,73 +54,29 @@ export default function AddressList() {
     return filtered;
   }, [searchTerm, sortConfig, formattedData]);
 
-  const containerRef = React.useRef(null);
-  const mobileContainerRef = React.useRef(null);
+  const {
+    containerRef: desktopContainerRef,
+    handleScroll: handleDesktopScroll,
+    visibleItems: desktopVisibleData,
+    topSpacerHeight: desktopTopSpacer,
+    bottomSpacerHeight: desktopBottomSpacer
+  } = useVirtual({
+    items: filteredData,
+    rowHeight: 76,
+    buffer: 10
+  });
 
-  const [scrollTop, setScrollTop] = useState(0);
-  const [containerHeight, setContainerHeight] = useState(400);
-
-  const [mobileScrollTop, setMobileScrollTop] = useState(0);
-  const [mobileContainerHeight, setMobileContainerHeight] = useState(400);
-
-  const handleScroll = (e) => {
-    setScrollTop(e.target.scrollTop);
-  };
-
-  const handleMobileScroll = (e) => {
-    setMobileScrollTop(e.target.scrollTop);
-  };
-
-  React.useEffect(() => {
-    const tableEl = containerRef.current;
-    if (tableEl) {
-      setContainerHeight(tableEl.clientHeight);
-      const resizeObserver = new ResizeObserver((entries) => {
-        for (let entry of entries) {
-          setContainerHeight(entry.contentRect.height);
-        }
-      });
-      resizeObserver.observe(tableEl);
-      return () => resizeObserver.disconnect();
-    }
-  }, [containerRef]);
-
-  React.useEffect(() => {
-    const mobileEl = mobileContainerRef.current;
-    if (mobileEl) {
-      setMobileContainerHeight(mobileEl.clientHeight);
-      const resizeObserver = new ResizeObserver((entries) => {
-        for (let entry of entries) {
-          setMobileContainerHeight(entry.contentRect.height);
-        }
-      });
-      resizeObserver.observe(mobileEl);
-      return () => resizeObserver.disconnect();
-    }
-  }, [mobileContainerRef]);
-
-  React.useEffect(() => {
-    if (containerRef.current) {
-      containerRef.current.scrollTop = 0;
-    }
-    if (mobileContainerRef.current) {
-      mobileContainerRef.current.scrollTop = 0;
-    }
-    setScrollTop(0);
-    setMobileScrollTop(0);
-  }, [searchTerm, sortConfig]);
-
-  const rowHeight = 72; // estimated row height
-  const tableTotal = filteredData.length;
-  const tableStartIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - 3);
-  const tableEndIndex = Math.min(tableTotal, Math.ceil((scrollTop + containerHeight) / rowHeight) + 3);
-  const tableVisibleData = filteredData.slice(tableStartIndex, tableEndIndex);
-
-  const mobileCardHeight = 180; // estimated mobile card height
-  const mobileTotal = filteredData.length;
-  const mobileStartIndex = Math.max(0, Math.floor(mobileScrollTop / mobileCardHeight) - 3);
-  const mobileEndIndex = Math.min(mobileTotal, Math.ceil((mobileScrollTop + mobileContainerHeight) / mobileCardHeight) + 3);
-  const mobileVisibleData = filteredData.slice(mobileStartIndex, mobileEndIndex);
+  const {
+    containerRef: mobileContainerRef,
+    handleScroll: handleMobileScroll,
+    visibleItems: mobileVisibleData,
+    topSpacerHeight: mobileTopSpacer,
+    bottomSpacerHeight: mobileBottomSpacer
+  } = useVirtual({
+    items: filteredData,
+    rowHeight: 180,
+    buffer: 8
+  });
 
   const handleSort = (key) => {
     setSortConfig(prev => ({
@@ -228,9 +178,9 @@ export default function AddressList() {
             <div
               ref={mobileContainerRef}
               onScroll={handleMobileScroll}
-              className="space-y-3 min-h-[300px] max-h-[calc(100vh-240px)] overflow-y-auto pb-4 pr-1"
+              className="space-y-3 max-h-[calc(100vh-240px)] overflow-y-auto pb-4 pr-1"
             >
-              {mobileStartIndex > 0 && <div style={{ height: mobileStartIndex * mobileCardHeight }} />}
+              {mobileTopSpacer > 0 && <div style={{ height: mobileTopSpacer }} />}
               {mobileVisibleData.map((item) => (
                 <div key={item.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
                   <div className="flex items-start justify-between mb-3">
@@ -285,9 +235,6 @@ export default function AddressList() {
                         <div className="text-[10px] text-gray-900 break-words">
                           {renderAddressWithGpsLink(item.address)}
                         </div>
-                        {/* <div className="text-xs text-gray-500 mt-1">
-                          {item.city}, {item.state} - {item.pincode}
-                        </div> */}
                       </div>
                     </div>
                   </div>
@@ -310,7 +257,7 @@ export default function AddressList() {
                   </div>
                 </div>
               ))}
-              {mobileEndIndex < mobileTotal && <div style={{ height: (mobileTotal - mobileEndIndex) * mobileCardHeight }} />}
+              {mobileBottomSpacer > 0 && <div style={{ height: mobileBottomSpacer }} />}
             </div>
           )}
         </div>
@@ -318,9 +265,9 @@ export default function AddressList() {
         {/* Table Layout (sm and above) */}
         <div className="hidden sm:block bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div
-            ref={containerRef}
-            onScroll={handleScroll}
-            className="overflow-x-auto min-h-[300px] max-h-[calc(100vh-280px)] overflow-y-auto"
+            ref={desktopContainerRef}
+            onScroll={handleDesktopScroll}
+            className="overflow-x-auto max-h-[calc(100vh-280px)] overflow-y-auto"
           >
             <table className="w-full">
               <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10 shadow-[0_1px_0_0_rgba(226,232,240,1)]">
@@ -376,94 +323,95 @@ export default function AddressList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {tableStartIndex > 0 && (
-                  <tr style={{ height: tableStartIndex * rowHeight }}>
-                    <td colSpan={6} style={{ padding: 0 }} />
+                {desktopTopSpacer > 0 && (
+                  <tr style={{ height: `${desktopTopSpacer}px` }}>
+                    <td colSpan={6} className="p-0 border-0" />
                   </tr>
                 )}
-                {tableVisibleData.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50 transition-colors duration-200">
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <span className="text-xs font-bold text-slate-800 font-mono bg-slate-100 px-2 py-1 rounded border border-slate-200">
-                        {item.customerId}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-lg flex items-center justify-center">
-                          <User className="text-blue-600" size={18} />
-                        </div>
-                        <div className="text-sm font-semibold text-gray-900">{item.name}</div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-4">
-                      <a
-                        href={`tel:${item.mobile}`}
-                        className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Phone className="text-blue-500" size={14} />
-                        <span>{item.mobile}</span>
-                      </a>
-                    </td>
-                    <td className="px-4 py-4">
-                      <div className="max-w-xs">
-                        <div className="text-[11px] text-gray-900 " title={item.address}>
-                          {renderAddressWithGpsLink(item.address)}
-                        </div>
-                        {/* <div className="text-xs text-gray-500 mt-1">
-                          {item.city}, {item.state} - {item.pincode}
-                        </div> */}
-                      </div>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                        item.status === 'Active'
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-red-100 text-red-800'
-                      }`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleView(item.id)}
-                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200"
-                          title="View Details"
-                        >
-                          <Eye size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleEdit(item.id)}
-                          className="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-all duration-200"
-                          title="Edit Address"
-                        >
-                          <Edit size={16} />
-                        </button>
-                      </div>
+                {filteredData.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center">
+                      <MapPin className="mx-auto h-12 w-12 text-gray-400" />
+                      <h3 className="mt-2 text-sm font-medium text-gray-900">No addresses found</h3>
+                      <p className="mt-1 text-sm text-gray-500">
+                        {searchTerm ? 'Try adjusting your search terms.' : 'Get started by adding a new address.'}
+                      </p>
                     </td>
                   </tr>
-                ))}
-                {tableEndIndex < tableTotal && (
-                  <tr style={{ height: (tableTotal - tableEndIndex) * rowHeight }}>
-                    <td colSpan={6} style={{ padding: 0 }} />
+                ) : (
+                  desktopVisibleData.map((item) => (
+                    <tr key={item.id} className="hover:bg-gray-50 transition-colors duration-200">
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        <span className="text-xs font-bold text-slate-800 font-mono bg-slate-100 px-2 py-1 rounded border border-slate-200">
+                          {item.customerId}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-lg flex items-center justify-center">
+                            <User className="text-blue-600" size={18} />
+                          </div>
+                          <div className="text-sm font-semibold text-gray-900">{item.name}</div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <a
+                          href={`tel:${item.mobile}`}
+                          className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Phone className="text-blue-500" size={14} />
+                          <span>{item.mobile}</span>
+                        </a>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="max-w-xs">
+                          <div className="text-[11px] text-gray-900 " title={item.address}>
+                            {renderAddressWithGpsLink(item.address)}
+                          </div>
+                          {/* <div className="text-xs text-gray-500 mt-1">
+                            {item.city}, {item.state} - {item.pincode}
+                          </div> */}
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                          item.status === 'Active'
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-red-100 text-red-800'
+                        }`}>
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleView(item.id)}
+                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200"
+                            title="View Details"
+                          >
+                            <Eye size={16} />
+                          </button>
+                          <button
+                            onClick={() => handleEdit(item.id)}
+                            className="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-all duration-200"
+                            title="Edit Address"
+                          >
+                            <Edit size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+                {desktopBottomSpacer > 0 && (
+                  <tr style={{ height: `${desktopBottomSpacer}px` }}>
+                    <td colSpan={6} className="p-0 border-0" />
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-
-          {/* Empty State - Table Layout */}
-          {filteredData.length === 0 && (
-            <div className="text-center py-12">
-              <MapPin className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900">No addresses found</h3>
-              <p className="mt-1 text-sm text-gray-500">
-                {searchTerm ? 'Try adjusting your search terms.' : 'Get started by adding a new address.'}
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -55,12 +55,12 @@ const AdminDashboard = () => {
   return (
     <div className={`min-h-screen bg-slate-50/50 p-4 sm:p-6 md:p-8 ${language === 'ta' ? 'tamil-text' : ''}`}>
       <div className="max-w-7xl mx-auto space-y-6">
-        
+
         {/* Welcome Banner */}
         <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 rounded-3xl p-6 sm:p-8 md:p-10 text-white shadow-xl shadow-indigo-500/10">
           <div className="absolute top-0 right-0 -mt-4 -mr-4 w-56 h-56 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
           <div className="absolute bottom-0 left-0 -mb-6 -ml-6 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
-          
+
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold tracking-wide text-blue-100 border border-white/10">
@@ -93,11 +93,11 @@ const AdminDashboard = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredMenu.map((category, idx) => {
             const IconComponent = category.icon;
-            
+
             // Render category card
             return (
-              <div 
-                key={idx} 
+              <div
+                key={idx}
                 className="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden"
               >
                 {/* Header */}
@@ -149,7 +149,7 @@ const AdminDashboard = () => {
         {filteredMenu.length === 0 && (
           <div className="flex flex-col items-center justify-center p-12 bg-white rounded-3xl border border-slate-100 shadow-sm text-center">
             <p className="text-slate-400 font-medium mb-1">No menu options found matching "{searchQuery}"</p>
-            <button 
+            <button
               onClick={() => setSearchQuery('')}
               className="text-indigo-600 font-bold text-sm hover:underline"
             >

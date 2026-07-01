@@ -98,7 +98,7 @@ export default function Topbar() {
           </button>
 
           {/* Action buttons - Hidden on mobile */}
-          <div className="hidden md:flex items-center gap-2">
+          <div className="hidden lg:flex items-center gap-2">
             {/* Notifications */}
             <button className={`p-2 rounded-lg transition-colors relative ${
               isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
@@ -148,7 +148,7 @@ export default function Topbar() {
                     {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <span className={`text-sm font-medium hidden md:block ${
+                <span className={`text-sm font-medium hidden lg:block ${
                   isDarkMode ? 'text-gray-200' : 'text-gray-700'
                 }`}>{user.name}</span>
                 <ChevronDown className={`w-4 h-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
@@ -175,7 +175,7 @@ export default function Topbar() {
               </DropdownMenuItem>
 
               {/* Mobile-only items for notifications, theme and language */}
-              <div className="md:hidden">
+              <div className="lg:hidden">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="cursor-pointer flex items-center justify-between">
                   <div className="flex items-center">

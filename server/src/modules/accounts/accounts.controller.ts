@@ -263,4 +263,31 @@ export class AccountsController {
             Number.parseInt(superAdminId)
         );
     }
+
+    @HttpCode(200)
+    @Post('import')
+    async importAccounts(@Body() body: { lineNumber: number; accounts: any[] }, @Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        if (!body.lineNumber) {
+            throw new BadRequestException('Line number is required');
+        }
+
+        if (!Array.isArray(body.accounts) || body.accounts.length === 0) {
+            throw new BadRequestException('No accounts data provided');
+        }
+
+        return this.accountsService.importAccounts(
+            clientId,
+            body.lineNumber,
+            body.accounts,
+            Number.parseInt(superAdminId)
+        );
+    }
 }
