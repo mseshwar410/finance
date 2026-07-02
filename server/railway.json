@@ -3,7 +3,9 @@
     "build": {
         "builder": "RAILPACK",
         "buildCommand": "npm install --include=dev && npm run apply",
-        "watchPatterns": ["**"]
+        "watchPatterns": [
+            "/server/**"
+        ]
     },
     "buildEnvironment": "V3",
     "deploy": {
