@@ -18,7 +18,7 @@ import { SaveCollectionDto } from './dto/collections.dto';
 @Controller('collections')
 @UseGuards(JwtAuthGuard)
 export class CollectionsController {
-    constructor(private readonly collectionsService: CollectionsService) {}
+    constructor(private readonly collectionsService: CollectionsService) { }
 
     @HttpCode(200)
     @Post()
