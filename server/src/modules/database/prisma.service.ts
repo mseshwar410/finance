@@ -127,17 +127,6 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
         });
     }
 
-    override $transaction(args: any, options?: any): Promise<any> {
-        if (typeof args === 'function') {
-            return super.$transaction(args, {
-                maxWait: options?.maxWait ?? 15000, // 15 seconds default maxWait
-                timeout: options?.timeout ?? 30000, // 30 seconds default timeout
-                isolationLevel: options?.isolationLevel
-            });
-        }
-        return super.$transaction(args, options);
-    }
-
     // Add connection pool status for monitoring
     getConnectionInfo() {
         return {
