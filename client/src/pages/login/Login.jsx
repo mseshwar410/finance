@@ -28,7 +28,7 @@ export default function Login() {
   const schema = Yup.object({
     identifier: Yup.string()
       .required("Email or mobile number is required")
-      .test("email-or-mobile", "Must be a valid email or 10-digit mobile number", function(value) {
+      .test("email-or-mobile", "Must be a valid email or 10-digit mobile number", function (value) {
         if (!value) return false;
         // Check if it's a valid email
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -116,7 +116,7 @@ export default function Login() {
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-white leading-tight">
-              Welcome Back
+              Welcome Back HI
             </h1>
             <p className="text-slate-300 text-xs">
               Loan Management System
