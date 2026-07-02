@@ -21,6 +21,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
         RoleModule,
         LoginModule,
         ClientsModule,
+
         AddNewAddressModule,
         LinesModule,
         AccountsModule,
@@ -37,4 +38,4 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     controllers: [],
     providers: []
 })
-export class AppModule {}
+export class AppModule { }
