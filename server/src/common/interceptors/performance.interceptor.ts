@@ -63,6 +63,8 @@ export class PerformanceInterceptor implements NestInterceptor {
 
             if (this.isDev) {
                 this.logPerformanceMetrics(metrics);
+            } else {
+                this.logProductionMetrics(metrics);
             }
 
             // Clean up metrics after processing
@@ -80,6 +82,22 @@ export class PerformanceInterceptor implements NestInterceptor {
         } else if (duration > 100) {
             console.log(`⚡ FAST REQUEST: ${method} ${url} - ${duration}ms (${statusCode})`);
         }
+    }
+
+    private logProductionMetrics(metrics: PerformanceMetrics) {
+        const { method, url, duration, statusCode, ip } = metrics;
+        console.log(
+            JSON.stringify({
+                timestamp: new Date().toISOString(),
+                level: 'INFO',
+                context: 'HTTP',
+                method,
+                url,
+                duration: `${duration}ms`,
+                statusCode,
+                ip
+            })
+        );
     }
 
     // Get current performance statistics

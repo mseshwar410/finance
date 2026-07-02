@@ -214,7 +214,9 @@ class App {
 
     // Enable URI-based versioning using configuration
     setupVersioning() {
-        this.app.setGlobalPrefix(appConfig.server.routePrefix); // API route prefix
+        this.app.setGlobalPrefix(appConfig.server.routePrefix, {
+            exclude: ['hc']
+        }); // API route prefix
         this.app.enableVersioning({
             type: VersioningType.URI, // Use URI-based versioning
             defaultVersion: appConfig.server.version // Default API version
@@ -260,11 +262,18 @@ class App {
         // Add graceful shutdown handlers
         if (appConfig.gracefulShutdown.enabled) {
             appConfig.gracefulShutdown.signals.forEach(signal => {
-                process.on(signal as NodeJS.Signals, () => {
+                process.on(signal as NodeJS.Signals, async () => {
                     if (appConfig.gracefulShutdown.logShutdown) {
                         Logger.log(`${signal} received, shutting down gracefully`);
                     }
-                    this.app.close();
+                    try {
+                        await this.app.close();
+                        Logger.log('Application closed gracefully');
+                        process.exit(0);
+                    } catch (error) {
+                        Logger.error('Error during graceful shutdown:', error);
+                        process.exit(1);
+                    }
                 });
             });
         }

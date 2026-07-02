@@ -73,9 +73,23 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
     async onApplicationBootstrap() {
         try {
             if (!PrismaService.isConnected) {
-                await this.$connect(); // Connect to database using optimized connection parameters
-                PrismaService.isConnected = true;
-                this.chalk.success('Database connection established');
+                let retries = 5;
+                const delay = 3000; // 3 seconds
+                while (retries > 0) {
+                    try {
+                        await this.$connect(); // Connect to database using optimized connection parameters
+                        PrismaService.isConnected = true;
+                        this.chalk.success('Database connection established');
+                        break;
+                    } catch (error) {
+                        retries--;
+                        this.chalk.warn(`Database connection failed. Retries remaining: ${retries}. Error: ${error.message}`);
+                        if (retries === 0) {
+                            throw error;
+                        }
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
             }
 
             // Run seeding asynchronously to not block startup if database seeding is enabled

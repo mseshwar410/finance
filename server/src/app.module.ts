@@ -8,6 +8,7 @@ import { CashInHandModule } from './modules/cash-in-hand/cash-in-hand.module';
 import { ClientsModule } from './modules/clients/clients.module';
 import { CollectionsModule } from './modules/collections/collections.module';
 import { ExpenseMasterModule } from './modules/expense-master/expense-master.module';
+import { HealthModule } from './modules/health/health.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { LoginModule } from './modules/login/login.module';
 import { RoleModule } from './modules/roles/roles.module';
@@ -30,6 +31,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
         CashInHandModule,
         UsersModule,
         VouchersModule,
+        HealthModule,
         ClsModule.forRoot({
             global: true,
             middleware: { mount: true }
