@@ -6,12 +6,8 @@ import { seedDatabase } from './seed';
 
 const { sql } = appConfig.database;
 
-if (process.env.DATABASE_URL) {
-    const maskedUrl = process.env.DATABASE_URL.replace(/:([^:@]+)@/, ':***@');
-    console.log(`[Database] DATABASE_URL is already set in environment: ${maskedUrl}`);
-} else {
+if (!process.env.DATABASE_URL) {
     process.env.DATABASE_URL = `mysql://${sql.username}:${sql.password}@${sql.host}:${sql.port}/${sql.database}?connection_limit=${sql.connectionLimit}&pool_timeout=${sql.performance.poolTimeout}&socket_timeout=${sql.performance.socketTimeout}&connect_timeout=${sql.performance.connectTimeout}&sslmode=PREFERRED&query_timeout=${sql.performance.queryTimeout}`;
-    console.log('[Database] Loaded database configuration from environment JSON file');
 }
 
 @Injectable()
@@ -21,9 +17,6 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
     private static isConnected = false;
 
     constructor() {
-        const url = process.env.DATABASE_URL || '';
-        const maskedUrl = url.replace(/:([^:@]+)@/, ':***@');
-        console.log(`[Database] Initializing Prisma Client with URL: ${maskedUrl}`);
         super({
             datasources: {
                 db: {
@@ -34,10 +27,10 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
                 // Environment-aware logging configuration
                 ...(appConfig.server.mode === 'development'
                     ? [
-                          { emit: 'event', level: 'query' }, // Log all queries in development
-                          { emit: 'event', level: 'info' }, // Log info messages in development
-                          { emit: 'event', level: 'warn' } // Log warnings in development
-                      ]
+                        { emit: 'event', level: 'query' }, // Log all queries in development
+                        { emit: 'event', level: 'info' }, // Log info messages in development
+                        { emit: 'event', level: 'warn' } // Log warnings in development
+                    ]
                     : []),
                 { emit: 'event', level: 'error' } // Always log errors regardless of environment
             ] as Prisma.LogDefinition[],
