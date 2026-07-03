@@ -159,7 +159,7 @@ export default function AccountClose() {
 
         <div className="p-5 space-y-5">
           {/* Inputs Section */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Line No */}
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
@@ -173,7 +173,53 @@ export default function AccountClose() {
                 error={errors.lineNo}
                 placeholder="Select Line"
               />
-              {errors.lineNo && <span className="text-xs text-red-500 mt-0.5">⚠ {errors.lineNo}</span>}
+            </div>
+
+            {/* Close Date */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                <Calendar className="text-slate-400" size={13} />
+                <span>Close Date</span>
+                <span className="text-red-500">*</span>
+              </label>
+              <DatePicker
+                value={closeDate ? dayjs(closeDate, 'DD-MM-YYYY') : null}
+                format="DD/MM/YYYY"
+                onChange={(v) => {
+                  setCloseDate(v ? v.format('DD-MM-YYYY') : '');
+                }}
+                slotProps={{
+                  textField: {
+                    size: 'small',
+                    fullWidth: true,
+                    sx: {
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        height: '48px',
+                        backgroundColor: 'white',
+                        fontFamily: 'inherit',
+                        fontSize: '0.875rem',
+                        '& fieldset': {
+                          borderColor: '#cbd5e1',
+                        },
+                        '&:hover fieldset': {
+                          borderColor: '#3b82f6',
+                        },
+                        '&.Mui-focused fieldset': {
+                          borderColor: '#3b82f6',
+                          borderWidth: '1px',
+                        },
+                      },
+                      '& .MuiInputBase-input': {
+                        padding: '12px 16px',
+                        color: '#1e293b',
+                        fontWeight: 600,
+                        fontFamily: 'inherit',
+                      },
+                    },
+                  },
+                }}
+              />
             </div>
 
             {/* Account No */}
@@ -259,50 +305,7 @@ export default function AccountClose() {
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                   <span>Closure Settings</span>
                 </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {/* Close Date */}
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Close Date</label>
-                    <DatePicker
-                      value={closeDate ? dayjs(closeDate, 'DD-MM-YYYY') : null}
-                      format="DD/MM/YYYY"
-                      onChange={(v) => {
-                        setCloseDate(v ? v.format('DD-MM-YYYY') : '');
-                      }}
-                      slotProps={{
-                        textField: {
-                          size: 'small',
-                          fullWidth: true,
-                          sx: {
-                            '& .MuiOutlinedInput-root': {
-                              borderRadius: '8px',
-                              height: '38px',
-                              backgroundColor: 'white',
-                              fontFamily: 'inherit',
-                              fontSize: '0.8125rem',
-                              '& fieldset': {
-                                borderColor: '#cbd5e1',
-                              },
-                              '&:hover fieldset': {
-                                borderColor: '#3b82f6',
-                              },
-                              '&.Mui-focused fieldset': {
-                                borderColor: '#3b82f6',
-                                borderWidth: '1px',
-                              },
-                            },
-                            '& .MuiInputBase-input': {
-                              padding: '8px 12px',
-                              color: '#1e293b',
-                              fontWeight: 600,
-                              fontFamily: 'inherit',
-                            },
-                          },
-                        },
-                      }}
-                    />
-                  </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Adjustment Type */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Adjustment Type</label>
