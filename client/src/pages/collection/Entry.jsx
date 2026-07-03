@@ -642,19 +642,19 @@ export default function CollectionEntry() {
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 min-h-screen">
+      <div className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-3 sm:p-4 min-h-screen transition-colors duration-300">
         <div className="max-w-7xl mx-auto">
           {/* ── Body ── */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
             {/* Sub-header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50/60 flex-wrap gap-3">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex-wrap gap-3">
               <div className="hidden lg:flex items-center gap-2.5">
                 <div className="bg-gradient-to-r from-emerald-500 to-teal-500 p-2 rounded-xl text-white">
                   <ReceiptText size={16} />
                 </div>
                 <div>
-                  <h1 className="text-sm font-bold text-slate-800">Collection Entry</h1>
-                  <p className="text-slate-400 text-xs">Search account to load loan details</p>
+                  <h1 className="text-sm font-bold text-slate-800 dark:text-slate-200">Collection Entry</h1>
+                  <p className="text-slate-400 dark:text-slate-500 text-xs">Search account to load loan details</p>
                 </div>
               </div>
 
@@ -666,7 +666,7 @@ export default function CollectionEntry() {
                   disabled={!accountDetails}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs border ${accountDetails
                     ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 shadow-md shadow-amber-600/20 cursor-pointer'
-                    : 'bg-slate-100 text-slate-400 border-slate-200 opacity-50 cursor-not-allowed'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800 opacity-50 cursor-not-allowed'
                     }`}
                 >
                   <ReceiptText size={14} />
@@ -691,7 +691,7 @@ export default function CollectionEntry() {
                   }}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border ${(showCurColPanel || isCurColModalOpen)
                     ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-100/70'
+                    : 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/30'
                     }`}
                 >
                   <Banknote size={14} />
@@ -704,7 +704,7 @@ export default function CollectionEntry() {
                     onClick={() => setShowCustomerInfo(!showCustomerInfo)}
                     className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border lg:hidden ${showCustomerInfo
                       ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20'
-                      : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-100/70'
+                      : 'bg-blue-50 dark:bg-blue-955/20 text-blue-700 dark:text-blue-400 border-blue-100 dark:border-blue-900/30 hover:bg-blue-100/70 dark:hover:bg-blue-955/30'
                       }`}
                   >
                     <User size={14} />
@@ -771,7 +771,7 @@ export default function CollectionEntry() {
                 {/* ── COLUMN 1: Input Fields (spans 5 columns if panel open, otherwise 7) ── */}
                 <div className={`${showCurColPanel ? 'lg:col-span-5' : 'lg:col-span-7'} space-y-3 flex flex-col justify-between transition-all duration-300`}>
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 border-b border-slate-100 pb-1.5">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800 pb-1.5">
                       Collection Input
                     </h3>
 
@@ -892,10 +892,10 @@ export default function CollectionEntry() {
                               setErrors((p) => ({ ...p, paymentMode: undefined }));
                             }}
                             className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${isSearching || isSaving || !accountDetails
-                              ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
+                              ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800'
                               : paymentMode === 'CASH'
                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20'
-                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
+                                : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
                               }`}
                           >
                             <Wallet size={14} />
@@ -909,10 +909,10 @@ export default function CollectionEntry() {
                               setErrors((p) => ({ ...p, paymentMode: undefined }));
                             }}
                             className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${isSearching || isSaving || !accountDetails
-                              ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200'
+                              ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800'
                               : paymentMode === 'UPI'
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
-                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
+                                : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
                               }`}
                           >
                             <CreditCard size={14} />
@@ -948,15 +948,15 @@ export default function CollectionEntry() {
                     {isSearching ? (
                       <CustomerInfoSkeleton />
                     ) : accountDetails ? (
-                      <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 mt-4 max-w-2xl min-h-[180px] h-auto animate-in fade-in duration-200`}>
+                      <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 dark:bg-emerald-950/10 border border-emerald-100 dark:border-emerald-900/30 rounded-2xl p-4 mt-4 max-w-2xl min-h-[180px] h-auto animate-in fade-in duration-200`}>
                         {/* Header Row: Title on Left, Photo Box on Right */}
-                        <div className="flex justify-between items-center border-b border-emerald-100/60 pb-2 mb-3">
-                          <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5">
+                        <div className="flex justify-between items-center border-b border-emerald-100/60 dark:border-emerald-900/30 pb-2 mb-3">
+                          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-450 uppercase tracking-wide flex items-center gap-1.5">
                             <User size={13} className="text-emerald-600" /> Customer Info
                           </p>
                           {/* Photo Box */}
-                          <div className="w-12 h-14 bg-slate-100 border border-slate-200 rounded-lg flex flex-col items-center justify-center text-slate-400 gap-0.5 shadow-xs select-none flex-none">
-                            <User size={14} className="text-slate-300" />
+                          <div className="w-12 h-14 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 gap-0.5 shadow-xs select-none flex-none">
+                            <User size={14} className="text-slate-300 dark:text-slate-600" />
                             <span className="text-[7px] font-bold uppercase tracking-wider">No Photo</span>
                           </div>
                         </div>
@@ -965,25 +965,25 @@ export default function CollectionEntry() {
                         <div className="space-y-1.5 text-xs">
                           {accountDetails.customerName && (
                             <div className="flex items-start">
-                              <span className="w-20 font-semibold text-slate-500 flex-none">Name:</span>
-                              <span className="flex-1 font-bold text-slate-800">{accountDetails.customerName}</span>
+                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">Name:</span>
+                              <span className="flex-1 font-bold text-slate-800 dark:text-slate-200">{accountDetails.customerName}</span>
                             </div>
                           )}
                           {accountDetails.customerCode && (
                             <div className="flex items-start">
-                              <span className="w-20 font-semibold text-slate-500 flex-none">ID:</span>
-                              <span className="flex-1 font-semibold text-emerald-800">{accountDetails.customerCode}</span>
+                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">ID:</span>
+                              <span className="flex-1 font-semibold text-emerald-800 dark:text-emerald-400">{accountDetails.customerCode}</span>
                             </div>
                           )}
                           {accountDetails.phone && (
                             <div className="flex items-start">
-                              <span className="w-20 font-semibold text-slate-500 flex-none">Mobile:</span>
+                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">Mobile:</span>
                               <a
                                 href={`tel:${accountDetails.phone}`}
-                                className="flex-1 font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
+                                className="flex-1 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline flex items-center gap-1"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <Phone size={13} className="text-blue-500 flex-none" />
+                                <Phone size={13} className="text-blue-500 dark:text-blue-400 flex-none" />
                                 <span>{accountDetails.phone}</span>
                               </a>
                             </div>
@@ -1011,7 +1011,7 @@ export default function CollectionEntry() {
                   </div>
 
                   {/* ── Action Buttons ── */}
-                  <div className="mt-6 border-t border-slate-100 pt-4 flex justify-between items-center gap-4 max-w-2xl">
+                  <div className="mt-6 border-t border-slate-100 dark:border-slate-800 pt-4 flex justify-between items-center gap-4 max-w-2xl">
                     {isSearching ? (
                       <ActionButtonsSkeleton />
                     ) : (
@@ -1022,7 +1022,7 @@ export default function CollectionEntry() {
                             type="button"
                             onClick={handlePrev}
                             disabled={isSearching || isSaving || !accountDetails || currentIdx <= 0}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             <ChevronLeft size={14} />
                             Prev
@@ -1031,7 +1031,7 @@ export default function CollectionEntry() {
                             type="button"
                             onClick={handleNext}
                             disabled={isSearching || isSaving || !accountDetails || currentIdx === -1 || currentIdx >= activeAccounts.length - 1}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             Next
                             <ChevronRight size={14} />

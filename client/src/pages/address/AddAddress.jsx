@@ -268,9 +268,9 @@ function AddressFormFields({ isSubmitting }) {
   };
 
   return (
-    <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col min-h-[460px] md:min-h-[500px]">
+    <div className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col min-h-[460px] md:min-h-[500px]">
       {/* Tabs Navigation */}
-      <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 sm:px-4">
+      <div className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-3 py-2 sm:px-4">
         <div className="flex flex-wrap gap-1 sm:gap-2">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -281,10 +281,10 @@ function AddressFormFields({ isSubmitting }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                className={`relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
-                    : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-800'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 <Icon size={14} className="sm:w-4 sm:h-4" />
@@ -360,14 +360,14 @@ function AddressFormFields({ isSubmitting }) {
             </div>
             <div className="mt-3 sm:mt-4">
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <span>Full Address</span>
                   <span className="text-red-500">*</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => setIsMapOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-xs font-semibold hover:bg-blue-100 active:bg-blue-200 transition-all cursor-pointer font-inter animate-pulse hover:animate-none"
+                  className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/30 rounded-lg text-xs font-semibold hover:bg-blue-100 dark:hover:bg-blue-950/30 active:bg-blue-200 dark:active:bg-blue-950/40 transition-all cursor-pointer font-inter animate-pulse hover:animate-none"
                 >
                   <MapPin size={13} className="text-blue-500" />
                   Locate on Map / GPS
@@ -436,13 +436,13 @@ function AddressFormFields({ isSubmitting }) {
       </div>
 
       {/* Footer Navigation Buttons */}
-      <div className="bg-slate-50 border-t border-slate-200 px-4 py-3 sm:px-6 flex justify-between items-center">
+      <div className="bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 px-4 py-3 sm:px-6 flex justify-between items-center">
         <div>
           {activeTab !== 'personal' && (
             <button
               type="button"
               onClick={handlePrev}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200/70 rounded-xl transition-all duration-200 border border-slate-300 shadow-sm"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 border border-slate-300 dark:border-slate-700 shadow-sm cursor-pointer"
             >
               <ChevronLeft size={16} />
               Previous
@@ -455,7 +455,7 @@ function AddressFormFields({ isSubmitting }) {
             <button
               type="button"
               onClick={handleNext}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200/70 rounded-xl transition-all duration-200 border border-slate-300 shadow-sm"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 border border-slate-300 dark:border-slate-700 shadow-sm cursor-pointer"
             >
               Next
               <ChevronRight size={16} />
@@ -497,24 +497,24 @@ export default function AddAddress() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-2 sm:p-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-2 sm:p-4 transition-colors duration-300">
       <div className="max-w-7xl mx-auto flex flex-col gap-3">
         {/* Header */}
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-3 border border-slate-200">
+        <div className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-sm p-3 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="bg-blue-500 p-2 rounded-xl flex-shrink-0">
                 <User className="text-white" size={20} />
               </div>
               <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Add New Address</h1>
-                <p className="text-slate-500 text-[11px] sm:text-xs">Complete the customer address form below</p>
+                <h1 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight">Add New Address</h1>
+                <p className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs">Complete the customer address form below</p>
               </div>
             </div>
             <div>
               <button
                 onClick={handleBack}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-xs sm:text-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-200 shadow-sm text-xs sm:text-sm cursor-pointer"
               >
                 <ArrowLeft size={14} className="sm:w-4 sm:h-4" />
                 Back

@@ -29,19 +29,19 @@ export default function Modal({
       {/* Backdrop click to close */}
       <div className="absolute inset-0" onClick={onClose} />
 
-      <div className={`bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${maxWidth} max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 relative z-10`}>
+      <div className={`bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-850 w-full ${maxWidth} max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 relative z-10`}>
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 bg-slate-50">
+        <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
           <div className="flex items-center gap-2.5">
             {Icon && (
-              <div className="bg-slate-200 p-2 rounded-xl text-slate-700">
+              <div className="bg-slate-200 dark:bg-slate-800 p-2 rounded-xl text-slate-700 dark:text-slate-300">
                 <Icon size={18} />
               </div>
             )}
             <div>
-              {title && <h3 className="font-bold text-slate-800 text-sm sm:text-base">{title}</h3>}
+              {title && <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm sm:text-base">{title}</h3>}
               {subtitle && (
-                <div className="flex flex-wrap items-center gap-1 mt-0.5 text-slate-500 text-[10px] sm:text-xs">
+                <div className="flex flex-wrap items-center gap-1 mt-0.5 text-slate-500 dark:text-slate-400 text-[10px] sm:text-xs">
                   {subtitle}
                 </div>
               )}
@@ -49,7 +49,7 @@ export default function Modal({
           </div>
           <button
             onClick={onClose}
-            className="p-1 cursor-pointer rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1 cursor-pointer rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X size={20} />
           </button>
