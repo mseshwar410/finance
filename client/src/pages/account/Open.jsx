@@ -249,7 +249,7 @@ function AccountFormContent({ handleBack }) {
     }
   };
 
-  // Restore form data if returning from edit address
+  // Restore form data if returning from edit address, or initialize customerId if passed from address page
   useEffect(() => {
     if (location.state?.formData) {
       const { formData } = location.state;
@@ -261,8 +261,17 @@ function AccountFormContent({ handleBack }) {
       
       // Clear navigation state
       navigate(location.pathname, { replace: true, state: null });
+    } else {
+      const searchParams = new URLSearchParams(location.search);
+      const passedCustomerId = location.state?.customerId || searchParams.get('customerId');
+      if (passedCustomerId && customerId !== passedCustomerId) {
+        setValue('customerId', passedCustomerId);
+        loadCustomer(passedCustomerId).catch(() => {});
+        // Clear navigation state to avoid refetching on refresh
+        navigate(location.pathname, { replace: true, state: null });
+      }
     }
-  }, [location.state, reset, loadCustomer, navigate, location.pathname]);
+  }, [location.state, location.search, location.pathname, customerId, reset, loadCustomer, navigate, setValue]);
 
   // Handle Account Number Search & Availability checks (RENEWAL and NEW account types)
   const handleAccountNoBlur = async () => {
@@ -598,24 +607,24 @@ function AccountFormContent({ handleBack }) {
   return (
     <div>
       {/* Sub-header */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50/60">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200/60 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40">
         <div className="flex items-center gap-2.5">
-          <div className="bg-gradient-to-r from-purple-500 to-pink-500 p-2 rounded-xl text-white">
+          <div className="bg-gradient-to-br from-violet-500 to-purple-600 p-2 rounded-xl text-white shadow-sm shadow-purple-500/20">
             <CreditCard size={16} />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-800">{t('account-opening')}</h2>
-            <p className="text-slate-400 text-xs">{t('create-new-loan-account')}</p>
+            <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">{t('account-opening')}</h2>
+            <p className="text-slate-400 dark:text-slate-500 text-[11px]">{t('create-new-loan-account')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold px-2.5 py-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-            {t('mode')}: {accountType === 'NEW' ? t('new') : t('renewal')}
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-700">
+            {accountType === 'NEW' ? t('new') : t('renewal')}
           </span>
           <button
             type="button"
             onClick={handleBack}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 font-semibold hover:bg-slate-50 transition-all text-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-xs shadow-sm"
           >
             <ArrowLeft size={12} />
             {t('back')}
@@ -630,7 +639,7 @@ function AccountFormContent({ handleBack }) {
         
         {/* Fields Area */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4">
             {/* Account Type */}
             <SelectField name="accountType" label={t('account-type')} options={accountTypeOptions} compact required />
 
@@ -895,15 +904,19 @@ function AccountFormContent({ handleBack }) {
 
 export default function AccountOpen() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useLanguage();
   const [createLoanAccount] = useCreateLoanAccountMutation();
 
   const { data: dbLines } = useGetLinesQuery();
   const rawLines = dbLines?.data || dbLines;
 
+  const searchParams = new URLSearchParams(location.search);
+  const paramCustomerId = location.state?.customerId || searchParams.get('customerId') || '';
+
   const defaultValues = {
     accountType: 'NEW',
-    customerId: '',
+    customerId: paramCustomerId,
     lineNo: '',
     openDate: dayjs().format('DD-MM-YYYY'),
     accountNo: '',
@@ -999,7 +1012,7 @@ export default function AccountOpen() {
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 md:p-6">
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-5xl mx-auto w-full">
           {/* Form Container */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             <FormContainer

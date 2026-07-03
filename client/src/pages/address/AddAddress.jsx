@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, MapPin, Search, X, Loader2 } from 'lucide-react';
+import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, MapPin, Search, X, Loader2, CheckCircle2, Copy, Check, Plus, Eye, List } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../authentication/AuthContext';
 import { useFormContext } from 'react-hook-form';
@@ -10,23 +10,24 @@ import { useCreateAddressMutation, useLazyGetAddressByIdQuery } from '~services/
 import { toast } from 'sonner';
 
 import MapModal from '../../components/MapModal';
+import Modal from '@/components/ui/Modal';
 
 const formatCustomerId = (value, orgCode) => {
   if (!value) return '';
   const trimmed = value.trim();
   if (!trimmed) return '';
-  
+
   if (/^\d+$/.test(trimmed)) {
     return `${orgCode}${trimmed.padStart(4, '0')}`;
   }
-  
+
   const regex = new RegExp(`^(${orgCode})\\s*(\\d+)$`, 'i');
   const match = trimmed.match(regex);
   if (match) {
     const numPart = match[2];
     return `${orgCode}${numPart.padStart(4, '0')}`;
   }
-  
+
   return trimmed;
 };
 
@@ -82,13 +83,13 @@ function AddressFormFields({ isSubmitting }) {
 
   const handleMapConfirm = (resolvedAddress, coords) => {
     const addr = resolvedAddress.address || {};
-    
+
     // Set PIN code
     const postcode = addr.postcode || '';
     if (postcode && /^\d{6}$/.test(postcode)) {
       setValue('pincode', postcode, { shouldValidate: true });
     }
-    
+
     // Set Area
     const areaVal = addr.suburb || addr.neighbourhood || addr.city_district || addr.village || addr.city || '';
     if (areaVal) {
@@ -102,15 +103,15 @@ function AddressFormFields({ isSubmitting }) {
       });
       setValue('area', areaVal, { shouldValidate: true });
     }
-    
+
     // Format full address
     let fullAddr = resolvedAddress.display_name;
     fullAddr += `\nGPS: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`;
-    
+
     setValue('address', fullAddr, { shouldValidate: true });
     setValue('latitude', coords.lat);
     setValue('longitude', coords.lng);
-    
+
     toast.success('Address and GPS coordinates auto-filled successfully!');
   };
 
@@ -134,7 +135,7 @@ function AddressFormFields({ isSubmitting }) {
               setGuarantorInfo(res);
             }
           })
-          .catch(() => {})
+          .catch(() => { })
           .finally(() => {
             setGuarantorLoading(false);
           });
@@ -208,12 +209,12 @@ function AddressFormFields({ isSubmitting }) {
     if (pincodeData && pincodeData[0] && pincodeData[0].Status === 'Success' && pincodeData[0].PostOffice) {
       const postOffices = pincodeData[0].PostOffice;
       const areas = postOffices.map(po => po.Name);
-      
+
       const currentArea = getValues('area');
       if (currentArea && !areas.includes(currentArea)) {
         areas.push(currentArea);
       }
-      
+
       const options = areas.map(a => ({ value: a, label: a }));
       setAreaOptions(options);
 
@@ -281,11 +282,10 @@ function AddressFormFields({ isSubmitting }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
+                className={`relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${isActive
+                  ? 'bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-md shadow-purple-500/20'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
               >
                 <Icon size={14} className="sm:w-4 sm:h-4" />
                 <span>{tab.label}</span>
@@ -311,19 +311,20 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="blue"
             className="mb-0"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <SelectField name="title" label="Title" options={titleOptions} />
-              <InputField name="name" label="First Name" placeholder="First name" required />
-              <InputField name="surname" label="Surname" placeholder="Surname" />
-              <InputField name="mobileNumber" label="Mobile Number" type="tel" placeholder="10-digit mobile" required />
-              <InputField name="pincode" label="PIN Code" placeholder="6-digit PIN" required />
-              <SelectField name="area" label="Area" options={areaOptions} required />
-              <InputField name="creditLimit" label="Credit Limit" placeholder="0.00" icon={CreditCard} required />
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <SelectField name="title" label="Title" options={titleOptions} compact />
+              <InputField name="name" label="First Name" placeholder="First name" compact required />
+              <InputField name="surname" label="Surname" placeholder="Surname" compact />
+              <InputField name="mobileNumber" label="Mobile Number" type="tel" placeholder="10-digit mobile" compact required />
+              <InputField name="pincode" label="PIN Code" placeholder="6-digit PIN" compact required />
+              <SelectField name="area" label="Area" options={areaOptions} compact required />
+              <InputField name="creditLimit" label="Credit Limit" placeholder="0.00" icon={CreditCard} compact required />
               <div className="flex flex-col">
                 <InputField
                   name="guarantorCode"
-                  label="Supporting Customer ID"
+                  label="Supporting Cus ID"
                   placeholder={`e.g. ${orgCode}0001`}
+                  compact
                   onChange={(e) => {
                     const val = e.target.value;
                     setValue('guarantorCode', val, { shouldValidate: true });
@@ -349,11 +350,15 @@ function AddressFormFields({ isSubmitting }) {
                   isLoading={guarantorLoading}
                 />
                 {!guarantorLoading && guarantorCode && guarantorCode.trim().length >= 4 && !guarantorInfo && (
-                  <p className="text-xs text-rose-500 mt-1 pl-1">Supporter not found</p>
+                  <p className="text-[11px] text-rose-500 font-semibold mt-1 pl-0.5 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block"></span>
+                    Not found
+                  </p>
                 )}
                 {!guarantorLoading && guarantorInfo && (
-                  <p className="text-xs text-emerald-600 font-medium mt-1 pl-1">
-                    Supporter: {guarantorInfo.name} {guarantorInfo.surname || ''} 
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1 pl-0.5 flex items-center gap-1 truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block shrink-0"></span>
+                    {guarantorInfo.name} {guarantorInfo.surname || ''}
                   </p>
                 )}
               </div>
@@ -374,7 +379,7 @@ function AddressFormFields({ isSubmitting }) {
                 </button>
               </div>
               <TextAreaField name="address" placeholder="Enter complete address" rows={2} required />
-              
+
               <MapModal
                 isOpen={isMapOpen}
                 onClose={() => setIsMapOpen(false)}
@@ -393,11 +398,11 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="blue"
             className="mb-0"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <SelectField name="fatherTitle" label="Father's Title" options={fatherTitleOptions} />
-              <InputField name="fatherName" label="Father's Name" placeholder="Father's name" />
-              <InputField name="dob" label="Date of Birth" type="date" />
-              <InputField name="aadhaar" label="Aadhaar Number" placeholder="12-digit Aadhaar" />
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <SelectField name="fatherTitle" label="Father's Title" options={fatherTitleOptions} compact />
+              <InputField name="fatherName" label="Father's Name" placeholder="Father's name" compact />
+              <InputField name="dob" label="Date of Birth" type="date" compact />
+              <InputField name="aadhaar" label="Aadhaar Number" placeholder="12-digit Aadhaar" compact />
             </div>
           </FormSection>
         </div>
@@ -410,11 +415,11 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="orange"
             className="mb-0"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <InputField name="idProof1" label="ID Proof 1" placeholder="e.g. PAN card" />
-              <InputField name="idProof2" label="ID Proof 2" placeholder="e.g. Voter ID" />
-              <InputField name="addressProof1" label="Address Proof 1" placeholder="e.g. Utility bill" />
-              <InputField name="addressProof2" label="Address Proof 2" placeholder="e.g. Rent agreement" />
+            <div className="grid grid-cols-2 sm:grid-cols-2 gap-3">
+              <InputField name="idProof1" label="ID Proof 1" placeholder="e.g. PAN card" compact />
+              <InputField name="idProof2" label="ID Proof 2" placeholder="e.g. Voter ID" compact />
+              <InputField name="addressProof1" label="Address Proof 1" placeholder="e.g. Utility bill" compact />
+              <InputField name="addressProof2" label="Address Proof 2" placeholder="e.g. Rent agreement" compact />
             </div>
           </FormSection>
         </div>
@@ -427,9 +432,9 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="cyan"
             className="mb-0"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 border-slate-100 pb-2">
-              <InputField name="shopType" label="Shop Type" placeholder="e.g. Retail" />
-              <InputField name="shopName" label="Shop Name" placeholder="Shop name" />
+            <div className="grid grid-cols-2 sm:grid-cols-2 gap-3">
+              <InputField name="shopType" label="Shop Type" placeholder="e.g. Retail" compact />
+              <InputField name="shopName" label="Shop Name" placeholder="Shop name" compact />
             </div>
           </FormSection>
         </div>
@@ -466,7 +471,7 @@ function AddressFormFields({ isSubmitting }) {
             type="submit"
             form="address-form"
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 rounded-xl transition-all duration-200 shadow-lg shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white rounded-xl transition-all duration-200 shadow-md shadow-purple-500/25 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <Save size={16} />
             {isSubmitting ? 'Saving...' : 'Save Address'}
@@ -481,13 +486,17 @@ export default function AddAddress() {
   const navigate = useNavigate();
   const [createAddress, { isLoading: isSubmitting }] = useCreateAddressMutation();
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [successData, setSuccessData] = useState(null);
+  const [formKey, setFormKey] = useState(0);
 
   const handleSubmit = async (data, methods) => {
     setErrorMsg('');
     try {
-      await createAddress(data).unwrap();
-      toast.success('Address saved successfully!');
-      navigate('/address/list');
+      const response = await createAddress(data).unwrap();
+      const customerData = response?.data || response;
+      setSuccessData(customerData);
+      setIsSuccessModalOpen(true);
     } catch (err) {
       console.error(err);
       const msg = err?.data?.message || err.message || 'An error occurred while saving the address.';
@@ -496,14 +505,39 @@ export default function AddAddress() {
     }
   };
 
+  const handleAddAnother = () => {
+    setFormKey(prev => prev + 1);
+    setIsSuccessModalOpen(false);
+    setSuccessData(null);
+  };
+
+  const handleViewDetails = () => {
+    setIsSuccessModalOpen(false);
+    if (successData?.customerCode) {
+      navigate(`/address/view/${successData.customerCode}`);
+    }
+  };
+
+  const handleOpenAccount = () => {
+    setIsSuccessModalOpen(false);
+    if (successData?.customerCode) {
+      navigate('/account/open', { state: { customerId: successData.customerCode } });
+    }
+  };
+
+  const handleGoToList = () => {
+    setIsSuccessModalOpen(false);
+    navigate('/address/list');
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-2 sm:p-4 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto flex flex-col gap-3">
+      <div className="max-w-3xl mx-auto w-full flex flex-col gap-3">
         {/* Header */}
         <div className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-sm p-3 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="bg-blue-500 p-2 rounded-xl flex-shrink-0">
+              <div className="bg-gradient-to-br from-violet-500 to-purple-600 p-2 rounded-xl flex-shrink-0 shadow-sm shadow-purple-500/20">
                 <User className="text-white" size={20} />
               </div>
               <div className="min-w-0">
@@ -532,6 +566,7 @@ export default function AddAddress() {
         )}
 
         <FormContainer
+          key={formKey}
           id="address-form"
           validationSchema={addressSchema}
           defaultValues={defaultValues}
@@ -540,6 +575,95 @@ export default function AddAddress() {
           <AddressFormFields isSubmitting={isSubmitting} errorMsg={errorMsg} />
         </FormContainer>
       </div>
+
+      {/* Success Modal */}
+      <Modal
+        isOpen={isSuccessModalOpen}
+        onClose={handleGoToList}
+        title="Address Saved Successfully"
+        subtitle="Customer record has been created and verified"
+        icon={CheckCircle2}
+        maxWidth="max-w-md"
+      >
+        <div className="flex flex-col items-center text-center p-2">
+          {/* Animated Success Circle */}
+          <div className="relative flex items-center justify-center w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-500 mb-3">
+            <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-20 animate-ping"></span>
+            <CheckCircle2 size={28} className="relative text-emerald-600 dark:text-emerald-400" />
+          </div>
+
+          <p className="text-slate-600 dark:text-slate-400 text-sm mb-4">
+            Customer record saved successfully.
+          </p>
+
+          {/* Premium Customer Info Card */}
+          <div className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-xl p-3 mb-4 shadow-inner text-left text-xs">
+            <div className="grid grid-cols-[85px_1fr] gap-x-2 gap-y-2">
+              <span className="font-bold text-slate-400 dark:text-slate-500">ID / Code:</span>
+              <span className="font-extrabold text-violet-600 dark:text-violet-400 font-mono tracking-wide">
+                {successData?.customerCode}
+              </span>
+
+              <span className="font-bold text-slate-400 dark:text-slate-500">Name:</span>
+              <span className="font-bold text-slate-800 dark:text-slate-100">
+                {successData?.title ? `${successData.title}. ` : ''}
+                {successData?.name} {successData?.surname || ''}
+              </span>
+
+              {successData?.mobileNumber && (
+                <>
+                  <span className="font-bold text-slate-400 dark:text-slate-500">Mobile:</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                    {successData.mobileNumber}
+                  </span>
+                </>
+              )}
+
+              {(successData?.area || successData?.pincode) && (
+                <>
+                  <span className="font-bold text-slate-400 dark:text-slate-500">Area/PIN:</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                    {successData.area ? `${successData.area}, ` : ''}
+                    {successData.pincode || ''}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="w-full flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={handleOpenAccount}
+              className="w-full py-2.5 bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white rounded-xl font-bold text-sm transition-all duration-200 shadow-md shadow-purple-500/25 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <CreditCard size={16} />
+              Open Loan Account
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleAddAnother}
+                className="py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm animate-pulse hover:animate-none"
+              >
+                <Plus size={14} />
+                Add Another
+              </button>
+
+              <button
+                type="button"
+                onClick={handleViewDetails}
+                className="py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+              >
+                <Eye size={14} />
+                View Details
+              </button>
+            </div>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -52,6 +52,8 @@ import Authorization from "../pages/authorization";
 // Chit Fund Pages
 import ChitMaster from "../pages/chit/Master";
 import ChitVoucher from "../pages/chit/Voucher";
+import ChitReport from "@/pages/chit/ChitReport";
+
 
 // Expense Pages
 import ExpenseMaster from "../pages/expense/Master";
@@ -85,6 +87,7 @@ import FinanceCreation from "../pages/group/Finance";
 import AddUsers from "../pages/users/Add";
 import PasswordChange from "../pages/users/Password";
 import RoleControl from "../pages/users/Roles";
+import NotFound from "../pages/error/NotFound";
 
 export const appRoutes = (
   <>
@@ -146,6 +149,7 @@ export const appRoutes = (
       {/* Chit Fund Routes */}
       <Route path="chit/master" element={<ChitMaster />} />
       <Route path="chit/voucher" element={<ChitVoucher />} />
+      <Route path="chit/reports" element={<ChitReport />} />
 
       {/* Expense Routes */}
       <Route path="expense/master" element={<ExpenseMaster />} />
@@ -194,6 +198,6 @@ export const appRoutes = (
     </Route>
 
     {/* DEFAULT */}
-    <Route path="*" element={<>Not found 404 </>} />
+    <Route path="*" element={<NotFound />} />
   </>
 );
