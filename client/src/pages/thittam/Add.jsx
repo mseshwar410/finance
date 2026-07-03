@@ -322,7 +322,7 @@ export default function ThittamReport() {
       currentAccountMinus: 0,
       overdueAccountMinus: 0,
       discount: 0,
-      totalLoanAmount: dbComputedValues.totalLoanAmount || 0,
+      totalLoanAmount: dbComputedValues.totalLoanAmount + dbComputedValues.interestAmount || 0,
       expenses: dbComputedValues.expenses || 0,
       lvDebitAmount: dbComputedValues.lvDebitAmount || 0,
       lineReturn: dbComputedValues.lineReturn || 0,
