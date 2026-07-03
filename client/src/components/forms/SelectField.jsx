@@ -52,7 +52,7 @@ const SelectField = ({
           } ${disabled ? 'bg-gray-100 dark:bg-slate-800 cursor-not-allowed opacity-70' : ''}`}
         >
           {options.map((option, index) => (
-            <option className='text-slate-800 dark:text-slate-200 dark:bg-slate-900' key={index} value={option.value || option}>
+            <option className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100" key={index} value={option.value || option}>
               {option.label || option}
             </option>
           ))}

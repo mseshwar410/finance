@@ -76,10 +76,10 @@ export default function LineSelect({
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'
           } ${disabled || isLoading ? 'bg-gray-100 dark:bg-slate-800 cursor-not-allowed opacity-70' : ''}`}
         >
-          <option value="" disabled hidden className="dark:bg-slate-900">{isLoading ? 'Loading Lines...' : placeholder}</option>
-          {includeAllOption && <option value="all" className="dark:bg-slate-900">All Lines</option>}
+          <option value="" disabled hidden className="bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400">{isLoading ? 'Loading Lines...' : placeholder}</option>
+          {includeAllOption && <option value="all" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">All Lines</option>}
           {lineOptions.map((o) => (
-            <option className='text-slate-800 dark:text-slate-200 dark:bg-slate-900' key={o.value} value={o.value}>
+            <option className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100" key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}

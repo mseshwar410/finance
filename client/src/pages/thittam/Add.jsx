@@ -475,7 +475,7 @@ export default function ThittamReport() {
                 <input
                   type="text"
                   readOnly
-                  value={reportDate ? dayjs(reportDate).format('DD/MM/YYYY') : ''}
+                  value={reportDate ? dayjs(reportDate).format('DD-MM-YYYY') : ''}
                   placeholder="DD/MM/YYYY"
                   className="w-full border-none outline-none focus:outline-none text-sm font-semibold text-slate-700 bg-transparent cursor-pointer pointer-events-none pr-8"
                 />
