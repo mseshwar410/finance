@@ -17,12 +17,10 @@ import {
 import dayjs from 'dayjs';
 import {
   useGetLinesQuery,
-  useLazyGetAccountsQuery,
-  useLazyGetCollectionsByDateQuery,
-  useLazyGetCashInHandQuery,
-  useLazyGetVouchersQuery
+  useLazyGetThittamReportQuery
 } from '~services/apiSlice';
 import CurrentCollectionModal from '../collection/components/CurrentCollectionModal';
+import ChitFundModal from './components/ChitFundModal';
 
 // Helper to format currency in Indian format (e.g. 21,83,732)
 const fmt = (v) => {
@@ -43,15 +41,12 @@ export default function ThittamReport() {
   const [isSearched, setIsSearched] = useState(false);
   const [isCurrentColModalOpen, setIsCurrentColModalOpen] = useState(false);
   const [isOverdueColModalOpen, setIsOverdueColModalOpen] = useState(false);
+  const [isChitFundModalOpen, setIsChitFundModalOpen] = useState(false);
   const dateInputRef = React.useRef(null);
 
   // ── Lazy Queries ──
-  const [triggerGetAccounts, { data: accountsData, isFetching: isFetchingAccounts }] = useLazyGetAccountsQuery();
-  const [triggerGetCollections, { data: collectionsData, isFetching: isFetchingCollections }] = useLazyGetCollectionsByDateQuery();
-  const [triggerGetCashInHand, { data: cashInHandData, isFetching: isFetchingCashInHand }] = useLazyGetCashInHandQuery();
-  const [triggerGetVouchers, { data: vouchersData, isFetching: isFetchingVouchers }] = useLazyGetVouchersQuery();
-
-  const isFetchingData = isFetchingAccounts || isFetchingCollections || isFetchingCashInHand || isFetchingVouchers;
+  const [triggerGetThittamReport, { data: reportData, isFetching: isFetchingData }] = useLazyGetThittamReportQuery();
+  const isFetchingCollections = isFetchingData;
 
   // Parse lines for dropdown
   const lineOptions = useMemo(() => {
@@ -71,204 +66,13 @@ export default function ThittamReport() {
     }
   }, [lineOptions, lineNo]);
 
-  // ── Database Aggregations ──
-  const dbComputedValues = useMemo(() => {
-    if (!isSearched) return null;
-
-    const accounts = Array.isArray(accountsData) ? accountsData : (accountsData?.data || []);
-    const collections = Array.isArray(collectionsData) ? collectionsData : (collectionsData?.data || []);
-    const cashEntry = cashInHandData?.data || cashInHandData;
-    const vouchers = Array.isArray(vouchersData) ? vouchersData : (vouchersData?.data || []);
-
-    const selectedLineNum = parseInt(lineNo, 10);
-    const selectedDateStr = reportDate;
-
-    // Filter accounts belonging to this line
-    const lineAccounts = accounts.filter(acc => acc.lineNumber === selectedLineNum);
-
-    // Accounts opened today
-    const accountsOpenedToday = lineAccounts.filter(acc => {
-      const openDateStr = acc.openDate ? dayjs(acc.openDate).format('YYYY-MM-DD') : '';
-      return openDateStr === selectedDateStr;
-    });
-
-    // Accounts closed today
-    const accountsClosedToday = lineAccounts.filter(acc => {
-      if (acc.status !== 'CLOSED') return false;
-      const closedDateStr = acc.closedDate ? dayjs(acc.closedDate).format('YYYY-MM-DD') : '';
-      return closedDateStr === selectedDateStr;
-    });
-
-    // Financial aggregates from today's opened accounts
-    const dbTotalLoanAmount = accountsOpenedToday.reduce((sum, acc) => sum + (acc.loanAmount || 0), 0);
-    const dbInterestAmount = accountsOpenedToday.reduce((sum, acc) => sum + (acc.interestAmount || 0), 0);
-    const dbProcessingFee = accountsOpenedToday.reduce((sum, acc) => sum + (acc.processingAmount || 0), 0);
-
-    // Compute Collection Categories (Current vs Overdue Collection)
-    let dbCurrentCollection = 0;
-    let dbOverdueCollection = 0;
-    let dbCurrentCollectionUPI = 0;
-    let dbOverdueCollectionUPI = 0;
-    let dbPaidAccounts = 0;
-
-    collections.forEach(col => {
-      if (col.collectedAmount > 0) {
-        dbPaidAccounts++;
-        // Find corresponding account to check if loan maturity is exceeded
-        const acc = lineAccounts.find(a => a.accountNo === col.accountNo);
-        const isUpi = col.paymentMode === 'UPI';
-
-        if (acc) {
-          const maturityDate = dayjs(acc.openDate).add(acc.overDueDays, 'day');
-          const isMaturityPassed = dayjs(selectedDateStr).isAfter(maturityDate, 'day');
-          if (isMaturityPassed) {
-            dbOverdueCollection += col.collectedAmount;
-            if (isUpi) dbOverdueCollectionUPI += col.collectedAmount;
-          } else {
-            dbCurrentCollection += col.collectedAmount;
-            if (isUpi) dbCurrentCollectionUPI += col.collectedAmount;
-          }
-        } else {
-          dbCurrentCollection += col.collectedAmount;
-          if (isUpi) dbCurrentCollectionUPI += col.collectedAmount;
-        }
-      }
-    });
-
-    // Compute Account States and Balances today
-    let dbCurrentAccounts = 0;
-    let dbOverdueAccounts = 0;
-    let dbUnpaidAccounts = 0;
-    let dbCurrentBalance = 0;
-    let dbOverdueBalance = 0;
-
-    const activeLineAccounts = lineAccounts.filter(acc => acc.status === 'ACTIVE');
-
-    activeLineAccounts.forEach(acc => {
-      const noOfDays = acc.noOfDays ?? 0;
-      const overDueDays = acc.overDueDays ?? 100;
-      const isOverdue = noOfDays > overDueDays;
-
-      if (isOverdue) {
-        dbOverdueAccounts++;
-        dbOverdueBalance += acc.balanceAmount ?? 0;
-      } else {
-        dbCurrentAccounts++;
-        dbCurrentBalance += acc.balanceAmount ?? 0;
-      }
-
-      // Check if this account has a payment collection entry today
-      const paidToday = collections.some(col => col.accountNo === acc.accountNo && col.collectedAmount > 0);
-      if (!paidToday) {
-        dbUnpaidAccounts++;
-      }
-    });
-
-    // Today's Cash In Hand total
-    const dbCashInHand = cashEntry?.totalAmount || 0;
-
-    // Voucher Aggregates
-    const lvCreditAmt = vouchers
-      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'LINE_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-
-    const lineInvestment = vouchers
-      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'LINE_INVESTMENT_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-
-    const linePlus = vouchers
-      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'LINE_PLUS_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-
-    const expenses = vouchers
-      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'EXPENSE_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-
-    const employeePayment = vouchers
-      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'EMPLOYEE_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-    const employeeReceipt = vouchers
-      .filter(v => v.voucherType === 'RECEIPT' && v.category === 'EMPLOYEE_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-    const employeeCredit = employeePayment - employeeReceipt;
-
-    const lineReturn = vouchers
-      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'LINE_RETURN_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-
-    const lineMinus = vouchers
-      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'LINE_MINUS_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-
-    const lvDebitAmount = vouchers
-      .filter(v => v.voucherType === 'PAYMENT' && v.category === 'LINE_VOUCHER')
-      .reduce((sum, v) => sum + Number(v.amount), 0);
-
-    return {
-      currentCollection: dbCurrentCollection,
-      overdueCollection: dbOverdueCollection,
-      currentCollectionUPI: dbCurrentCollectionUPI,
-      overdueCollectionUPI: dbOverdueCollectionUPI,
-      interestAmount: dbInterestAmount,
-      processingFee: dbProcessingFee,
-      totalLoanAmount: dbTotalLoanAmount,
-      paidAccounts: dbPaidAccounts,
-      openAccounts: accountsOpenedToday.length,
-      closeAccounts: accountsClosedToday.length,
-      currentAccounts: dbCurrentAccounts,
-      overdueAccounts: dbOverdueAccounts,
-      unpaidAccounts: dbUnpaidAccounts,
-      currentBalance: dbCurrentBalance,
-      overdueBalance: dbOverdueBalance,
-      cashInHand: dbCashInHand,
-      lvCreditAmt,
-      lineInvestment,
-      linePlus,
-      expenses,
-      employeeCredit,
-      lineReturn,
-      lineMinus,
-      lvDebitAmount
-    };
-  }, [accountsData, collectionsData, cashInHandData, vouchersData, isSearched, lineNo, reportDate]);
-
-  const currentCollectionList = useMemo(() => {
-    if (!isSearched) return [];
-    const accounts = Array.isArray(accountsData) ? accountsData : (accountsData?.data || []);
-    const collections = Array.isArray(collectionsData) ? collectionsData : (collectionsData?.data || []);
-    const selectedLineNum = parseInt(lineNo, 10);
-    const lineAccounts = accounts.filter(acc => acc.lineNumber === selectedLineNum);
-
-    return collections.filter(col => {
-      if (col.collectedAmount <= 0) return false;
-      const acc = lineAccounts.find(a => a.accountNo === col.accountNo);
-      if (acc) {
-        const maturityDate = dayjs(acc.openDate).add(acc.overDueDays, 'day');
-        const isMaturityPassed = dayjs(reportDate).isAfter(maturityDate, 'day');
-        return !isMaturityPassed;
-      }
-      return true;
-    });
-  }, [accountsData, collectionsData, isSearched, lineNo, reportDate]);
-
-  const overdueCollectionList = useMemo(() => {
-    if (!isSearched) return [];
-    const accounts = Array.isArray(accountsData) ? accountsData : (accountsData?.data || []);
-    const collections = Array.isArray(collectionsData) ? collectionsData : (collectionsData?.data || []);
-    const selectedLineNum = parseInt(lineNo, 10);
-    const lineAccounts = accounts.filter(acc => acc.lineNumber === selectedLineNum);
-
-    return collections.filter(col => {
-      if (col.collectedAmount <= 0) return false;
-      const acc = lineAccounts.find(a => a.accountNo === col.accountNo);
-      if (acc) {
-        const maturityDate = dayjs(acc.openDate).add(acc.overDueDays, 'day');
-        const isMaturityPassed = dayjs(reportDate).isAfter(maturityDate, 'day');
-        return isMaturityPassed;
-      }
-      return false;
-    });
-  }, [accountsData, collectionsData, isSearched, lineNo, reportDate]);
+  // ── Database Aggregations (Pre-computed on the backend) ──
+  const {
+    dbComputedValues = null,
+    currentCollectionList = [],
+    overdueCollectionList = [],
+    chitFund: chitFundData = []
+  } = reportData?.data || {};
 
 
   // ── Handle Search click ──
@@ -279,12 +83,7 @@ export default function ThittamReport() {
     }
 
     try {
-      await Promise.all([
-        triggerGetAccounts({ lineNumber: parseInt(lineNo, 10) }).unwrap(),
-        triggerGetCollections({ date: reportDate, lineNumber: parseInt(lineNo, 10) }).unwrap(),
-        triggerGetCashInHand({ lineNumber: parseInt(lineNo, 10), date: reportDate }).unwrap(),
-        triggerGetVouchers({ dateFrom: reportDate, dateTo: reportDate, lineNumber: parseInt(lineNo, 10) }).unwrap()
-      ]);
+      await triggerGetThittamReport({ lineNumber: parseInt(lineNo, 10), date: reportDate }).unwrap();
 
       setIsSearched(true);
       toast.success('Thittam Report generated successfully!');
@@ -298,37 +97,7 @@ export default function ThittamReport() {
   const values = useMemo(() => {
     if (!isSearched || !dbComputedValues) return null;
 
-    return {
-      openingBalance: 0,
-      currentCollection: dbComputedValues.currentCollection || 0,
-      overdueCollection: dbComputedValues.overdueCollection || 0,
-      currentCollectionUPI: dbComputedValues.currentCollectionUPI || 0,
-      overdueCollectionUPI: dbComputedValues.overdueCollectionUPI || 0,
-      currentAccountPlus: 0,
-      overdueAccountPlus: 0,
-      penalty: 0,
-      interestAmount: dbComputedValues.interestAmount || 0,
-      processingFee: dbComputedValues.processingFee || 0,
-      lvCreditAmt: dbComputedValues.lvCreditAmt || 0,
-      lineInvestment: dbComputedValues.lineInvestment || 0,
-      linePlus: dbComputedValues.linePlus || 0,
-      currentBalance: dbComputedValues.currentBalance || 0,
-      overdueBalance: dbComputedValues.overdueBalance || 0,
-      pendingApproval: 0,
-
-      groupNumber: 1,
-      employeeCredit: dbComputedValues.employeeCredit || 0,
-      chitFund: 0,
-      currentAccountMinus: 0,
-      overdueAccountMinus: 0,
-      discount: 0,
-      totalLoanAmount: dbComputedValues.totalLoanAmount + dbComputedValues.interestAmount || 0,
-      expenses: dbComputedValues.expenses || 0,
-      lvDebitAmount: dbComputedValues.lvDebitAmount || 0,
-      lineReturn: dbComputedValues.lineReturn || 0,
-      lineMinus: dbComputedValues.lineMinus || 0,
-      cashInHand: dbComputedValues.cashInHand || 0
-    };
+    return dbComputedValues;
   }, [dbComputedValues, isSearched]);
 
   // ── Calculations for Final Summaries ──
@@ -337,40 +106,39 @@ export default function ThittamReport() {
 
     // 1. Total Credit
     const totalCredit =
-      values.openingBalance +
-      values.currentCollection +
-      values.overdueCollection +
-      values.currentAccountPlus +
-      values.overdueAccountPlus +
-      values.penalty +
-      values.interestAmount +
-      values.processingFee +
-      values.lvCreditAmt +
-      values.lineInvestment +
-      values.linePlus;
+      (values.openingBalance || 0) +
+      (values.currentCollection || 0) +
+      (values.overdueCollection || 0) +
+      (values.currentAccountPlus || 0) +
+      (values.overdueAccountPlus || 0) +
+      (values.interestAmount || 0) +
+      (values.processingFee || 0) +
+      (values.lvCreditAmt || 0) +
+      (values.lineInvestment || 0) +
+      (values.linePlus || 0) +
+      (values.employeeCreditAmt || 0);
 
     // 2. Total Debit
     const totalDebit =
-      values.employeeCredit +
-      values.chitFund +
-      values.currentAccountMinus +
-      values.overdueAccountMinus +
-      values.discount +
-      values.totalLoanAmount +
-      values.expenses +
-      values.lvDebitAmount +
-      values.lineReturn +
-      values.lineMinus;
+      (values.employeeDebitAmt || 0) +
+      (values.chitFund || 0) +
+      (values.currentAccountMinus || 0) +
+      (values.overdueAccountMinus || 0) +
+      (values.totalLoanAmount || 0) +
+      (values.expenses || 0) +
+      (values.lvDebitAmount || 0) +
+      (values.lineReturn || 0) +
+      (values.lineMinus || 0);
 
     // 3. Debit Amt - Credit Amt + Cash In Hand
-    const debitMinusCredit = totalDebit - totalCredit + values.cashInHand;
+    const debitMinusCredit = totalDebit - totalCredit + (values.cashInHand || 0);
 
 
     // 4. Closing Balance
-    const closingBalance = values.openingBalance + totalCredit - totalDebit;
+    const closingBalance = (values.openingBalance || 0) + totalCredit - totalDebit;
 
     // 5. Total Collection (Current + Overdue)
-    const totalCollection = values.currentCollection + values.overdueCollection;
+    const totalCollection = values.totalCollection || 0;
 
     return {
       totalCredit,
@@ -654,13 +422,7 @@ export default function ThittamReport() {
                       </div>
                     </div>
 
-                    {/* Penalty */}
-                    <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
-                      <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Penalty</div>
-                      <div className="col-span-5 text-right font-mono font-bold text-slate-800 text-sm pr-2">
-                        ₹{fmt(values.penalty)}
-                      </div>
-                    </div>
+
 
                     {/* Interest Amount */}
                     <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
@@ -705,6 +467,14 @@ export default function ThittamReport() {
                       <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Line Plus</div>
                       <div className="col-span-5 text-right font-mono font-bold text-slate-800 text-sm pr-2">
                         ₹{fmt(values.linePlus)}
+                      </div>
+                    </div>
+
+                    {/* Employee Credit */}
+                    <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
+                      <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Employee Credit</div>
+                      <div className="col-span-5 text-right font-mono font-bold text-slate-800 text-sm pr-2">
+                        ₹{fmt(values.employeeCreditAmt)}
                       </div>
                     </div>
 
@@ -786,19 +556,24 @@ export default function ThittamReport() {
                       </div>
                     </div>
 
-                    {/* Employee Credit */}
+                    {/* Employee Debit */}
                     <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
-                      <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Employee Credit</div>
+                      <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Employee Debit</div>
                       <div className="col-span-5 text-right font-mono font-bold text-slate-800 text-sm pr-2">
-                        ₹{fmt(values.employeeCredit)}
+                        ₹{fmt(values.employeeDebitAmt)}
                       </div>
                     </div>
 
                     {/* Chit Fund */}
                     <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
                       <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Chit Fund</div>
-                      <div className="col-span-5 text-right font-mono font-bold text-slate-800 text-sm pr-2">
-                        ₹{fmt(values.chitFund)}
+                      <div className="col-span-5 text-right pr-2">
+                        <span
+                          onClick={() => setIsChitFundModalOpen(true)}
+                          className="font-mono font-bold text-blue-600 text-sm cursor-pointer hover:text-blue-800"
+                        >
+                          ₹{fmt(values.chitFund)}
+                        </span>
                       </div>
                     </div>
 
@@ -818,13 +593,7 @@ export default function ThittamReport() {
                       </div>
                     </div>
 
-                    {/* Discount */}
-                    <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
-                      <div className="col-span-7 text-xs font-bold text-slate-600 uppercase">Discount</div>
-                      <div className="col-span-5 text-right font-mono font-bold text-slate-800 text-sm pr-2">
-                        ₹{fmt(values.discount)}
-                      </div>
-                    </div>
+
 
                     {/* Total Loan Amount */}
                     <div className="grid grid-cols-12 px-4 py-2 items-center hover:bg-slate-50/50 transition-colors">
@@ -984,6 +753,14 @@ export default function ThittamReport() {
               collectionDate={dayjs(reportDate)}
               fmt={fmt}
               title="Overdue Collection"
+            />
+
+            {/* Chit Fund Details Modal */}
+            <ChitFundModal
+              isOpen={isChitFundModalOpen}
+              onClose={() => setIsChitFundModalOpen(false)}
+              chitFundData={chitFundData}
+              fmt={fmt}
             />
 
           </div>

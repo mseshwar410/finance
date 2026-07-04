@@ -67,152 +67,144 @@ export default function Topbar() {
           </button>
         </div>
       )}
-      <header className={`w-full border-b px-4 py-2 sticky top-0 z-50 ${
-      isDarkMode
+      <header className={`w-full border-b px-4 py-2 sticky top-0 z-50 ${isDarkMode
         ? 'bg-gray-900 border-gray-700'
         : 'bg-white border-gray-200'
-    }`}>
-      <div className="flex items-center justify-between">
-        {/* Left Section - Mobile Menu */}
-        <div className="flex items-center gap-2">
-          <Sidebar isMobile={true} />
-          <h1 className={`text-lg font-semibold hidden sm:block ${
-            isDarkMode ? 'text-gray-100' : 'text-gray-800'
-          }`}>
-            {t('loan-manager')}
-          </h1>
-        </div>
-
-        {/* Right Section - Actions & User Menu */}
-        <div className="flex items-center gap-2">
-          {/* Home Button */}
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              isDarkMode ? 'hover:bg-gray-800 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
-            }`}
-            title="Dashboard"
-          >
-            <Home className="w-5 h-5" />
-          </button>
-
-          {/* Action buttons - Hidden on mobile */}
-          <div className="hidden lg:flex items-center gap-2">
-            {/* Notifications */}
-            <button className={`p-2 rounded-lg transition-colors relative ${
-              isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-            }`}>
-              <Bell className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-            </button>
-
-            {/* Language Toggle */}
-            <button
-              onClick={toggleLanguage}
-              className={`p-2 rounded-lg transition-colors ${
-                isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-              }`}
-              title={language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}
-            >
-              <span className={`text-sm font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                {language === 'en' ? 'தமிழ்' : 'EN'}
-              </span>
-            </button>
-
-            {/* Theme Toggle */}
-            <button
-              onClick={toggleTheme}
-              className={`p-2 rounded-lg transition-colors ${
-                isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-              }`}
-              title={isDarkMode ? t('switch-to-light') : t('switch-to-dark')}
-            >
-              {isDarkMode ? (
-                <Sun className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              ) : (
-                <Moon className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              )}
-            </button>
+        }`}>
+        <div className="flex items-center justify-between">
+          {/* Left Section - Mobile Menu */}
+          <div className="flex items-center gap-2">
+            <Sidebar isMobile={true} />
+            <h1 className={`text-lg font-semibold hidden sm:block ${isDarkMode ? 'text-gray-100' : 'text-gray-800'
+              }`}>
+              {t('loan-manager')}
+            </h1>
           </div>
 
-          {/* User Menu Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className={`flex items-center gap-2 p-2 rounded-lg transition-colors ${
-                isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-              }`}>
-                <Avatar className="w-8 h-8">
-                  <AvatarImage src={`https://api.dicebear.com/7.x/thumbs/svg?seed=${user.name}`} />
-                  <AvatarFallback className="text-sm font-medium text-white bg-gray-600">
-                    {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <span className={`text-sm font-medium hidden lg:block ${
-                  isDarkMode ? 'text-gray-200' : 'text-gray-700'
-                }`}>{user.name}</span>
-                <ChevronDown className={`w-4 h-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+          {/* Right Section - Actions & User Menu */}
+          <div className="flex items-center gap-2">
+            {/* Home Button */}
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className={`p-2 rounded-lg transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-gray-800 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
+                }`}
+              title="Dashboard"
+            >
+              <Home className="w-5 h-5" />
+            </button>
+
+            {/* Action buttons - Hidden on mobile */}
+            <div className="hidden lg:flex items-center gap-2">
+              {/* Notifications */}
+              <button className={`p-2 rounded-lg transition-colors relative ${isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+                }`}>
+                <Bell className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+                <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
               </button>
-            </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end" className={`w-56 ${
-              isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
-            }`}>
-              <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">{user.name}</p>
-                  <p className="text-xs leading-none text-muted-foreground">{getRoleDisplayName(user.role)}</p>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer">
-                <User className="mr-2 h-4 w-4" />
-                <span>{t('profile')}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleSettingsClick} className="cursor-pointer">
-                <Settings className="mr-2 h-4 w-4" />
-                <span>{t('settings')}</span>
-              </DropdownMenuItem>
+              {/* Language Toggle */}
+              <button
+                onClick={toggleLanguage}
+                className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+                  }`}
+                title={language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}
+              >
+                <span className={`text-sm font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                  {language === 'en' ? 'தமிழ்' : 'EN'}
+                </span>
+              </button>
 
-              {/* Mobile-only items for notifications, theme and language */}
-              <div className="lg:hidden">
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer flex items-center justify-between">
-                  <div className="flex items-center">
-                    <Bell className="mr-2 h-4 w-4" />
-                    <span>Notifications</span>
+              {/* Theme Toggle */}
+              <button
+                onClick={toggleTheme}
+                className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
+                  }`}
+                title={isDarkMode ? t('switch-to-light') : t('switch-to-dark')}
+              >
+                {isDarkMode ? (
+                  <Sun className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+                ) : (
+                  <Moon className={`w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+                )}
+              </button>
+            </div>
+
+            {/* User Menu Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex items-center gap-3 pl-3 border-l border-gray-200 dark:border-gray-700 text-right outline-none cursor-pointer focus:outline-none select-none max-w-full">
+                  <div className="flex flex-col text-right max-w-[80px] xs:max-w-[120px] sm:max-w-[180px] md:max-w-[240px] min-w-0">
+                    <span className={`text-xs font-bold uppercase tracking-wide truncate w-full block ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>
+                      {user.name}
+                    </span>
+                    <span className={`text-[10px] leading-tight font-medium truncate w-full block ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                      {getRoleDisplayName(user.role) || user.companyName}
+                    </span>
                   </div>
-                  <span className="w-2 h-2 bg-red-500 rounded-full"></span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={toggleLanguage} className="cursor-pointer">
-                  <Languages className="mr-2 h-4 w-4" />
-                  <span>{language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer">
-                  {isDarkMode ? (
-                    <>
-                      <Sun className="mr-2 h-4 w-4" />
-                      <span>{t('switch-to-light')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="mr-2 h-4 w-4" />
-                      <span>{t('switch-to-dark')}</span>
-                    </>
-                  )}
-                </DropdownMenuItem>
-              </div>
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 shadow-sm flex-shrink-0 transition-all hover:scale-105">
+                    <User className="w-4 h-4" />
+                  </div>
+                </button>
+              </DropdownMenuTrigger>
 
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600">
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>{t('logout')}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenuContent align="end" className={`w-56 ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
+                }`}>
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none">{user.name}</p>
+                    <p className="text-xs leading-none text-muted-foreground">{getRoleDisplayName(user.role)}</p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer">
+                  <User className="mr-2 h-4 w-4" />
+                  <span>{t('profile')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleSettingsClick} className="cursor-pointer">
+                  <Settings className="mr-2 h-4 w-4" />
+                  <span>{t('settings')}</span>
+                </DropdownMenuItem>
+
+                {/* Mobile-only items for notifications, theme and language */}
+                <div className="lg:hidden">
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="cursor-pointer flex items-center justify-between">
+                    <div className="flex items-center">
+                      <Bell className="mr-2 h-4 w-4" />
+                      <span>Notifications</span>
+                    </div>
+                    <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={toggleLanguage} className="cursor-pointer">
+                    <Languages className="mr-2 h-4 w-4" />
+                    <span>{language === 'en' ? t('switch-to-tamil') : t('switch-to-english')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer">
+                    {isDarkMode ? (
+                      <>
+                        <Sun className="mr-2 h-4 w-4" />
+                        <span>{t('switch-to-light')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="mr-2 h-4 w-4" />
+                        <span>{t('switch-to-dark')}</span>
+                      </>
+                    )}
+                  </DropdownMenuItem>
+                </div>
+
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>{t('logout')}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
     </>
   );
 }

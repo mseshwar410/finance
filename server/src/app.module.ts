@@ -14,6 +14,8 @@ import { LoginModule } from './modules/login/login.module';
 import { RoleModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 import { VouchersModule } from './modules/vouchers/vouchers.module';
+import { ChitsModule } from './modules/chits/chits.module';
+import { ThittamModule } from './modules/thittam/thittam.module';
 
 @Module({
     imports: [
@@ -31,6 +33,8 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
         CashInHandModule,
         UsersModule,
         VouchersModule,
+        ChitsModule,
+        ThittamModule,
         HealthModule,
         ClsModule.forRoot({
             global: true,

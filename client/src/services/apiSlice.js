@@ -84,7 +84,7 @@ const customBaseQuery = async (args, api, extraOptions) => {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: customBaseQuery,
-  tagTypes: ['Address', 'Line', 'Client', 'ClientStats', 'LoanAccount', 'ExpenseMaster', 'CashInHand', 'User', 'Voucher'],
+  tagTypes: ['Address', 'Line', 'Client', 'ClientStats', 'LoanAccount', 'ExpenseMaster', 'CashInHand', 'User', 'Voucher', 'Chit', 'ChitEntry'],
   endpoints: (builder) => ({
     // Auth endpoints
     login: builder.mutation({
@@ -157,6 +157,10 @@ export const apiSlice = createApi({
     }),
     getNextLineNumber: builder.query({
       query: () => '/lines/next-number',
+      keepUnusedDataFor: 0,
+    }),
+    getThittamReport: builder.query({
+      query: ({ lineNumber, date }) => `/thittam/report?lineNumber=${lineNumber}&date=${date}`,
       keepUnusedDataFor: 0,
     }),
     createLine: builder.mutation({
@@ -476,6 +480,43 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Voucher'],
     }),
+    getChits: builder.query({
+      query: (params) => ({
+        url: '/chits',
+        params
+      }),
+      providesTags: ['Chit'],
+    }),
+    createChit: builder.mutation({
+      query: (body) => ({
+        url: '/chits',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Chit'],
+    }),
+    updateChit: builder.mutation({
+      query: ({ id, body }) => ({
+        url: `/chits/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Chit'],
+    }),
+    createChitEntry: builder.mutation({
+      query: (body) => ({
+        url: '/chits/entries',
+        method: 'POST',
+        body,
+      }),
+    }),
+    getNextChitDueNo: builder.query({
+      query: (chitId) => `/chits/${chitId}/next-due`,
+    }),
+    getChitEntries: builder.query({
+      query: (chitId) => `/chits/${chitId}/entries`,
+      providesTags: ['ChitEntry'],
+    }),
   }),
 });
 
@@ -547,4 +588,16 @@ export const {
   useCreateVoucherMutation,
   useUpdateVoucherMutation,
   useDeleteVoucherMutation,
+  useGetChitsQuery,
+  useLazyGetChitsQuery,
+  useCreateChitMutation,
+  useUpdateChitMutation,
+  useCreateChitEntryMutation,
+  useGetNextChitDueNoQuery,
+  useLazyGetNextChitDueNoQuery,
+  useGetChitEntriesQuery,
+  useLazyGetChitEntriesQuery,
+  useGetThittamReportQuery,
+  useLazyGetThittamReportQuery,
 } = apiSlice;
+

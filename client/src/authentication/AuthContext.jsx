@@ -1,21 +1,24 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { useSelector, useDispatch } from "react-redux";
 import { store } from "~store";
 import { apiSlice } from "~services/apiSlice";
 import { pincodeApi } from "~services/pincodeApi";
 import { clearCollectionData } from "~store/slices/collectionSlice";
+import { setProfile, clearProfile, setImpersonation, clearImpersonation, updateActiveTokens } from "~store/slices/profileSlice";
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const dispatch = useDispatch();
+  const userList = useSelector((state) => state.profile.user);
+  const activeSession = userList[0] || null;
+  const user = activeSession?.profile || null;
+  const tokens = activeSession?.tokens || null;
+  const isImpersonating = userList.length > 1;
+  const originalSession = isImpersonating ? userList[userList.length - 1] : null;
+  const originalTokens = originalSession?.tokens || null;
+  const originalUser = originalSession?.profile || null;
   const [loading, setLoading] = useState(true);
-  const [tokens, setTokens] = useState(() => {
-    const savedTokens = localStorage.getItem("tokens");
-    return savedTokens ? JSON.parse(savedTokens) : null;
-  });
-  const [isImpersonating, setIsImpersonating] = useState(() => {
-    return !!localStorage.getItem("originalTokens");
-  });
 
   // Helper functions
   const isTokenValid = (token) => {
@@ -30,13 +33,8 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem("tokens");
-    localStorage.removeItem("user");
-    localStorage.removeItem("originalTokens");
-    localStorage.removeItem("originalUser");
     localStorage.removeItem("redux_collections");
-    setTokens(null);
-    setUser(null);
-    setIsImpersonating(false);
+    dispatch(clearProfile());
     store.dispatch(apiSlice.util.resetApiState());
     store.dispatch(pincodeApi.util.resetApiState());
     store.dispatch(clearCollectionData());
@@ -53,7 +51,7 @@ export const AuthProvider = ({ children }) => {
 
       if (data.statusCode === 200) {
         const newTokens = data.data;
-        setTokens(newTokens);
+        dispatch(updateActiveTokens(newTokens));
         localStorage.setItem("tokens", JSON.stringify(newTokens));
         return newTokens.accessToken;
       }
@@ -64,37 +62,53 @@ export const AuthProvider = ({ children }) => {
     return null;
   };
 
-  const impersonate = (impersonationTokens, impersonationUser) => {
-    if (!localStorage.getItem("originalTokens")) {
-      localStorage.setItem("originalTokens", localStorage.getItem("tokens") || "");
-      localStorage.setItem("originalUser", localStorage.getItem("user") || "");
-    }
-    setTokens(impersonationTokens);
-    setUser(impersonationUser);
+  const impersonate = async (impersonationTokens) => {
+    const originalTokens = tokens;
+
     localStorage.setItem("tokens", JSON.stringify(impersonationTokens));
-    localStorage.setItem("user", JSON.stringify(impersonationUser));
-    setIsImpersonating(true);
     store.dispatch(apiSlice.util.resetApiState());
     store.dispatch(pincodeApi.util.resetApiState());
+
+    try {
+      const profileResult = await store.dispatch(
+        apiSlice.endpoints.getProfile.initiate(undefined, { forceRefetch: true })
+      ).unwrap();
+
+      const profileData = profileResult?.data ?? {};
+      const userInfo = {
+        id: profileData.id,
+        email: profileData.email,
+        role: profileData.role,
+        name: profileData.name,
+        uniqueCode: profileData.client?.uniqueCode || null,
+        companyName: profileData.client?.name || null,
+      };
+
+      dispatch(setImpersonation({
+        profile: userInfo,
+        tokens: impersonationTokens,
+      }));
+
+      return userInfo;
+    } catch (err) {
+      if (originalTokens) {
+        localStorage.setItem("tokens", JSON.stringify(originalTokens));
+      } else {
+        localStorage.removeItem("tokens");
+      }
+      store.dispatch(apiSlice.util.resetApiState());
+      store.dispatch(pincodeApi.util.resetApiState());
+      throw err;
+    }
   };
 
   const exitImpersonation = () => {
-    const originalTokens = localStorage.getItem("originalTokens");
-    const originalUser = localStorage.getItem("originalUser");
-
     if (originalTokens && originalUser) {
-      const parsedTokens = JSON.parse(originalTokens);
-      const parsedUser = JSON.parse(originalUser);
-      setTokens(parsedTokens);
-      setUser(parsedUser);
-      localStorage.setItem("tokens", originalTokens);
-      localStorage.setItem("user", originalUser);
+      localStorage.setItem("tokens", JSON.stringify(originalTokens));
+      dispatch(clearImpersonation());
     } else {
       logout();
     }
-    localStorage.removeItem("originalTokens");
-    localStorage.removeItem("originalUser");
-    setIsImpersonating(false);
     store.dispatch(apiSlice.util.resetApiState());
     store.dispatch(pincodeApi.util.resetApiState());
   };
@@ -106,7 +120,7 @@ export const AuthProvider = ({ children }) => {
       return tokens.accessToken;
     }
 
-    if (localStorage.getItem("originalTokens")) {
+    if (originalTokens) {
       exitImpersonation();
       return null;
     }
@@ -115,7 +129,7 @@ export const AuthProvider = ({ children }) => {
     return await refreshAccessToken();
   };
 
-  // Login → save tokens and user info
+  // Login → save tokens and load user info from profile endpoint
   const login = async (identifier, password) => {
     try {
       const result = await store.dispatch(
@@ -124,25 +138,30 @@ export const AuthProvider = ({ children }) => {
 
       if (result.statusCode === 200) {
         const { accessToken } = result.data;
+        const tokenData = { accessToken };
+        
+        // Save tokens immediately so they are available to customBaseQuery for next requests
+        localStorage.setItem("tokens", JSON.stringify(tokenData));
 
-        // Decode token to get user info
-        const payload = JSON.parse(atob(accessToken.split('.')[1]));
+        // Fetch user profile from api
+        const profileResult = await store.dispatch(
+          apiSlice.endpoints.getProfile.initiate(undefined, { forceRefetch: true })
+        ).unwrap();
+        
+        const profileData = profileResult?.data ?? {};
         const userInfo = {
-          id: payload.sub,
-          email: payload.email,
-          role: payload.role,
-          name: payload.email.split('@')[0], // Temporary name from email
-          uniqueCode: payload.uniqueCode,
-          companyName: payload.companyName || payload.clientName,
+          id: profileData.id,
+          email: profileData.email,
+          role: profileData.role,
+          name: profileData.name,
+          uniqueCode: profileData.client?.uniqueCode || null,
+          companyName: profileData.client?.name || null,
         };
 
-        // Save only access token (refresh token is in HTTP-only cookie)
-        const tokenData = { accessToken };
-        setTokens(tokenData);
-        setUser(userInfo);
-
-        localStorage.setItem("tokens", JSON.stringify(tokenData));
-        localStorage.setItem("user", JSON.stringify(userInfo));
+        dispatch(setProfile({
+          profile: userInfo,
+          tokens: tokenData,
+        }));
 
         return { success: true, user: userInfo };
       } else {
@@ -154,36 +173,55 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Load user from localStorage on first render
+  // Load user from api on first render if tokens are present
   useEffect(() => {
     const savedTokens = localStorage.getItem("tokens");
-    const savedUser = localStorage.getItem("user");
 
-    if (savedTokens && savedUser) {
+    if (savedTokens) {
       const parsedTokens = JSON.parse(savedTokens);
-      const parsedUser = JSON.parse(savedUser);
+
+      const fetchAndSetProfile = async (tokenToUse) => {
+        try {
+          const res = await store.dispatch(
+            apiSlice.endpoints.getProfile.initiate(undefined, { forceRefetch: true })
+          ).unwrap();
+          const profileData = res?.data ?? {};
+          const userInfo = {
+            id: profileData.id,
+            email: profileData.email,
+            role: profileData.role,
+            name: profileData.name,
+            uniqueCode: profileData.client?.uniqueCode || null,
+            companyName: profileData.client?.name || null,
+          };
+          dispatch(setProfile({
+            profile: userInfo,
+            tokens: tokenToUse || parsedTokens,
+          }));
+        } catch (err) {
+          console.error("Failed to fetch user profile:", err);
+          logout();
+        } finally {
+          setLoading(false);
+        }
+      };
 
       // Check if access token is still valid
       if (isTokenValid(parsedTokens.accessToken)) {
-        setTokens(parsedTokens);
-        setUser(parsedUser);
-        setLoading(false);
+        fetchAndSetProfile();
       } else {
-        if (localStorage.getItem("originalTokens")) {
+        if (originalTokens) {
           exitImpersonation();
           setLoading(false);
         } else {
           // Try to refresh token from cookie
           refreshAccessToken().then((newToken) => {
             if (newToken) {
-              // Successfully refreshed
-              setTokens({ accessToken: newToken });
-              setUser(parsedUser);
+              fetchAndSetProfile({ accessToken: newToken });
             } else {
-              // Refresh failed, logout
               logout();
+              setLoading(false);
             }
-            setLoading(false);
           });
         }
       }

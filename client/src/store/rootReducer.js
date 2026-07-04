@@ -4,6 +4,7 @@ import { pincodeApi } from '~services/pincodeApi';
 import { persistReducer } from 'redux-persist';
 import storage from 'redux-persist/lib/storage';
 import collectionReducer from './slices/collectionSlice';
+import profileReducer from './slices/profileSlice';
 
 const persistConfig = {
   key: 'collection',
@@ -16,6 +17,7 @@ const rootReducer = combineReducers({
   [apiSlice.reducerPath]: apiSlice.reducer,
   [pincodeApi.reducerPath]: pincodeApi.reducer,
   collection: persistedCollectionReducer,
+  profile: profileReducer,
 });
 
 export default rootReducer;

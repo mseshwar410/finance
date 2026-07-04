@@ -61,14 +61,14 @@ const AdminDashboard = () => {
           <div className="absolute top-0 right-0 -mt-4 -mr-4 w-56 h-56 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
           <div className="absolute bottom-0 left-0 -mb-6 -ml-6 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
 
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 w-full max-w-full">
+            <div className="space-y-2 w-full min-w-0 max-w-full">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold tracking-wide text-blue-100 border border-white/10">
                 <Sparkles size={12} className="text-amber-300" />
                 {t('welcome-back')}
               </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                {user?.companyName || user?.clientName || 'Admin'}
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight break-all">
+                {user?.name || user?.clientName || 'Admin'}
               </h1>
               <p className="text-blue-100/90 text-sm sm:text-base max-w-xl">
                 Quickly access all control panels, account entries, reports, and system configurations from the main menu below.

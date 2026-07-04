@@ -80,6 +80,8 @@ model SuperAdmin {
   employeeVouchers    Voucher[]     @relation("VoucherEmployee")
   createdVouchers     Voucher[]     @relation("VoucherCreatedBy")
   updatedVouchers     Voucher[]     @relation("VoucherUpdatedBy")
+  createdChits       Chit[]        @relation("ChitCreator")
+  createdChitEntries ChitEntry[]   @relation("ChitEntryCreator")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -111,6 +113,7 @@ model Client {
   expenseMasters ExpenseMaster[]
   cashInHands  CashInHand[]
   vouchers     Voucher[]
+  chits        Chit[]        @relation("ClientChits")
   deletedAt    DateTime? // Added for soft delete
 
   createdAt DateTime @default(now())
@@ -383,7 +386,7 @@ model CashInHand {
 
 model Voucher {
   id            Int             @id @default(autoincrement())
-  clientId      Int
+  clientId      Int             @map("orgazation_id")
   client        Client          @relation(fields: [clientId], references: [id])
   
   voucherType   VoucherType
@@ -404,7 +407,7 @@ model Voucher {
   customerCode  String?
   customer      Customer?       @relation(fields: [customerCode], references: [customerCode])
   
-  createdBy     Int?
+  createdBy     Int?            @map("createdOrgUserId")
   creator       SuperAdmin?     @relation("VoucherCreatedBy", fields: [createdBy], references: [id])
   
   updatedBy     Int?
@@ -430,4 +433,49 @@ enum VoucherCategory {
   LINE_INVESTMENT_VOUCHER
   LINE_PLUS_VOUCHER
 }
+
+model Chit {
+  id               Int        @id @default(autoincrement())
+  orgId            Int        @map("orgazation_id")
+  createdOrgUserId Int
+  lineNo           String
+  chitNameCustId   String
+  chitAmount       Float
+  totalDue         Int
+  commissionAmount Float
+  chitOpenDate     DateTime
+  isCompleted      Boolean    @default(false)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  client           Client      @relation("ClientChits", fields: [orgId], references: [id], onDelete: Cascade)
+  creator          SuperAdmin  @relation("ChitCreator", fields: [createdOrgUserId], references: [id], onDelete: Cascade)
+
+  entries          ChitEntry[]
+
+  @@map("chits")
+}
+
+model ChitEntry {
+  id               Int        @id @default(autoincrement())
+  chitId           Int        @map("chit_id")
+  createdOrgUserId Int        @map("created_user_id")
+  dueNo            Int        @map("due_no")
+  paidDate         DateTime   @map("paid_date")
+  dueAmount        Float      @map("due_amount")
+  kaseerAmount     Float      @default(0) @map("kaseer_amount")
+  netAmount        Float      @default(0) @map("net_amount")
+  riPercent        Float      @default(0) @map("ri_percent")
+  picked           Boolean    @default(false)
+  narration        String?    @db.Text
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  chit             Chit       @relation(fields: [chitId], references: [id], onDelete: Cascade)
+  creator          SuperAdmin @relation("ChitEntryCreator", fields: [createdOrgUserId], references: [id], onDelete: Cascade)
+
+  @@unique([chitId, dueNo])
+  @@map("chits_entry")
+}
+
 

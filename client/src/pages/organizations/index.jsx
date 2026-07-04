@@ -34,19 +34,8 @@ const OrganizationsPage = () => {
             const resData = await impersonateClient(orgId).unwrap();
             const { accessToken } = resData.data || resData;
 
-            // Decoded JWT payload
-            const payload = JSON.parse(atob(accessToken.split('.')[1]));
-            const userInfo = {
-                id: payload.sub,
-                email: payload.email,
-                role: payload.role,
-                name: payload.email.split('@')[0],
-                clientName: payload.clientName || orgName,
-                isImpersonated: true,
-            };
-
-            impersonate({ accessToken }, userInfo);
-            toast.success(`Successfully logged in as ${payload.clientName || orgName}`);
+            const userInfo = await impersonate({ accessToken });
+            toast.success(`Successfully logged in as ${userInfo.companyName || orgName}`);
             navigate('/');
         } catch (err) {
             console.error(err);
@@ -61,9 +50,9 @@ const OrganizationsPage = () => {
         const code = org.uniqueCode || '';
 
         const matchesSearch = orgName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            adminName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            orgPhone.includes(searchTerm) ||
-                            code.toLowerCase().includes(searchTerm.toLowerCase());
+            adminName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            orgPhone.includes(searchTerm) ||
+            code.toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus = filterStatus === 'all' || org.status?.toLowerCase() === filterStatus.toLowerCase();
 

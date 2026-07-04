@@ -143,11 +143,11 @@ export default function DataTable({
                   col.align === 'right'
                     ? 'text-right'
                     : col.align === 'center'
-                    ? 'text-center'
-                    : 'text-left';
+                      ? 'text-center'
+                      : 'text-left';
 
                 const isSorted = sortConfig.key === col.key;
-                
+
                 const SortIcon = () => {
                   if (!col.sortable) return null;
                   if (isSorted) {
@@ -241,8 +241,8 @@ export default function DataTable({
                         isSelected
                           ? 'bg-indigo-100 border-l-4 border-indigo-500 font-semibold text-indigo-900 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.2)] hover:bg-indigo-100/80'
                           : actualIndex % 2 === 1
-                          ? 'bg-slate-50/60 hover:bg-blue-50/60 hover:text-slate-900'
-                          : 'bg-white hover:bg-blue-50/60 hover:text-slate-900'
+                            ? 'bg-slate-50/60 hover:bg-blue-50/60 hover:text-slate-900'
+                            : 'bg-white hover:bg-blue-50/60 hover:text-slate-900'
                       )}
                     >
                       {columns.map((col) => {
@@ -250,8 +250,8 @@ export default function DataTable({
                           col.align === 'right'
                             ? 'text-right'
                             : col.align === 'center'
-                            ? 'text-center'
-                            : 'text-left';
+                              ? 'text-center'
+                              : 'text-left';
 
                         return (
                           <td

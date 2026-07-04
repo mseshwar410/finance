@@ -51,11 +51,6 @@ export const useAdminMenu = () => {
       ],
     },
     {
-      title: t("authorization"),
-      icon: Shield,
-      items: [{ label: "Approve / Reapprove", link: "/authorization" }],
-    },
-    {
       title: t("chit-fund"),
       icon: PiggyBank,
       items: [

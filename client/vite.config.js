@@ -54,6 +54,8 @@ export default defineConfig({
       "~services": fileURLToPath(new URL('./src/services', import.meta.url)),
       "~components": fileURLToPath(new URL('./src/components', import.meta.url)),
       "~store": fileURLToPath(new URL('./src/store', import.meta.url)),
+      "~utils": fileURLToPath(new URL('./src/utils', import.meta.url)),
+      "~schemas": fileURLToPath(new URL('./src/schemas', import.meta.url)),
     },
   },
   server: {
