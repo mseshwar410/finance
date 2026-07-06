@@ -172,7 +172,7 @@ export default function MobileCollectionCard({
               parseFloat(coords.lng)
             );
             // Filter matches within 10 meters (matches user's updated threshold)
-            if (distance <= 100) {
+            if (distance <= 25) {
               matches.push({ ...acc, distance });
             }
           }
