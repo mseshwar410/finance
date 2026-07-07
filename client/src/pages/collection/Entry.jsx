@@ -496,6 +496,27 @@ export default function CollectionEntry() {
     return loadAccount(accountNoSuffix);
   }, [lineNo, accountNoSuffix, loadAccount]);
 
+  const hasLoadedDefaultRef = useRef(false);
+
+  // Reset default load tracker when line changes
+  useEffect(() => {
+    hasLoadedDefaultRef.current = false;
+  }, [lineNo]);
+
+  // Default load the first active account when activeAccounts changes or lineNo changes
+  useEffect(() => {
+    if (lineNo && activeAccounts && activeAccounts.length > 0 && !hasLoadedDefaultRef.current) {
+      if (!accountDetails) {
+        hasLoadedDefaultRef.current = true;
+        const firstAccount = activeAccounts[0];
+        const firstAccNo = String(firstAccount.accountNumber);
+        loadAccount(firstAccNo, true).catch((err) => {
+          console.error('Failed to auto-load first account:', err);
+        });
+      }
+    }
+  }, [lineNo, activeAccounts, accountDetails, loadAccount]);
+
   // ── handle Line Change ──
   const handleLineChange = (e) => {
     const selected = e.target.value;
