@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Edit, Eye, MapPin, Phone, User, Filter } from 'lucide-react';
+import { Plus, Search, Edit, Eye, MapPin, Phone, User, Filter, CreditCard } from 'lucide-react';
 import { useGetAddressesQuery } from '~services/apiSlice';
 import { useVirtual } from '~components/useVirtual';
 import { renderAddressWithGpsLink, extractGpsCoords } from '../../utils/mapUtils';
@@ -241,6 +241,13 @@ export default function AddressList() {
 
                   <div className="flex items-center justify-end gap-1 pt-2 border-t border-gray-100 dark:border-slate-800">
                     <button
+                      onClick={() => navigate('/account/open', { state: { customerId: item.customerId } })}
+                      className="p-2 text-gray-400 dark:text-slate-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg transition-all duration-200 cursor-pointer"
+                      title="Open Loan"
+                    >
+                      <CreditCard size={16} />
+                    </button>
+                    <button
                       onClick={() => handleView(item.id)}
                       className="p-2 text-gray-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg transition-all duration-200 cursor-pointer"
                       title="View Details"
@@ -385,6 +392,13 @@ export default function AddressList() {
                       </td>
                       <td className="px-4 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => navigate('/account/open', { state: { customerId: item.customerId } })}
+                            className="p-2 text-gray-400 dark:text-slate-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg transition-all duration-200 cursor-pointer"
+                            title="Open Loan"
+                          >
+                            <CreditCard size={16} />
+                          </button>
                           <button
                             onClick={() => handleView(item.id)}
                             className="p-2 text-gray-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg transition-all duration-200 cursor-pointer"

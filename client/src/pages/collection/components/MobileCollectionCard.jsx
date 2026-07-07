@@ -274,9 +274,7 @@ export default function MobileCollectionCard({
     setLocalQuery('');
     onAccountNoChange?.('');
     setIsFocused(true);
-    setTimeout(() => {
-      accountInputRef.current?.focus();
-    }, 50);
+    accountInputRef.current?.focus();
   };
 
   const handleInputChange = (e) => {
@@ -554,13 +552,17 @@ export default function MobileCollectionCard({
             {localQuery && (
               <button
                 type="button"
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handleClearInput();
+                }}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   handleClearInput();
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-0.5 rounded-full hover:bg-slate-100 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-full hover:bg-slate-100 cursor-pointer"
               >
-                <X size={14} />
+                <X size={16} />
               </button>
             )}
 

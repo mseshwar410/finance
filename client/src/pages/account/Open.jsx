@@ -287,14 +287,6 @@ function AccountFormContent({ handleBack }) {
           message: t('msg-must-be-between-1-999')
         });
         setAccountNoVerified(false);
-        // Focus back on accountNo and select it
-        setTimeout(() => {
-          const accInput = document.getElementsByName('accountNo')?.[0];
-          if (accInput) {
-            accInput.focus();
-            accInput.select();
-          }
-        }, 100);
         return;
       }
 
@@ -321,14 +313,6 @@ function AccountFormContent({ handleBack }) {
           });
           toast.error(t('msg-already-active-account'));
           setAccountNoVerified(false);
-          // Focus back on accountNo and select it
-          setTimeout(() => {
-            const accInput = document.getElementsByName('accountNo')?.[0];
-            if (accInput) {
-              accInput.focus();
-              accInput.select();
-            }
-          }, 100);
           return;
         }
 
@@ -344,10 +328,6 @@ function AccountFormContent({ handleBack }) {
         setValue('lineNo', String(res.lineNumber));
         setValue('previousCustomerAcNo', accountNo);
         
-        // Calculate last closed account date to fill in openDate
-        const lastCloseDate = dayjs(res.openDate).add(res.noOfDue, 'day');
-        setValue('openDate', lastCloseDate.format('DD-MM-YYYY'));
-        
         // Fill all other fields from the retrieved loan details
         setValue('loanAmount', res.loanAmount, { shouldValidate: true });
         setValue('interestAmount', res.interestAmount, { shouldValidate: true });
@@ -362,13 +342,6 @@ function AccountFormContent({ handleBack }) {
         clearErrors('accountNo');
         setAccountNoVerified(true);
         toast.success(t('msg-renewal-details-loaded'));
-        // Focus on the loanType select field
-        setTimeout(() => {
-          const nextField = document.getElementsByName('loanType')?.[0];
-          if (nextField) {
-            nextField.focus();
-          }
-        }, 100);
       } catch (err) {
         setCustomerDetails(null);
         setValue('customerId', '');
@@ -385,14 +358,6 @@ function AccountFormContent({ handleBack }) {
         });
         toast.error(t('msg-account-not-found'));
         setAccountNoVerified(false);
-        // Focus back on accountNo and select it
-        setTimeout(() => {
-          const accInput = document.getElementsByName('accountNo')?.[0];
-          if (accInput) {
-            accInput.focus();
-            accInput.select();
-          }
-        }, 100);
       } finally {
         isFetchingAccountRef.current = false;
       }
@@ -407,14 +372,6 @@ function AccountFormContent({ handleBack }) {
           message: getAccountNoRangeErrorMessage()
         });
         setAccountNoVerified(false);
-        // Focus back on accountNo and select it
-        setTimeout(() => {
-          const accInput = document.getElementsByName('accountNo')?.[0];
-          if (accInput) {
-            accInput.focus();
-            accInput.select();
-          }
-        }, 100);
         return;
       }
 
@@ -431,26 +388,11 @@ function AccountFormContent({ handleBack }) {
           });
           toast.error(t('msg-already-active-account'));
           setAccountNoVerified(false);
-          // Focus back on accountNo and select it
-          setTimeout(() => {
-            const accInput = document.getElementsByName('accountNo')?.[0];
-            if (accInput) {
-              accInput.focus();
-              accInput.select();
-            }
-          }, 100);
         } else {
           clearErrors('accountNo');
           setAccountNoCheckMessage(t('available'));
           setAccountNoVerified(true);
           toast.success(t('msg-account-available'));
-          // Focus on the loanType select field
-          setTimeout(() => {
-            const nextField = document.getElementsByName('loanType')?.[0];
-            if (nextField) {
-              nextField.focus();
-            }
-          }, 100);
         }
       } catch (err) {
         setError('accountNo', {
@@ -458,14 +400,6 @@ function AccountFormContent({ handleBack }) {
           message: err?.data?.message || t('msg-error-checking-availability')
         });
         setAccountNoVerified(false);
-        // Focus back on accountNo and select it
-        setTimeout(() => {
-          const accInput = document.getElementsByName('accountNo')?.[0];
-          if (accInput) {
-            accInput.focus();
-            accInput.select();
-          }
-        }, 100);
       } finally {
         isFetchingAccountRef.current = false;
       }
@@ -624,7 +558,7 @@ function AccountFormContent({ handleBack }) {
           <button
             type="button"
             onClick={handleBack}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-xs shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:bg-slate-50 dark:focus-visible:bg-slate-800 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
           >
             <ArrowLeft size={12} />
             {t('back')}
@@ -687,7 +621,7 @@ function AccountFormContent({ handleBack }) {
               name="loanType"
               label={t('loan-type')}
               options={loanTypeOptions}
-              disabled={!accountNoVerified}
+              disabled={!lineNo}
               compact
               required
             />
@@ -715,7 +649,6 @@ function AccountFormContent({ handleBack }) {
             <DatePickerField
               name="openDate"
               label={t('open-date')}
-              disabled={accountType === 'RENEWAL'}
               compact
             />
 
@@ -882,7 +815,7 @@ function AccountFormContent({ handleBack }) {
           <button
             type="button"
             onClick={handleBack}
-            className="px-5 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm cursor-pointer"
+            className="px-5 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:bg-slate-100 focus-visible:text-slate-900 focus-visible:border-slate-300 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 dark:focus-visible:bg-slate-800 dark:focus-visible:text-slate-100"
           >
             {t('cancel')}
           </button>
@@ -890,7 +823,7 @@ function AccountFormContent({ handleBack }) {
             type="submit"
             onClick={() => setValue('submitType', 'OPEN')}
             disabled={isSubmitting || !customerDetails}
-            className="flex items-center gap-2 px-6 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 active:bg-blue-800 transition-all shadow-md shadow-blue-500/10 disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer disabled:shadow-none text-sm"
+            className="flex items-center gap-2 px-6 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 active:bg-blue-800 transition-all shadow-md shadow-blue-500/10 disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer disabled:shadow-none text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:bg-blue-700 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
           >
             <Save size={15} />
             {isSubmitting ? t('opening') : t('open-account')}

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Coins, Calendar, Users } from 'lucide-react';
+import { ArrowLeft, Save, Coins, Calendar, Users, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -55,7 +55,7 @@ export default function ChitMaster() {
   const [customerDetails, setCustomerDetails] = useState(null);
   const isFetchingCustomerRef = useRef(false);
 
-  const [createChit] = useCreateChitMutation();
+  const [createChit, { isLoading: isSaving }] = useCreateChitMutation();
   const [triggerCheckCustomer, { isFetching: isCheckingCustomer }] = useLazyCheckCustomerQuery();
 
   const methods = useForm({
@@ -293,6 +293,18 @@ export default function ChitMaster() {
         {showConfirmModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
             <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 text-center shadow-2xl animate-in zoom-in-95 duration-200">
+              {isSaving && (
+                <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-[1px] rounded-3xl p-6 animate-in fade-in duration-200">
+                  <div className="bg-amber-500/10 text-amber-600 dark:text-amber-400 p-4 rounded-full mb-4">
+                    <Loader2 size={36} className="animate-spin" />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
+                    Creating Chit
+                  </h3>
+
+                </div>
+              )}
+
               <div className="inline-flex p-3 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-2xl mb-4">
                 <Coins size={28} className="animate-bounce" style={{ animationDuration: '3s' }} />
               </div>
@@ -342,18 +354,20 @@ export default function ChitMaster() {
               <div className="flex items-center justify-end gap-3">
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => {
                     setShowConfirmModal(false);
                     setPendingData(null);
                   }}
-                  className="px-4 py-2.5 rounded-xl border border-slate-250 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-sm transition-all cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-250 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 text-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmSave}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-sm shadow-md shadow-orange-500/25 transition-all cursor-pointer"
+                  disabled={isSaving}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-sm shadow-md shadow-orange-500/25 transition-all cursor-pointer disabled:from-slate-600 disabled:to-slate-700 disabled:cursor-not-allowed"
                 >
                   Confirm & Save
                 </button>

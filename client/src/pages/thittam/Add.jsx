@@ -19,6 +19,7 @@ import {
   useGetLinesQuery,
   useLazyGetThittamReportQuery
 } from '~services/apiSlice';
+import { DatePicker } from '~components/forms';
 import CurrentCollectionModal from '../collection/components/CurrentCollectionModal';
 import ChitFundModal from './components/ChitFundModal';
 
@@ -42,7 +43,6 @@ export default function ThittamReport() {
   const [isCurrentColModalOpen, setIsCurrentColModalOpen] = useState(false);
   const [isOverdueColModalOpen, setIsOverdueColModalOpen] = useState(false);
   const [isChitFundModalOpen, setIsChitFundModalOpen] = useState(false);
-  const dateInputRef = React.useRef(null);
 
   // ── Lazy Queries ──
   const [triggerGetThittamReport, { data: reportData, isFetching: isFetchingData }] = useLazyGetThittamReportQuery();
@@ -227,41 +227,15 @@ export default function ThittamReport() {
             </div>
 
             {/* Date Picker */}
-            <div className="flex flex-col gap-1.5 md:col-span-4">
-              <label className="text-xs font-bold text-slate-500">Date</label>
-              <div
-                onClick={() => {
-                  try {
-                    dateInputRef.current?.showPicker();
-                  } catch (e) {
-                    dateInputRef.current?.focus();
-                  }
-                }}
-                className="relative w-full border border-slate-200 rounded-xl bg-white h-10 shadow-2xs flex items-center px-3.5 py-2 focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all duration-200 cursor-pointer"
-              >
-                {/* Visual input displaying DD/MM/YYYY */}
-                <input
-                  type="text"
-                  readOnly
-                  value={reportDate ? dayjs(reportDate).format('DD-MM-YYYY') : ''}
-                  placeholder="DD/MM/YYYY"
-                  className="w-full border-none outline-none focus:outline-none text-sm font-semibold text-slate-700 bg-transparent cursor-pointer pointer-events-none pr-8"
-                />
-                {/* Calendar Icon */}
-                <Calendar className="absolute right-3.5 text-slate-400 pointer-events-none" size={16} />
-                {/* Actual native date input, hidden and pointer-events-disabled, but triggered programmatically */}
-                <input
-                  ref={dateInputRef}
-                  type="date"
-                  value={reportDate}
-                  onChange={(e) => {
-                    setReportDate(e.target.value);
-                    setIsSearched(false);
-                  }}
-                  className="absolute inset-0 w-full h-full opacity-0 pointer-events-none"
-                />
-              </div>
-            </div>
+            <DatePicker
+              label="Date"
+              selected={reportDate ? new Date(reportDate) : null}
+              onChange={(date) => {
+                setReportDate(date ? dayjs(date).format('YYYY-MM-DD') : '');
+                setIsSearched(false);
+              }}
+              className="md:col-span-4"
+            />
 
             {/* Search Button */}
             <div className="md:col-span-4">
