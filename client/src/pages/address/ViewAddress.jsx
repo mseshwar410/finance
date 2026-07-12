@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { User, MapPin, Building2, FileText, ArrowLeft, Edit } from 'lucide-react';
 import { useGetAddressByIdQuery } from '~services/apiSlice';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function ViewAddress() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const { data: addressResponse, isLoading, error } = useGetAddressByIdQuery(id);
   const [activeTab, setActiveTab] = useState('personal');
 
@@ -15,12 +17,18 @@ export default function ViewAddress() {
   });
   const guarantor = guarantorResponse?.data || guarantorResponse;
 
+  const formatTitle = (title) => {
+    if (!title) return '';
+    const key = `title-${title.toLowerCase()}`;
+    return t(key);
+  };
+
   if (isLoading) {
     return (
       <div className="p-3 sm:p-4 md:p-6 text-center">
         <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-gray-600 font-semibold">Loading address details...</p>
+          <p className="text-gray-600 font-semibold">{t('loading-address-details')}</p>
         </div>
       </div>
     );
@@ -30,13 +38,13 @@ export default function ViewAddress() {
     return (
       <div className="p-3 sm:p-4 md:p-6 text-center">
         <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200">
-          <div className="text-red-500 text-lg font-bold mb-4">Error: {error?.data?.message || 'Failed to load address details'}</div>
+          <div className="text-red-500 text-lg font-bold mb-4">{t('failed-load-address-details')}</div>
           <button
             onClick={() => navigate('/address/list')}
             className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors mx-auto font-semibold"
           >
             <ArrowLeft size={16} />
-            Back to List
+            {t('back-to-list')}
           </button>
         </div>
       </div>
@@ -46,10 +54,10 @@ export default function ViewAddress() {
   const address = addressResponse.data || addressResponse;
 
   const tabs = [
-    { id: 'personal', label: 'Personal Info', icon: User, color: 'blue' },
-    { id: 'address', label: 'Address Info', icon: MapPin, color: 'green' },
-    { id: 'docs', label: 'Documents', icon: FileText, color: 'orange' },
-    { id: 'business', label: 'Business Info', icon: Building2, color: 'cyan' },
+    { id: 'personal', label: t('personal-info'), icon: User, color: 'blue' },
+    { id: 'address', label: t('address-info'), icon: MapPin, color: 'green' },
+    { id: 'docs', label: t('documents'), icon: FileText, color: 'orange' },
+    { id: 'business', label: t('business-info'), icon: Building2, color: 'cyan' },
   ];
 
   const DetailItem = ({ label, value }) => (
@@ -71,9 +79,9 @@ export default function ViewAddress() {
               </div>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">
-                  {[address.title, address.name, address.surname].filter(Boolean).join(' ')}
+                  {[formatTitle(address.title), address.name, address.surname].filter(Boolean).join(' ')}
                 </h1>
-                <p className="text-slate-500 text-[11px] sm:text-xs">Customer ID: {address.customerCode || address.id}</p>
+                <p className="text-slate-500 text-[11px] sm:text-xs">{t('customer-id')}: {address.customerCode || address.id}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -82,14 +90,14 @@ export default function ViewAddress() {
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500 text-white font-semibold hover:bg-orange-600 transition-all duration-200 shadow-md shadow-orange-500/20 text-xs sm:text-sm"
               >
                 <Edit size={14} />
-                Edit
+                {t('edit')}
               </button>
               <button
                 onClick={() => navigate('/address/list')}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-xs sm:text-sm"
               >
                 <ArrowLeft size={14} />
-                Back
+                {t('back')}
               </button>
             </div>
           </div>
@@ -129,24 +137,24 @@ export default function ViewAddress() {
               <div className="space-y-4">
                 <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-2">
                   <User size={16} className="text-blue-500" />
-                  Personal details
+                  {t('personal-info')}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                  <DetailItem label="Title" value={address.title} />
-                  <DetailItem label="First Name" value={address.name} />
-                  <DetailItem label="Surname" value={address.surname} />
-                  <DetailItem label="Father's Title" value={address.fatherTitle} />
-                  <DetailItem label="Father's Name" value={address.fatherName} />
-                  <DetailItem label="Date of Birth" value={address.dob ? new Date(address.dob).toLocaleDateString('en-IN') : '—'} />
-                  <DetailItem label="Aadhaar Number" value={address.aadhaar} />
-                  <DetailItem label="Mobile Number" value={address.phone || address.mobileNumber} />
-                  <DetailItem label="Credit Limit" value={address.creditLimit !== null ? `₹${Number(address.creditLimit).toLocaleString()}` : ''} />
+                  <DetailItem label={t('title')} value={formatTitle(address.title)} />
+                  <DetailItem label={t('first-name')} value={address.name} />
+                  <DetailItem label={t('surname')} value={address.surname} />
+                  <DetailItem label={t('father-title')} value={formatTitle(address.fatherTitle)} />
+                  <DetailItem label={t('father-name')} value={address.fatherName} />
+                  <DetailItem label={t('dob')} value={address.dob ? new Date(address.dob).toLocaleDateString('en-IN') : '—'} />
+                  <DetailItem label={t('aadhaar-number')} value={address.aadhaar} />
+                  <DetailItem label={t('mobile-number')} value={address.phone || address.mobileNumber} />
+                  <DetailItem label={t('credit-limit')} value={address.creditLimit !== null ? `₹${Number(address.creditLimit).toLocaleString()}` : ''} />
                   <DetailItem
-                    label="Guarantor"
+                    label={t('supporting-cus-id') || 'Guarantor'}
                     value={
                       address.guarantorCode ? (
                         guarantor ? (
-                          `${guarantor.name} ${guarantor.surname || ''} (${address.guarantorCode})`
+                          `${formatTitle(guarantor.title)} ${guarantor.name} ${guarantor.surname || ''} (${address.guarantorCode})`
                         ) : (
                           address.guarantorCode
                         )
@@ -157,7 +165,7 @@ export default function ViewAddress() {
                   />
                 </div>
                 <div className="mt-4">
-                  <DetailItem label="Full Address" value={address.address} />
+                  <DetailItem label={t('full-address')} value={address.address} />
                 </div>
               </div>
             )}
@@ -167,11 +175,11 @@ export default function ViewAddress() {
               <div className="space-y-4">
                 <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-2">
                   <MapPin size={16} className="text-green-500" />
-                  Address details
+                  {t('address-info')}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                  <DetailItem label="PIN Code" value={address.pincode} />
-                  <DetailItem label="Area" value={address.area} />
+                  <DetailItem label={t('pin-code')} value={address.pincode} />
+                  <DetailItem label={t('area')} value={address.area} />
                 </div>
               </div>
             )}
@@ -181,13 +189,13 @@ export default function ViewAddress() {
               <div className="space-y-4">
                 <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-2">
                   <FileText size={16} className="text-orange-500" />
-                  Verification Documents
+                  {t('verification-documents')}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                  <DetailItem label="ID Proof 1" value={address.idProof1} />
-                  <DetailItem label="ID Proof 2" value={address.idProof2} />
-                  <DetailItem label="Address Proof 1" value={address.addressProof1} />
-                  <DetailItem label="Address Proof 2" value={address.addressProof2} />
+                  <DetailItem label={t('id-proof-1')} value={address.idProof1} />
+                  <DetailItem label={t('id-proof-2')} value={address.idProof2} />
+                  <DetailItem label={t('address-proof-1')} value={address.addressProof1} />
+                  <DetailItem label={t('address-proof-2')} value={address.addressProof2} />
                 </div>
               </div>
             )}
@@ -197,13 +205,13 @@ export default function ViewAddress() {
               <div className="space-y-4">
                 <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-2">
                   <Building2 size={16} className="text-cyan-500" />
-                  Business Information
+                  {t('business-info')}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                  <DetailItem label="Shop Type" value={address.shopType} />
-                  <DetailItem label="Shop Name" value={address.shopName} />
-                  <DetailItem label="Customer ID" value={address.customerCode} />
-                  <DetailItem label="Status" value={address.status} />
+                  <DetailItem label={t('shop-type')} value={address.shopType} />
+                  <DetailItem label={t('shop-name')} value={address.shopName} />
+                  <DetailItem label={t('customer-id')} value={address.customerCode} />
+                  <DetailItem label={t('status')} value={address.status === 'ACTIVE' ? t('active') : address.status === 'INACTIVE' ? t('inactive') : address.status} />
                 </div>
               </div>
             )}

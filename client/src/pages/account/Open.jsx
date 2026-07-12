@@ -8,28 +8,11 @@ import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 
 dayjs.extend(customParseFormat);
-import {
-  CreditCard,
-  User,
-  DollarSign,
-  Calculator,
-  FileText,
-  Save,
-  ArrowLeft,
-  Search,
-  CheckCircle2,
-  Calendar
-} from 'lucide-react';
+import { CreditCard, User, DollarSign, Calculator, FileText, Save, ArrowLeft, Search, CheckCircle2, Calendar } from 'lucide-react';
 import { FormContainer, InputField, SelectField, LineSelect } from '~components/forms';
-import { accountOpenSchema } from '../../schemas/accountOpenSchema';
-import { isValidAccountNo, getAccountNoRangeErrorMessage } from '../../utils/accountNoValidator';
-import {
-  useLazyCheckCustomerQuery,
-  useLazySearchAccountByNumberQuery,
-  useLazyCheckAccountAvailabilityQuery,
-  useCreateLoanAccountMutation,
-  useGetLinesQuery
-} from '~services/apiSlice';
+import { getAccountOpenSchema } from '../../schemas/accountOpenSchema';
+import { isValidAccountNo } from '../../utils/accountNoValidator';
+import { useLazyCheckCustomerQuery, useLazySearchAccountByNumberQuery, useLazyCheckAccountAvailabilityQuery, useCreateLoanAccountMutation, useGetLinesQuery } from '~services/apiSlice';
 
 // Subcomponents
 import DatePickerField from './components/DatePickerField';
@@ -369,7 +352,7 @@ function AccountFormContent({ handleBack }) {
       if (!isValidAccountNo(null, accountNo)) {
         setError('accountNo', {
           type: 'manual',
-          message: getAccountNoRangeErrorMessage()
+          message: t('msg-must-be-between-1-999')
         });
         setAccountNoVerified(false);
         return;
@@ -467,13 +450,13 @@ function AccountFormContent({ handleBack }) {
       if (!isValidAccountNo(null, accountNo)) {
         setError('accountNo', {
           type: 'manual',
-          message: getAccountNoRangeErrorMessage()
+          message: t('msg-must-be-between-1-999')
         });
       } else {
         clearErrors('accountNo');
       }
     }
-  }, [lineNo, accountNo, accountType, setError, clearErrors]);
+  }, [lineNo, accountNo, accountType, setError, clearErrors, t]);
 
   // Live calculations for Due Amount
   useEffect(() => {
@@ -844,6 +827,8 @@ export default function AccountOpen() {
   const { data: dbLines } = useGetLinesQuery();
   const rawLines = dbLines?.data || dbLines;
 
+  const schema = React.useMemo(() => getAccountOpenSchema(t), [t]);
+
   const searchParams = new URLSearchParams(location.search);
   const paramCustomerId = location.state?.customerId || searchParams.get('customerId') || '';
 
@@ -950,7 +935,7 @@ export default function AccountOpen() {
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             <FormContainer
               defaultValues={defaultValues}
-              validationSchema={accountOpenSchema}
+              validationSchema={schema}
               onSubmit={handleSubmit}
               mode="onTouched"
             >

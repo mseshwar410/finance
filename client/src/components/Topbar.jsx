@@ -3,15 +3,7 @@ import Sidebar from "./Sidebar";
 import { useAuth } from "../authentication/AuthContext";
 import { useLanguage } from "../contexts/LanguageContext";
 import { useTheme } from "../contexts/ThemeContext";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { User, Settings, LogOut, ChevronDown, Bell, Sun, Moon, Languages, Home } from "lucide-react";
 
 export default function Topbar() {
@@ -53,7 +45,7 @@ export default function Topbar() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
             </span>
             <span>
-              You are currently viewing as client: <span className="font-bold underline">{user?.clientName || user?.name}</span> (Impersonation Mode)
+              {t('impersonating-msg')} <span className="font-bold underline">{user?.clientName || user?.name}</span> (Impersonation Mode)
             </span>
           </div>
           <button
@@ -63,7 +55,7 @@ export default function Topbar() {
             }}
             className="bg-white text-orange-700 hover:bg-orange-50 active:scale-95 font-bold px-3 py-1 rounded-lg shadow-sm transition-all duration-200"
           >
-            Exit View
+            {t('exit-view')}
           </button>
         </div>
       )}
@@ -89,7 +81,7 @@ export default function Topbar() {
               onClick={() => navigate('/')}
               className={`p-2 rounded-lg transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-gray-800 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
                 }`}
-              title="Dashboard"
+              title={t('dashboard')}
             >
               <Home className="w-5 h-5" />
             </button>
@@ -172,7 +164,7 @@ export default function Topbar() {
                   <DropdownMenuItem className="cursor-pointer flex items-center justify-between">
                     <div className="flex items-center">
                       <Bell className="mr-2 h-4 w-4" />
-                      <span>Notifications</span>
+                      <span>{t('notifications')}</span>
                     </div>
                     <span className="w-2 h-2 bg-red-500 rounded-full"></span>
                   </DropdownMenuItem>

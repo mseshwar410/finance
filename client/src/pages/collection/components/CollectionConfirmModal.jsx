@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
+import { useLanguage } from '../../../contexts/LanguageContext';
 
 export default function CollectionConfirmModal({
   isOpen,
@@ -10,6 +11,8 @@ export default function CollectionConfirmModal({
   onConfirm,
   fmt
 }) {
+  const { t } = useLanguage();
+
   if (!isOpen) return null;
 
   return (
@@ -23,9 +26,9 @@ export default function CollectionConfirmModal({
           </div>
           <div>
             <h3 className="font-bold text-slate-800 text-sm sm:text-base">
-              {mode === 'info' ? 'Already Collected' : 'Update Collection'}
+              {mode === 'info' ? t('already-collected') : t('update-collection')}
             </h3>
-            <p className="text-slate-500 text-[10px] sm:text-xs">Collection Entry Status</p>
+            <p className="text-slate-500 text-[10px] sm:text-xs">{t('collection-status-label')}</p>
           </div>
         </div>
 
@@ -33,21 +36,21 @@ export default function CollectionConfirmModal({
         <div className="p-5 space-y-4">
           {mode === 'info' ? (
             <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-              A collection of <strong className="text-slate-800">₹{fmt(existingAmount)}</strong> has already been recorded for this account on the selected date.
+              {t('already-collected-desc', { amount: fmt(existingAmount) })}
             </p>
           ) : (
             <div className="space-y-3">
               <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-                A collection of <strong className="text-slate-800">₹{fmt(existingAmount)}</strong> has already been recorded for this account on the selected date. Do you want to update it to the new amount?
+                {t('confirm-update-msg', { amount: fmt(existingAmount) })}
               </p>
               
               <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100 text-center font-mono">
                 <div>
-                  <span className="block text-[9px] font-semibold text-slate-400 uppercase tracking-wider">Already Collected</span>
+                  <span className="block text-[9px] font-semibold text-slate-500 uppercase tracking-wider">{t('already-collected')}</span>
                   <span className="text-xs sm:text-sm font-bold text-slate-500">₹{fmt(existingAmount)}</span>
                 </div>
                 <div className="border-l border-slate-200">
-                  <span className="block text-[9px] font-semibold text-slate-400 uppercase tracking-wider">New Amount</span>
+                  <span className="block text-[9px] font-semibold text-slate-500 uppercase tracking-wider">{t('new-amount')}</span>
                   <span className="text-xs sm:text-sm font-bold text-emerald-600">₹{fmt(newAmount)}</span>
                 </div>
               </div>
@@ -72,7 +75,7 @@ export default function CollectionConfirmModal({
                 onClick={onClose}
                 className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 text-xs sm:text-sm transition-all cursor-pointer text-center focus:outline-none active:scale-[0.98]"
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button
                 type="button"
@@ -82,7 +85,7 @@ export default function CollectionConfirmModal({
                 }}
                 className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-amber-600 text-white font-bold hover:bg-amber-700 text-xs sm:text-sm transition-all cursor-pointer text-center shadow-md shadow-amber-600/10 focus:outline-none active:scale-[0.98]"
               >
-                Update
+                {t('update')}
               </button>
             </>
           )}

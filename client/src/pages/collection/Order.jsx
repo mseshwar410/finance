@@ -20,8 +20,10 @@ import {
   useSaveCollectionOrderMutation 
 } from '../../services/apiSlice';
 import { LineSelect } from '~components/forms';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function CollectionOrder() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { data: dbLines } = useGetLinesQuery();
   const [lineNo, setLineNo] = useState('');
@@ -76,13 +78,13 @@ export default function CollectionOrder() {
     const handleBeforeUnload = (e) => {
       if (hasUnsavedChanges) {
         e.preventDefault();
-        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+        e.returnValue = t('unsaved-warning') || 'You have unsaved changes. Are you sure you want to leave?';
         return e.returnValue;
       }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasUnsavedChanges]);
+  }, [hasUnsavedChanges, t]);
 
   // ── HTML5 Drag & Drop handlers ──
   const handleDragStart = (e, index) => {
@@ -117,17 +119,17 @@ export default function CollectionOrder() {
   // ── Save handler ──
   const handleSave = async () => {
     if (!lineNo) {
-      toast.error('Please select a line first.');
+      toast.error(t('select-line-first') || 'Please select a line first.');
       return;
     }
     try {
       const accountNumbers = items.map(item => item.accountNumber);
       await saveOrder({ accounts: accountNumbers }).unwrap();
-      toast.success('Collection order saved successfully!');
+      toast.success(t('reorder-success') || 'Collection order saved successfully!');
       setHasUnsavedChanges(false);
       refetch();
     } catch (err) {
-      toast.error(err?.data?.message || 'Failed to save collection order.');
+      toast.error(err?.data?.message || t('reorder-failed') || 'Failed to save collection order.');
     }
   };
 
@@ -141,7 +143,7 @@ export default function CollectionOrder() {
         : [];
       setItems(accountsList);
       setHasUnsavedChanges(false);
-      toast.info('Order changes reset.');
+      toast.info(t('reset-changes') || 'Order changes reset.');
     }
   };
 
@@ -153,7 +155,7 @@ export default function CollectionOrder() {
       });
       setItems(sorted);
       setHasUnsavedChanges(true);
-      toast.success('Accounts sorted by Account Number. Click "Save Order" below to save this sequence.');
+      toast.success(t('reorder-success') || 'Accounts sorted by Account Number. Click "Save Order" below to save this sequence.');
     }
   };
 
@@ -186,7 +188,7 @@ export default function CollectionOrder() {
           <button
             onClick={() => {
               if (hasUnsavedChanges) {
-                if (window.confirm('You have unsaved changes. Are you sure you want to discard them?')) {
+                if (window.confirm(t('unsaved-warning') || 'You have unsaved changes. Are you sure you want to discard them?')) {
                   navigate('/collection/entry');
                 }
               } else {
@@ -196,13 +198,13 @@ export default function CollectionOrder() {
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all mb-2 cursor-pointer -ml-2"
           >
             <ArrowLeft size={14} />
-            Back to Collection Entry
+            {t('back') || 'Back'}
           </button>
           <h1 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-slate-800 to-slate-900 bg-clip-text text-transparent">
-            Collection Order Management
+            {t('collection-order-mgmt') || 'Collection Order Management'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Configure custom display and collection sequence order for your branch accounts.
+            {t('collection-order-desc') || 'Configure custom display and collection sequence order for your branch accounts.'}
           </p>
         </div>
 
@@ -213,7 +215,7 @@ export default function CollectionOrder() {
               value={lineNo}
               onChange={(e) => {
                 if (hasUnsavedChanges) {
-                  if (window.confirm('You have unsaved changes. Changing line will discard these changes. Proceed?')) {
+                  if (window.confirm(t('unsaved-warning') || 'You have unsaved changes. Changing line will discard these changes. Proceed?')) {
                     setLineNo(e.target.value);
                   }
                 } else {
@@ -231,8 +233,8 @@ export default function CollectionOrder() {
               title="Align order by Account Number"
             >
               <RefreshCw size={13} />
-              <span className="hidden sm:inline">Reset by A/C No</span>
-              <span className="inline sm:hidden">Reset A/C</span>
+              <span className="hidden sm:inline">{t('reset-by-ac-no') || 'Reset by A/C No'}</span>
+              <span className="inline sm:hidden">{t('reset-ac') || 'Reset A/C'}</span>
             </button>
           )}
         </div>
@@ -244,7 +246,7 @@ export default function CollectionOrder() {
           <div className="flex items-start gap-3 flex-1 min-w-0">
             <AlertTriangle size={18} className="mt-0.5 flex-shrink-0 text-amber-600" />
             <div className="text-xs sm:text-sm">
-              <span className="font-semibold">Unsaved changes detected.</span> Make sure to click <strong className="font-semibold text-amber-950">Save Order</strong> below before exiting.
+              {t('unsaved-warning') || 'Unsaved changes detected.'}
             </div>
           </div>
           <button 
@@ -252,7 +254,7 @@ export default function CollectionOrder() {
             className="flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-950 transition-colors ml-2 sm:ml-0 mt-1 sm:mt-0 cursor-pointer self-end sm:self-auto bg-amber-100 hover:bg-amber-200/80 px-2.5 py-1.5 rounded-lg flex-shrink-0"
           >
             <RefreshCw size={12} />
-            Reset Changes
+            {t('reset-changes') || 'Reset Changes'}
           </button>
         </div>
       )}
@@ -264,24 +266,24 @@ export default function CollectionOrder() {
           <div className="flex items-center gap-4 flex-1 min-w-0">
             {/* Grip offset */}
             <div className="w-[18px] flex-shrink-0" />
-            <span className="w-8 text-center flex-shrink-0">POS</span>
-            <span>ACCOUNT NO & CUSTOMER NAME</span>
+            <span className="w-8 text-center flex-shrink-0">{t('pos') || 'POS'}</span>
+            <span>{t('acc-no-cust-name-header') || 'ACCOUNT NO & CUSTOMER NAME'}</span>
           </div>
-          <div className="flex-shrink-0">STATUS</div>
+          <div className="flex-shrink-0">{t('status') || 'STATUS'}</div>
         </div>
 
         {/* List Items */}
         {isFetching ? (
           <div className="py-20 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
             <div className="w-8 h-8 border-4 border-slate-200 border-t-indigo-600 rounded-full animate-spin"></div>
-            <span className="text-sm font-semibold">Loading accounts sequence...</span>
+            <span className="text-sm font-semibold">{t('loading') || 'Loading accounts sequence...'}</span>
           </div>
         ) : items.length === 0 ? (
           <div className="py-20 text-center text-slate-500 flex flex-col items-center justify-center p-6">
             <div className="text-5xl mb-4">📋</div>
-            <h3 className="text-base font-semibold text-slate-700 mb-1">No Active Accounts Found</h3>
+            <h3 className="text-base font-semibold text-slate-700 mb-1">{t('no-records-found') || 'No Active Accounts Found'}</h3>
             <p className="text-xs text-slate-500 max-w-sm">
-              {lineNo ? 'There are no active accounts on this line to order.' : 'Select a branch line above to manage collection orders.'}
+              {lineNo ? t('select-filters-search') : t('select-line-first')}
             </p>
           </div>
         ) : (
@@ -306,10 +308,10 @@ export default function CollectionOrder() {
                       {/* Left: Position and Status */}
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-lg">
-                          POS #{index + 1}
+                          {t('pos') || 'POS'} #{index + 1}
                         </span>
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-50 text-green-700 border border-green-200 uppercase">
-                          {item.status || 'ACTIVE'}
+                          {item.status === 'ACTIVE' ? t('active') : item.status === 'CLOSED' ? t('inactive') : item.status || t('active')}
                         </span>
                       </div>
 
@@ -345,11 +347,11 @@ export default function CollectionOrder() {
                     {/* Account Info */}
                     <div className="grid grid-cols-2 gap-2 bg-slate-50/50 border border-slate-100 rounded-xl p-3">
                       <div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Account No</div>
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{t('customer-id') || 'Account No'}</div>
                         <div className="font-mono font-bold text-slate-800 text-sm mt-0.5">{item.accountNumber}</div>
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Customer</div>
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{t('name') || 'Customer'}</div>
                         <div className="font-semibold text-slate-700 text-sm mt-0.5 truncate">{item.customerName}</div>
                       </div>
                     </div>
@@ -410,7 +412,7 @@ export default function CollectionOrder() {
                       </div>
 
                       <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-green-50 text-green-700 border border-green-200 uppercase">
-                        {item.status || 'ACTIVE'}
+                        {item.status === 'ACTIVE' ? t('active') : item.status === 'CLOSED' ? t('inactive') : item.status || t('active')}
                       </span>
                     </div>
                   </div>
@@ -430,7 +432,7 @@ export default function CollectionOrder() {
             disabled={!hasUnsavedChanges || isSaving}
             className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-center"
           >
-            Reset
+            {t('reset-changes') || 'Reset'}
           </button>
           <button
             type="button"
@@ -439,7 +441,7 @@ export default function CollectionOrder() {
             className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-7 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
           >
             <Save size={16} />
-            {isSaving ? 'Saving...' : 'Save Order'}
+            {isSaving ? (t('saving') || 'Saving...') : (t('save-order') || 'Save Order')}
           </button>
         </div>
       )}
@@ -448,7 +450,7 @@ export default function CollectionOrder() {
       <div className="flex items-start gap-3 bg-slate-50 border border-slate-100 p-4 rounded-xl text-slate-600 text-xs sm:text-sm leading-relaxed">
         <Info size={16} className="mt-0.5 flex-shrink-0 text-slate-400" />
         <div>
-          <span className="font-semibold text-slate-700">How ordering works:</span> On desktop, drag any account by the left grip icon <GripVertical size={12} className="inline mx-0.5 text-slate-500" /> to reorder. On mobile/touch devices, use the up/down arrows next to the status. Click <strong className="font-semibold text-slate-800">Save Order</strong> to apply changes.
+          <span className="font-semibold text-slate-700">{t('how-ordering-works') ? t('how-ordering-works').split(':')[0] + ':' : 'How ordering works:'}</span> {t('how-ordering-works') ? t('how-ordering-works').split(':').slice(1).join(':').trim() : 'On desktop, drag any account by the left grip icon to reorder. On mobile/touch devices, use the up/down arrows next to the status. Click Save Order to apply changes.'}
         </div>
       </div>
     </div>

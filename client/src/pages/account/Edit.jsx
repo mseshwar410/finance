@@ -1,44 +1,24 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  Search,
-  Edit,
-  Lock,
-  Calendar,
-  Hash,
-  CreditCard,
-  User,
-  Activity,
-  AlertTriangle,
-  CheckCircle,
-  Save,
-  ShieldAlert,
-  DollarSign,
-  Calculator,
-  FileText
-} from 'lucide-react';
-import {
-  useLazySearchAccountByNumberQuery,
-  useUpdateLoanAccountMutation
-} from '~services/apiSlice';
+import { Search, Edit, Lock, Calendar, Hash, CreditCard, User, Activity, AlertTriangle, CheckCircle, Save, ShieldAlert, DollarSign, Calculator, FileText } from 'lucide-react';
+import { useLazySearchAccountByNumberQuery, useUpdateLoanAccountMutation } from '~services/apiSlice';
 import { LineSelect } from '~components/forms';
 import { isValidAccountNo, getAccountNoRangeErrorMessage } from '../../utils/accountNoValidator';
 import { useAuth } from '../../authentication/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 function SummaryRow({ label, value, highlight = false, alert = false, onClick = null }) {
   return (
-    <div 
-      className={`flex flex-col gap-0.5 ${onClick ? 'cursor-pointer group select-none hover:bg-slate-50 p-1.5 rounded-lg -m-1.5 transition-all' : ''}`} 
+    <div
+      className={`flex flex-col gap-0.5 ${onClick ? 'cursor-pointer group select-none hover:bg-slate-50 p-1.5 rounded-lg -m-1.5 transition-all' : ''}`}
       onClick={onClick}
     >
       <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-1">
         {label}
-        {/* {onClick && <span className="text-[10px] text-blue-500 font-medium normal-case">(Click to Edit)</span>} */}
       </span>
-      <span className={`font-bold text-sm ${
-        alert ? 'text-rose-600' : highlight ? 'text-emerald-600' : onClick ? 'text-blue-600 group-hover:text-blue-800 group-hover:underline' : 'text-slate-800'
-      }`}>
+      <span className={`font-bold text-sm ${alert ? 'text-rose-600' : highlight ? 'text-emerald-600' : onClick ? 'text-blue-600 group-hover:text-blue-800 group-hover:underline' : 'text-slate-800'
+        }`}>
         {value}
       </span>
     </div>
@@ -46,10 +26,11 @@ function SummaryRow({ label, value, highlight = false, alert = false, onClick = 
 }
 
 export default function AccountEdit() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { user: loggedInUser } = useAuth();
-  
+
   const [triggerSearch, { isFetching: isSearching }] = useLazySearchAccountByNumberQuery();
   const [updateAccount, { isLoading: isUpdating }] = useUpdateLoanAccountMutation();
 
@@ -95,16 +76,16 @@ export default function AccountEdit() {
 
   const performSearch = useCallback(async (lineNo, accountNo) => {
     if (!lineNo) {
-      setSearchError('Select Line No first');
+      setSearchError(t('select-line-first') || 'Select Line No first');
       return;
     }
     if (!accountNo) {
-      setSearchError('Account Number is required');
+      setSearchError(t('val-acc-no-req') || 'Account Number is required');
       return;
     }
 
     if (!isValidAccountNo(null, accountNo)) {
-      setSearchError(getAccountNoRangeErrorMessage());
+      setSearchError(t('val-acc-no-range') || getAccountNoRangeErrorMessage());
       return;
     }
 
@@ -113,7 +94,7 @@ export default function AccountEdit() {
       const raw = await triggerSearch({ accountNo, lineNumber: lineNo }).unwrap();
       const res = raw?.data || raw;
       setAccountDetails(res);
-      
+
       // Populate edit fields
       setAccountNo(res.accountNo?.toString() || '');
       setLoanAmount(res.loanAmount?.toString() || '');
@@ -124,15 +105,15 @@ export default function AccountEdit() {
       setOverDueDays(res.overDueDays?.toString() || '100');
       setPreviousCustomerAcNo(res.previousCustomerAcNo || '');
       setFieldErrors({});
-      
-      toast.success(`Account ${accountNo} details loaded successfully!`);
+
+      toast.success(t('nearest-customer-loaded', { name: accountNo, distance: 0 }) || `Account ${accountNo} details loaded successfully!`);
     } catch (err) {
       setAccountDetails(null);
       clearFormFields();
-      setSearchError(err?.data?.message || 'Account not found.');
-      toast.error('Account not found.');
+      setSearchError(err?.data?.message || t('not-found') || 'Account not found.');
+      toast.error(t('not-found') || 'Account not found.');
     }
-  }, [triggerSearch]);
+  }, [triggerSearch, t]);
 
   const handleSearch = () => {
     performSearch(searchLineNo, searchAccountNo);
@@ -144,7 +125,7 @@ export default function AccountEdit() {
       setSearchLineNo(location.state.searchLineNo);
       setSearchAccountNo(location.state.searchAccountNo);
       performSearch(location.state.searchLineNo, location.state.searchAccountNo);
-      
+
       // Clear navigation state
       navigate(location.pathname, { replace: true, state: null });
     }
@@ -175,18 +156,18 @@ export default function AccountEdit() {
     if (accountDetails.creditLimit && totalVal > accountDetails.creditLimit) {
       setFieldErrors(prev => ({
         ...prev,
-        loanAmount: 'Amount exceeds customer credit limit.'
+        loanAmount: t('msg-amount-exceed-credit-limit') || 'Amount exceeds customer credit limit.'
       }));
     } else {
       setFieldErrors(prev => {
-        if (prev.loanAmount === 'Amount exceeds customer credit limit.') {
+        if (prev.loanAmount === (t('msg-amount-exceed-credit-limit') || 'Amount exceeds customer credit limit.')) {
           const { loanAmount: _, ...rest } = prev;
           return rest;
         }
         return prev;
       });
     }
-  }, [loanAmount, interestAmount, accountDetails]);
+  }, [loanAmount, interestAmount, accountDetails, t]);
 
   // Save changes handler
   const handleSaveChanges = async (e) => {
@@ -194,54 +175,54 @@ export default function AccountEdit() {
     if (!accountDetails) return;
 
     if (!isAuthorized) {
-      toast.error('Only admin and superadmin are allowed to edit account details.');
+      toast.error(t('admin-only-edit') || 'Only admin and superadmin are allowed to edit account details.');
       return;
     }
 
     if (accountDetails.status !== 'ACTIVE') {
-      toast.error('Only active accounts can be edited.');
+      toast.error(t('active-only-edit') || 'Only active accounts can be edited.');
       return;
     }
 
     // Basic Validation
     const errors = {};
-    if (!accountNo) errors.accountNo = 'Account Number is required';
-    if (!loanAmount || parseFloat(loanAmount) <= 0) errors.loanAmount = 'Loan Amount must be greater than 0';
-    if (!interestAmount || parseFloat(interestAmount) < 0) errors.interestAmount = 'Interest Amount cannot be negative';
-    if (!noOfDue || parseInt(noOfDue, 10) <= 0) errors.noOfDue = 'Number of Dues must be greater than 0';
-    if (!dueAmount || parseFloat(dueAmount) <= 0) errors.dueAmount = 'Due Amount must be greater than 0';
+    if (!accountNo) errors.accountNo = t('val-acc-no-req') || 'Account Number is required';
+    if (!loanAmount || parseFloat(loanAmount) <= 0) errors.loanAmount = t('loan-amount-greater-zero') || 'Loan Amount must be greater than 0';
+    if (!interestAmount || parseFloat(interestAmount) < 0) errors.interestAmount = t('interest-amount-negative') || 'Interest Amount cannot be negative';
+    if (!noOfDue || parseInt(noOfDue, 10) <= 0) errors.noOfDue = t('number-dues-greater-zero') || 'Number of Dues must be greater than 0';
+    if (!dueAmount || parseFloat(dueAmount) <= 0) errors.dueAmount = t('due-amount-greater-zero') || 'Due Amount must be greater than 0';
 
     if (parseFloat(interestAmount) > parseFloat(loanAmount)) {
-      errors.interestAmount = 'Interest amount cannot exceed loan amount.';
+      errors.interestAmount = t('val-int-exceed-loan') || 'Interest amount cannot exceed loan amount.';
     }
 
     const totalVal = parseFloat(loanAmount || 0) + parseFloat(interestAmount || 0);
     if (accountDetails.creditLimit && totalVal > accountDetails.creditLimit) {
-      errors.loanAmount = 'Amount exceeds customer credit limit.';
+      errors.loanAmount = t('msg-amount-exceed-credit-limit') || 'Amount exceeds customer credit limit.';
     }
 
     if (processingAmount && parseFloat(processingAmount) < 0) {
-      errors.processingAmount = 'Processing fee cannot be negative';
+      errors.processingAmount = t('processing-fee-negative') || 'Processing fee cannot be negative';
     }
 
     if (overDueDays && (parseInt(overDueDays, 10) <= 0 || isNaN(parseInt(overDueDays, 10)))) {
-      errors.overDueDays = 'Overdue days must be at least 1';
+      errors.overDueDays = t('overdue-days-min') || 'Overdue days must be at least 1';
     }
 
     if (parseFloat(processingAmount || 0) > parseFloat(interestAmount || 0)) {
-      errors.processingAmount = 'Processing fee cannot exceed interest amount.';
+      errors.processingAmount = t('val-proc-exceed-interest') || 'Processing fee cannot exceed interest amount.';
     }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      toast.error('Please correct the validation errors.');
+      toast.error(t('correct-validation-errors') || 'Please correct the validation errors.');
       return;
     }
 
     // Check account number range validity
     if (!isValidAccountNo(null, accountNo)) {
-      setFieldErrors({ accountNo: getAccountNoRangeErrorMessage() });
-      toast.error('Account number must be between 1 and 999.');
+      setFieldErrors({ accountNo: t('val-acc-no-range') || getAccountNoRangeErrorMessage() });
+      toast.error(t('val-acc-no-range-alert') || 'Account number must be between 1 and 999.');
       return;
     }
 
@@ -260,8 +241,8 @@ export default function AccountEdit() {
       };
 
       await updateAccount(payload).unwrap();
-      toast.success('Account details updated successfully!');
-      
+      toast.success(t('account-updated-success') || 'Account details updated successfully!');
+
       // Update local state with updated fields
       setAccountDetails(prev => ({
         ...prev,
@@ -275,7 +256,7 @@ export default function AccountEdit() {
         previousCustomerAcNo: previousCustomerAcNo || null
       }));
     } catch (err) {
-      toast.error(err?.data?.message || 'Failed to update account.');
+      toast.error(err?.data?.message || t('failed-update-account') || 'Failed to update account.');
     }
   };
 
@@ -287,7 +268,7 @@ export default function AccountEdit() {
   return (
     <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-3 sm:p-4 md:p-6 min-h-screen">
       <div className="max-w-6xl mx-auto flex flex-col gap-4 sm:gap-6">
-        
+
         {/* Header section */}
         <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-5 border border-slate-200">
           <div className="flex items-center gap-3">
@@ -295,8 +276,8 @@ export default function AccountEdit() {
               <Edit size={22} />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl font-black text-slate-800 leading-tight">Account Edit</h1>
-              <p className="text-slate-500 text-xs sm:text-sm">Modify active loan account configuration and financial details</p>
+              <h1 className="text-lg sm:text-xl font-black text-slate-800 leading-tight">{t('account-edit')}</h1>
+              <p className="text-slate-500 text-xs sm:text-sm">{t('account-edit-desc')}</p>
             </div>
           </div>
         </div>
@@ -307,13 +288,13 @@ export default function AccountEdit() {
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
                 <Hash className="text-slate-400" size={13} />
-                <span>Line Number</span>
+                <span>{t('line-number')}</span>
                 <span className="text-red-500">*</span>
               </label>
               <LineSelect
                 value={searchLineNo}
                 onChange={handleLineChange}
-                placeholder="Select Line"
+                placeholder={t('select-line')}
                 compact
               />
             </div>
@@ -321,7 +302,7 @@ export default function AccountEdit() {
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
                 <CreditCard className="text-slate-400" size={13} />
-                <span>Account Number</span>
+                <span>{t('customer-id')}</span>
                 <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -330,7 +311,7 @@ export default function AccountEdit() {
                   value={searchAccountNo}
                   disabled={!searchLineNo}
                   maxLength={3}
-                  placeholder={searchLineNo ? "e.g. 7" : "Select Line Number first"}
+                  placeholder={searchLineNo ? t('enter-ac-number') : t('select-line-first')}
                   onChange={(e) => {
                     setSearchAccountNo(e.target.value.replace(/\D/g, ''));
                     setSearchError('');
@@ -338,10 +319,9 @@ export default function AccountEdit() {
                     clearFormFields();
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                  className={`w-full px-3 py-2 pr-10 rounded-lg border text-slate-800 text-sm outline-none focus:ring-2 focus:border-transparent ${
-                    !searchLineNo ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed select-none' :
-                    searchError ? 'border-red-300 bg-red-50 focus:ring-red-400' : 'border-slate-300 bg-white focus:ring-blue-500'
-                  }`}
+                  className={`w-full px-3 py-2 pr-10 rounded-lg border text-slate-800 text-sm outline-none focus:ring-2 focus:border-transparent ${!searchLineNo ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed select-none' :
+                      searchError ? 'border-red-300 bg-red-50 focus:ring-red-400' : 'border-slate-300 bg-white focus:ring-blue-500'
+                    }`}
                 />
                 <button
                   type="button"
@@ -358,9 +338,9 @@ export default function AccountEdit() {
               type="button"
               onClick={handleSearch}
               disabled={isSearching || !searchLineNo}
-              className="px-5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition-all shadow-md disabled:bg-slate-300 disabled:cursor-not-allowed"
+              className="px-5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition-all shadow-md disabled:bg-slate-300 disabled:cursor-not-allowed cursor-pointer"
             >
-              {isSearching ? 'Searching...' : 'Search Account'}
+              {isSearching ? t('searching') : t('search')}
             </button>
           </div>
           {searchError && <p className="text-xs text-red-500 mt-2 font-semibold flex items-center gap-1">⚠ {searchError}</p>}
@@ -368,38 +348,37 @@ export default function AccountEdit() {
 
         {showEditForm ? (
           <div className="flex flex-col gap-6">
-            
+
             {/* Account Info Details Card */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
                 <div className="flex items-center gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                    Account Overview
+                    {t('account-overview')}
                   </h3>
-                  <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                    isActive 
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
+                  <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${isActive
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                       : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}>
+                    }`}>
                     <Activity size={10} className={isActive ? 'text-emerald-600' : 'text-rose-600'} />
-                    <span>{accountDetails.status}</span>
+                    <span>{accountDetails.status === 'ACTIVE' ? t('active') : accountDetails.status === 'CLOSED' ? t('inactive') : accountDetails.status || t('active')}</span>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-4">
-                <SummaryRow label="Customer Name" value={accountDetails.customerName || accountDetails.customerCode} />
-                <SummaryRow label="Customer Code" value={accountDetails.customerCode} />
-                <SummaryRow label="Mobile / Phone" value={accountDetails.phone || 'N/A'} />
-                <SummaryRow 
-                  label="Credit Limit" 
-                  value={accountDetails.creditLimit !== undefined && accountDetails.creditLimit !== null ? `₹${fmt(accountDetails.creditLimit)}` : '₹0'} 
+                <SummaryRow label={t('customer-name')} value={accountDetails.customerName || accountDetails.customerCode} />
+                <SummaryRow label={t('id-code')} value={accountDetails.customerCode} />
+                <SummaryRow label={t('mobile-number')} value={accountDetails.phone || 'N/A'} />
+                <SummaryRow
+                  label={t('credit-limit')}
+                  value={accountDetails.creditLimit !== undefined && accountDetails.creditLimit !== null ? `₹${fmt(accountDetails.creditLimit)}` : '₹0'}
                   onClick={accountDetails.customerCode ? () => navigate(`/address/edit/${accountDetails.customerCode}`, { state: { from: '/account/edit', searchAccountNo, searchLineNo } }) : null}
                 />
-                <SummaryRow label="Total Loan" value={`₹${fmt((accountDetails.loanAmount ?? 0) + (accountDetails.interestAmount ?? 0))}`} />
-                <SummaryRow label="Paid Amount" value={`₹${fmt(accountDetails.paidAmount ?? 0)}`} highlight />
-                <SummaryRow label="Balance Dues" value={`₹${fmt(accountDetails.balanceAmount ?? 0)}`} alert={(accountDetails.balanceAmount ?? 0) > 0} />
-                <SummaryRow label="Overdue Days" value={accountDetails.overDueDays !== undefined && accountDetails.overDueDays !== null ? `${accountDetails.overDueDays} Days` : '100 Days'} />
+                <SummaryRow label={t('total-collected-label')} value={`₹${fmt((accountDetails.loanAmount ?? 0) + (accountDetails.interestAmount ?? 0))}`} />
+                <SummaryRow label={t('total-paid')} value={`₹${fmt(accountDetails.paidAmount ?? 0)}`} highlight />
+                <SummaryRow label={t('balance')} value={`₹${fmt(accountDetails.balanceAmount ?? 0)}`} alert={(accountDetails.balanceAmount ?? 0) > 0} />
+                <SummaryRow label={t('overdue-days')} value={accountDetails.overDueDays !== undefined && accountDetails.overDueDays !== null ? `${accountDetails.overDueDays} ${t('duration-days') || 'Days'}` : `100 ${t('duration-days') || 'Days'}`} />
               </div>
             </div>
 
@@ -407,11 +386,11 @@ export default function AccountEdit() {
             <div className="w-full">
               <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/50">
-                  <h3 className="font-bold text-slate-800 text-sm sm:text-base">Edit Account Form</h3>
+                  <h3 className="font-bold text-slate-800 text-sm sm:text-base">{t('edit-account-form')}</h3>
                   {!isAuthorized && (
                     <span className="flex items-center gap-1 text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-lg">
                       <ShieldAlert size={12} />
-                      View Only
+                      {t('view-only') || 'View Only'}
                     </span>
                   )}
                 </div>
@@ -422,9 +401,9 @@ export default function AccountEdit() {
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5">
                       <ShieldAlert className="text-amber-600 mt-0.5" size={16} />
                       <div>
-                        <h4 className="font-bold text-amber-800 text-xs uppercase tracking-wide">Privilege Restriction</h4>
+                        <h4 className="font-bold text-amber-800 text-xs uppercase tracking-wide">{t('privilege-restriction')}</h4>
                         <p className="text-amber-700 text-xs mt-0.5 leading-relaxed font-semibold">
-                          Your role does not have authorization to edit account configurations. Only Admin or Superadmin credentials can apply edits.
+                          {t('privilege-restriction-desc')}
                         </p>
                       </div>
                     </div>
@@ -434,9 +413,9 @@ export default function AccountEdit() {
                     <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 flex items-start gap-2.5">
                       <AlertTriangle className="text-rose-600 mt-0.5" size={16} />
                       <div>
-                        <h4 className="font-bold text-rose-800 text-xs uppercase tracking-wide">Status Restriction</h4>
+                        <h4 className="font-bold text-rose-800 text-xs uppercase tracking-wide">{t('status-restriction')}</h4>
                         <p className="text-rose-700 text-xs mt-0.5 leading-relaxed font-semibold">
-                          This account is not ACTIVE. Editing closed or renewed accounts is prohibited to preserve transaction histories.
+                          {t('status-restriction-desc')}
                         </p>
                       </div>
                     </div>
@@ -447,7 +426,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <CreditCard size={13} className="text-slate-400" />
-                        <span>Account Number</span>
+                        <span>{t('customer-id')}</span>
                         <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -462,7 +441,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <DollarSign size={13} className="text-slate-400" />
-                        <span>Loan Amount</span>
+                        <span>{t('loan-amount') || 'Loan Amount'}</span>
                         <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -474,11 +453,10 @@ export default function AccountEdit() {
                           setLoanAmount(e.target.value);
                           setFieldErrors(prev => ({ ...prev, loanAmount: null }));
                         }}
-                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${
-                          fieldErrors.loanAmount 
-                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500' 
+                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${fieldErrors.loanAmount
+                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500'
                             : 'border-slate-200 bg-slate-50 focus:ring-2 focus:ring-blue-500 focus:bg-white'
-                        } disabled:opacity-60 disabled:cursor-not-allowed`}
+                          } disabled:opacity-60 disabled:cursor-not-allowed`}
                       />
                       {fieldErrors.loanAmount && (
                         <p className="text-xs text-red-500 font-semibold mt-0.5">⚠ {fieldErrors.loanAmount}</p>
@@ -489,7 +467,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <Calculator size={13} className="text-slate-400" />
-                        <span>Interest Amount</span>
+                        <span>{t('interest-amount') || 'Interest Amount'}</span>
                         <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -501,11 +479,10 @@ export default function AccountEdit() {
                           setInterestAmount(e.target.value);
                           setFieldErrors(prev => ({ ...prev, interestAmount: null }));
                         }}
-                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${
-                          fieldErrors.interestAmount 
-                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500' 
+                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${fieldErrors.interestAmount
+                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500'
                             : 'border-slate-200 bg-slate-50 focus:ring-2 focus:ring-blue-500 focus:bg-white'
-                        } disabled:opacity-60 disabled:cursor-not-allowed`}
+                          } disabled:opacity-60 disabled:cursor-not-allowed`}
                       />
                       {fieldErrors.interestAmount && (
                         <p className="text-xs text-red-500 font-semibold mt-0.5">⚠ {fieldErrors.interestAmount}</p>
@@ -516,7 +493,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <Calculator size={13} className="text-slate-400" />
-                        <span>Number of Due</span>
+                        <span>{t('number-of-due') || 'Number of Due'}</span>
                         <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -528,11 +505,10 @@ export default function AccountEdit() {
                           setNoOfDue(e.target.value);
                           setFieldErrors(prev => ({ ...prev, noOfDue: null }));
                         }}
-                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${
-                          fieldErrors.noOfDue 
-                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500' 
+                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${fieldErrors.noOfDue
+                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500'
                             : 'border-slate-200 bg-slate-50 focus:ring-2 focus:ring-blue-500 focus:bg-white'
-                        } disabled:opacity-60 disabled:cursor-not-allowed`}
+                          } disabled:opacity-60 disabled:cursor-not-allowed`}
                       />
                       {fieldErrors.noOfDue && (
                         <p className="text-xs text-red-500 font-semibold mt-0.5">⚠ {fieldErrors.noOfDue}</p>
@@ -543,7 +519,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <DollarSign size={13} className="text-slate-400" />
-                        <span>Due Amount</span>
+                        <span>{t('due-amt') || 'Due Amount'}</span>
                         <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -555,11 +531,10 @@ export default function AccountEdit() {
                           setDueAmount(e.target.value);
                           setFieldErrors(prev => ({ ...prev, dueAmount: null }));
                         }}
-                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${
-                          fieldErrors.dueAmount 
-                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500' 
+                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${fieldErrors.dueAmount
+                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500'
                             : 'border-slate-200 bg-slate-50 focus:ring-2 focus:ring-blue-500 focus:bg-white'
-                        } disabled:opacity-60 disabled:cursor-not-allowed`}
+                          } disabled:opacity-60 disabled:cursor-not-allowed`}
                       />
                       {fieldErrors.dueAmount && (
                         <p className="text-xs text-red-500 font-semibold mt-0.5">⚠ {fieldErrors.dueAmount}</p>
@@ -570,7 +545,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <DollarSign size={13} className="text-slate-400" />
-                        <span>Processing Fee</span>
+                        <span>{t('processing-amount')}</span>
                       </label>
                       <input
                         type="number"
@@ -581,11 +556,10 @@ export default function AccountEdit() {
                           setProcessingAmount(e.target.value);
                           setFieldErrors(prev => ({ ...prev, processingAmount: null }));
                         }}
-                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${
-                          fieldErrors.processingAmount 
-                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500' 
+                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${fieldErrors.processingAmount
+                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500'
                             : 'border-slate-200 bg-slate-50 focus:ring-2 focus:ring-blue-500 focus:bg-white'
-                        } disabled:opacity-60 disabled:cursor-not-allowed`}
+                          } disabled:opacity-60 disabled:cursor-not-allowed`}
                       />
                       {fieldErrors.processingAmount && (
                         <p className="text-xs text-red-500 font-semibold mt-0.5">⚠ {fieldErrors.processingAmount}</p>
@@ -596,7 +570,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <Calculator size={13} className="text-slate-400" />
-                        <span>Overdue Days</span>
+                        <span>{t('overdue-days')}</span>
                       </label>
                       <input
                         type="number"
@@ -607,11 +581,10 @@ export default function AccountEdit() {
                           setOverDueDays(e.target.value);
                           setFieldErrors(prev => ({ ...prev, overDueDays: null }));
                         }}
-                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${
-                          fieldErrors.overDueDays 
-                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500' 
+                        className={`w-full px-3 py-2 rounded-xl border text-sm outline-none transition-all ${fieldErrors.overDueDays
+                            ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-500'
                             : 'border-slate-200 bg-slate-50 focus:ring-2 focus:ring-blue-500 focus:bg-white'
-                        } disabled:opacity-60 disabled:cursor-not-allowed`}
+                          } disabled:opacity-60 disabled:cursor-not-allowed`}
                       />
                       {fieldErrors.overDueDays && (
                         <p className="text-xs text-red-500 font-semibold mt-0.5">⚠ {fieldErrors.overDueDays}</p>
@@ -622,7 +595,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <FileText size={13} className="text-slate-400" />
-                        <span>Previous Account No</span>
+                        <span>{t('previous-account-no') || 'Previous Account No'}</span>
                       </label>
                       <input
                         type="text"
@@ -642,17 +615,17 @@ export default function AccountEdit() {
                       <button
                         type="button"
                         onClick={() => navigate(-1)}
-                        className="px-5 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 text-sm transition-all"
+                        className="px-5 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 text-sm transition-all cursor-pointer"
                       >
-                        Cancel
+                        {t('cancel') || 'Cancel'}
                       </button>
                       <button
                         type="submit"
                         disabled={isUpdating}
-                        className="flex items-center gap-2 px-6 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-600 text-white font-bold hover:from-purple-600 hover:to-pink-700 transition-all shadow-md shadow-purple-500/20 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed text-sm"
+                        className="flex items-center gap-2 px-6 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-600 text-white font-bold hover:from-purple-600 hover:to-pink-700 transition-all shadow-md shadow-purple-500/20 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed text-sm cursor-pointer"
                       >
                         <Save size={15} />
-                        {isUpdating ? 'Saving...' : 'Save Changes'}
+                        {isUpdating ? (t('saving') || 'Saving...') : (t('save') || 'Save Changes')}
                       </button>
                     </div>
                   )}
@@ -667,9 +640,9 @@ export default function AccountEdit() {
             <div className="w-16 h-16 rounded-2xl bg-slate-50 flex items-center justify-center mb-4 border border-slate-100">
               <Edit className="text-slate-400 animate-pulse" size={26} />
             </div>
-            <h4 className="font-extrabold text-slate-700 text-base">Select Loan Account to Edit</h4>
+            <h4 className="font-extrabold text-slate-700 text-base">{t('select-loan-ac-edit')}</h4>
             <p className="text-xs text-slate-400 mt-1 max-w-sm leading-relaxed font-semibold">
-              Select a Line No, type the Account No suffix (e.g. 15), and click Search. Only admin/superadmin roles are authorized to apply edits.
+              {t('select-loan-ac-edit-desc')}
             </p>
           </div>
         )}

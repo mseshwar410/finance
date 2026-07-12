@@ -2,27 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { toast } from 'sonner';
-import { 
-  Plus, 
-  Settings, 
-  RefreshCw, 
-  Search, 
-  AlertCircle,
-  HelpCircle,
-  ToggleLeft,
-  ToggleRight,
-  Layers,
-  Save,
-  CheckCircle2
-} from 'lucide-react';
-import { 
-  useGetExpenseMastersQuery,
-  useCreateExpenseMasterMutation,
-  useUpdateExpenseMasterMutation,
-  useGetLinesQuery
-} from '~services/apiSlice';
+import { Plus, Settings, RefreshCw, Search, AlertCircle, HelpCircle, ToggleLeft, ToggleRight, Layers, Save, CheckCircle2 } from 'lucide-react';
+import { useGetExpenseMastersQuery, useCreateExpenseMasterMutation, useUpdateExpenseMasterMutation, useGetLinesQuery } from '~services/apiSlice';
 import { LineSelect, InputField } from '~components/forms';
-import { expenseMasterSchema } from '~src/schemas/expenseMasterSchema';
+import { getExpenseMasterSchema } from '~src/schemas/expenseMasterSchema';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 const defaultValues = {
   lineNumber: '',
@@ -31,6 +15,7 @@ const defaultValues = {
 };
 
 export default function ExpenseMaster() {
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   
@@ -40,9 +25,11 @@ export default function ExpenseMaster() {
   const [createExpense, { isLoading: isCreating }] = useCreateExpenseMasterMutation();
   const [updateExpense, { isLoading: isUpdating }] = useUpdateExpenseMasterMutation();
 
+  const schema = useMemo(() => getExpenseMasterSchema(t), [t]);
+
   // Setup Form
   const methods = useForm({
-    resolver: yupResolver(expenseMasterSchema),
+    resolver: yupResolver(schema),
     defaultValues
   });
 
@@ -70,11 +57,11 @@ export default function ExpenseMaster() {
       };
 
       await createExpense(payload).unwrap();
-      toast.success('Expense Master created successfully!');
+      toast.success(t('msg-expense-created'));
       reset(defaultValues);
     } catch (err) {
       console.error(err);
-      const msg = err?.data?.message || err.message || 'Failed to save Expense Master';
+      const msg = err?.data?.message || err.message || t('failed-create-expense');
       toast.error(msg);
     }
   };
@@ -92,10 +79,10 @@ export default function ExpenseMaster() {
       // Wait for refetch to complete so we have fresh data in the cache before clearing loading state
       await refetch();
       
-      toast.success(`Status updated to ${newStatus}`);
+      toast.success(`${t('msg-status-updated')} (${newStatus})`);
     } catch (err) {
       console.error(err);
-      toast.error('Failed to update status');
+      toast.error(t('failed-update-status'));
     } finally {
       setStatusUpdatingId(null);
     }
@@ -127,8 +114,8 @@ export default function ExpenseMaster() {
                 <Settings size={22} className="animate-spin-slow" />
               </div>
               <div>
-                <h1 className="text-lg sm:text-xl font-black text-slate-800 leading-tight">Expense Master</h1>
-                <p className="text-slate-500 text-xs sm:text-sm">Configure and map expense names to lines</p>
+                <h1 className="text-lg sm:text-xl font-black text-slate-800 leading-tight">{t('expense-master')}</h1>
+                <p className="text-slate-500 text-xs sm:text-sm">{t('manage-lines-expenses')}</p>
               </div>
             </div>
             <button
@@ -136,7 +123,7 @@ export default function ExpenseMaster() {
               className="flex items-center justify-center gap-1.5 px-4 py-2 border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 transition-all font-semibold text-xs sm:text-sm shadow-sm cursor-pointer self-start sm:self-auto"
             >
               <RefreshCw size={14} />
-              Reload List
+              {t('reload') || 'Reload List'}
             </button>
           </div>
         </div>
@@ -155,7 +142,7 @@ export default function ExpenseMaster() {
                     <Plus size={16} />
                   </div>
                   <h2 className="text-sm sm:text-base font-bold text-slate-800">
-                    Create Expense Master
+                    {t('add-expense')}
                   </h2>
                 </div>
               </div>
@@ -167,16 +154,16 @@ export default function ExpenseMaster() {
                   {/* Line Number Selection FIRST */}
                   <LineSelect
                     name="lineNumber"
-                    label="Line Number"
-                    placeholder="Select Line"
+                    label={t('line-number')}
+                    placeholder={t('select-line')}
                     required
                   />
 
                   {/* Expense Name SECOND */}
                   <InputField
                     name="expenseName"
-                    label="Expense Name"
-                    placeholder="e.g. Petrol, Tea, Office Rent"
+                    label={t('expense-name')}
+                    placeholder={t('expense-name-placeholder')}
                     required
                   />
 
@@ -188,7 +175,7 @@ export default function ExpenseMaster() {
                       className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-white font-bold transition-all shadow-md text-xs sm:text-sm cursor-pointer bg-gradient-to-r from-indigo-500 to-purple-600 shadow-indigo-500/20 hover:from-indigo-600 hover:to-purple-700"
                     >
                       <Save size={16} />
-                      {isCreating ? 'Saving...' : 'Create Master'}
+                      {isCreating ? t('saving') : t('save')}
                     </button>
                   </div>
                 </form>
@@ -208,8 +195,8 @@ export default function ExpenseMaster() {
                     <Layers size={18} />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-slate-800">Configurations</h3>
-                    <p className="text-slate-400 text-xs">Manage active / inactive expense master names</p>
+                    <h3 className="text-sm font-bold text-slate-800">{t('configurations')}</h3>
+                    <p className="text-slate-400 text-xs">{t('manage-expense-desc')}</p>
                   </div>
                 </div>
 
@@ -220,7 +207,7 @@ export default function ExpenseMaster() {
                   </span>
                   <input
                     type="text"
-                    placeholder="Search expenses..."
+                    placeholder={t('search-expenses')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all text-slate-700"
@@ -233,25 +220,25 @@ export default function ExpenseMaster() {
                 {isExpensesLoading ? (
                   <div className="p-8 text-center text-slate-500 flex flex-col items-center justify-center gap-2">
                     <RefreshCw className="animate-spin text-indigo-500" size={24} />
-                    <span className="text-sm font-medium">Loading configurations...</span>
+                    <span className="text-sm font-medium">{t('loading-configurations')}</span>
                   </div>
                 ) : filteredExpenses.length === 0 ? (
                   <div className="p-12 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
                     <div className="text-5xl">💸</div>
-                    <h4 className="text-sm font-bold text-slate-700">No Expense Masters Found</h4>
+                    <h4 className="text-sm font-bold text-slate-700">{t('no-expense-found')}</h4>
                     <p className="text-xs text-slate-400 max-w-xs">
-                      {searchQuery ? 'No match found for your search.' : 'Get started by creating your first expense configuration.'}
+                      {searchQuery ? t('no-match-search') : t('get-started-expense')}
                     </p>
                   </div>
                 ) : (
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-50 text-[11px] sm:text-xs font-bold text-slate-500 uppercase border-b border-slate-100">
-                        <th className="py-3.5 px-4 sm:px-6">S.No</th>
-                        <th className="py-3.5 px-4 sm:px-6">Line Info</th>
-                        <th className="py-3.5 px-4 sm:px-6">Expense Name</th>
-                        <th className="py-3.5 px-4 sm:px-6">Created Date</th>
-                        <th className="py-3.5 px-4 sm:px-6 text-center">Status</th>
+                        <th className="py-3.5 px-4 sm:px-6">{t('sno') || 'S.No'}</th>
+                        <th className="py-3.5 px-4 sm:px-6">{t('line-info')}</th>
+                        <th className="py-3.5 px-4 sm:px-6">{t('expense-name')}</th>
+                        <th className="py-3.5 px-4 sm:px-6">{t('created-date')}</th>
+                        <th className="py-3.5 px-4 sm:px-6 text-center">{t('status')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -268,7 +255,7 @@ export default function ExpenseMaster() {
                             </td>
                             <td className="py-3.5 px-4 sm:px-6">
                               <div className="flex flex-col">
-                                <span className="font-bold text-slate-800">Line {expense.lineNumber}</span>
+                                <span className="font-bold text-slate-800">{t('line-number-format', { lineNumber: expense.lineNumber })}</span>
                                 <span className="text-slate-400 text-[10px] sm:text-xs font-medium">{lineName}</span>
                               </div>
                             </td>
@@ -296,7 +283,7 @@ export default function ExpenseMaster() {
                                   <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isActive ? 'bg-green-500' : 'bg-rose-500'}`}></span>
                                 )}
                                 <span>
-                                  {statusUpdatingId === expense.id ? 'Loading...' : expense.status}
+                                  {statusUpdatingId === expense.id ? t('loading') : isActive ? t('active') : t('inactive')}
                                 </span>
                               </button>
                             </td>

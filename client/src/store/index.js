@@ -11,6 +11,7 @@ export const store = configureStore({
       serializableCheck: {
         ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
       },
+      immutableStateInvariant: false,
     }).concat(apiSlice.middleware, pincodeApi.middleware),
   devTools: true,
 });

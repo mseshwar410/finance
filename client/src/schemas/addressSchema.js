@@ -1,12 +1,12 @@
 import * as yup from 'yup';
 
-export const addressSchema = yup.object().shape({
+export const getAddressSchema = (t) => yup.object().shape({
   // Personal Information
   title: yup.string(),
   name: yup
     .string()
-    .required('First name is required')
-    .min(2, 'Must be at least 2 characters'),
+    .required(t('val-first-name-req'))
+    .min(2, t('val-first-name-char')),
   surname: yup.string().nullable().optional(),
   fatherTitle: yup.string(),
   fatherName: yup.string().nullable().optional(),
@@ -20,21 +20,21 @@ export const addressSchema = yup.object().shape({
     .nullable()
     .optional()
     .transform((value) => (value === '' ? null : value))
-    .test('len', 'Enter valid 12-digit Aadhaar number', (val) => !val || /^\d{12}$/.test(val)),
+    .test('len', t('val-valid-aadhaar'), (val) => !val || /^\d{12}$/.test(val)),
 
   // Address Details
-  address: yup.string().required('Address is required'),
-  area: yup.string().required('Area is required'),
+  address: yup.string().required(t('val-address-req') || t('address-required') || 'Address is required'),
+  area: yup.string().required(t('val-area-req') || t('area-required') || 'Area is required'),
   pincode: yup
     .string()
-    .required('PIN code is required')
-    .matches(/^\d{6}$/, 'Enter valid 6-digit PIN code'),
+    .required(t('val-pin-req'))
+    .matches(/^\d{6}$/, t('val-pin-len')),
 
   // Contact Information
   mobileNumber: yup
     .string()
-    .required('Mobile number is required')
-    .matches(/^[6-9]\d{9}$/, 'Enter valid 10-digit mobile number'),
+    .required(t('val-mobile-req'))
+    .matches(/^[6-9]\d{9}$/, t('val-mobile-len')),
 
   // Verification Documents
   idProof1: yup.string(),
@@ -47,10 +47,8 @@ export const addressSchema = yup.object().shape({
   shopName: yup.string(),
   creditLimit: yup
     .number()
-    .typeError('Credit limit must be a number')
-    .required('Credit limit is required')
-    .positive('Must be a positive number'),
+    .typeError(t('val-credit-limit-req'))
+    .required(t('val-credit-limit-req'))
+    .positive(t('val-credit-limit-pos')),
   guarantorCode: yup.string().nullable().optional()
 });
-
-export default addressSchema;

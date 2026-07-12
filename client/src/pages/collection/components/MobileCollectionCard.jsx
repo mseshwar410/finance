@@ -6,6 +6,7 @@ import { AddressMapPin } from '~/components/ui/AddressMapPin';
 import { extractGpsCoords, renderAddressWithGpsLink } from '~/utils/mapUtils';
 import { useUpdateAddressGpsMutation } from '~/services/apiSlice';
 import { MobileCollectionCardSkeleton } from './SkeletonLoader';
+import { useLanguage } from '../../../contexts/LanguageContext';
 
 // ── Duration helper ──
 const getDuration = (noOfDays) => {
@@ -13,9 +14,6 @@ const getDuration = (noOfDays) => {
   const d = Math.max(0, noOfDays);
   return `${d}D|${Math.floor(d / 7)}W|${Math.floor(d / 30)}M`;
 };
-
-
-
 
 // ── Main component ──
 export default function MobileCollectionCard({
@@ -49,6 +47,7 @@ export default function MobileCollectionCard({
   onPayDetails,
   onCurCol,
 }) {
+  const { t } = useLanguage();
   const [animKey, setAnimKey] = useState(0);
   const [localQuery, setLocalQuery] = useState(accountNoSuffix !== undefined && accountNoSuffix !== null ? String(accountNoSuffix) : '');
   const [isFocused, setIsFocused] = useState(false);
@@ -66,16 +65,16 @@ export default function MobileCollectionCard({
   const handleUpdateCustomerGps = () => {
     const customerCode = accountDetails?.customerCode;
     if (!customerCode) {
-      toast.error('No customer loaded.');
+      toast.error(t('no-customer-loaded') || 'No customer loaded.');
       return;
     }
     if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser.');
+      toast.error(t('gps-not-supported') || 'Geolocation is not supported by your browser.');
       return;
     }
 
     setIsUpdatingGps(true);
-    toast.info('Fetching current GPS coordinates...');
+    toast.info(t('gps-fetch-coords') || 'Fetching current GPS coordinates...');
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -87,12 +86,12 @@ export default function MobileCollectionCard({
           const newAddress = `${baseAddress}\nGPS: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
 
           await updateAddressGps({ id: customerCode, address: newAddress }).unwrap();
-          toast.success('GPS coordinates added to customer address successfully!');
+          toast.success(t('gps-autofill-success') || 'GPS coordinates added to customer address successfully!');
 
           onSearch?.();
         } catch (err) {
           console.error('Error updating customer GPS:', err);
-          toast.error(err?.data?.message || err?.message || 'Failed to update customer GPS.');
+          toast.error(err?.data?.message || err?.message || t('gps-autofill-failed') || 'Failed to update customer GPS.');
         } finally {
           setIsUpdatingGps(false);
         }
@@ -100,7 +99,7 @@ export default function MobileCollectionCard({
       (error) => {
         setIsUpdatingGps(false);
         console.error('GPS error:', error);
-        toast.error('Failed to get current location. Please check your GPS settings.');
+        toast.error(t('timeout') || 'Failed to get current location. Please check your GPS settings.');
       },
       {
         enableHighAccuracy: true,
@@ -141,11 +140,11 @@ export default function MobileCollectionCard({
 
   const handleGpsSearch = () => {
     if (!lineNo) {
-      toast.error('Please select a line first.');
+      toast.error(t('select-line-first') || 'Please select a line first.');
       return;
     }
     if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser.');
+      toast.error(t('gps-not-supported') || 'Geolocation is not supported by your browser.');
       return;
     }
 
@@ -182,7 +181,7 @@ export default function MobileCollectionCard({
       setIsLocating(false);
 
       if (matches.length === 0) {
-        toast.info(`No active customers found within range of your location (Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}).`);
+        toast.info(t('no-records-found-desc') || `No active customers found within range of your location (Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}).`);
         return;
       }
 
@@ -190,10 +189,10 @@ export default function MobileCollectionCard({
 
       if (matches.length === 1) {
         handleSelectAccount(matches[0]);
-        toast.success(`Loaded nearest customer: ${matches[0].customerName} (${Math.round(matches[0].distance)}m away)`);
+        toast.success(t('nearest-customer-loaded', { name: matches[0].customerName, distance: Math.round(matches[0].distance) }));
       } else {
         setNearbyCustomers(matches);
-        toast.success(`Found ${matches.length} customers nearby.`);
+        toast.success(t('customers-found-nearby', { count: matches.length }));
       }
     };
 
@@ -214,16 +213,16 @@ export default function MobileCollectionCard({
       console.error('Geolocation final error:', error);
       switch (error.code) {
         case error.PERMISSION_DENIED:
-          toast.error('Location permission denied. Please allow location access.');
+          toast.error(t('permission-denied') || 'Location permission denied. Please allow location access.');
           break;
         case error.POSITION_UNAVAILABLE:
-          toast.error('Location information is unavailable.');
+          toast.error(t('position-unavailable') || 'Location information is unavailable.');
           break;
         case error.TIMEOUT:
-          toast.error('Location request timed out. Please check your GPS signal.');
+          toast.error(t('timeout') || 'Location request timed out. Please check your GPS signal.');
           break;
         default:
-          toast.error('An unknown error occurred while getting location.');
+          toast.error(t('unknown-error') || 'An unknown error occurred while getting location.');
       }
     };
 
@@ -399,8 +398,6 @@ export default function MobileCollectionCard({
     };
   });
 
-
-
   useEffect(() => {
     if (prevIdx.current !== currentIdx && accountDetails) {
       const dir = currentIdx > prevIdx.current ? 'left' : 'right';
@@ -477,8 +474,8 @@ export default function MobileCollectionCard({
           <div className="flex items-center gap-2">
             <Calendar size={13} className="text-slate-500" />
             <span>
-              {lineNo ? `Line: ${lineOptions.find(o => o.value === lineNo)?.label || lineNo}` : 'No Line selected'}
-              {collectionDate ? ` | Date: ${collectionDate.format('DD/MM/YYYY')}` : ''}
+              {lineNo ? `${t('line')}: ${lineOptions.find(o => o.value === lineNo)?.label || lineNo}` : t('select-line-first')}
+              {collectionDate ? ` | ${t('date') || 'Date'}: ${collectionDate.format('DD/MM/YYYY')}` : ''}
             </span>
           </div>
           <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${isSettingsExpanded ? 'rotate-180' : ''}`} />
@@ -497,7 +494,7 @@ export default function MobileCollectionCard({
                 onChange={onLineChange}
                 className="flex-1 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 focus:border-violet-400 transition-all"
               >
-                <option value="">Select Line</option>
+                <option value="">{t('select-line')}</option>
                 {lineOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
@@ -537,7 +534,7 @@ export default function MobileCollectionCard({
               type="search"
               value={localQuery}
               autoComplete="off"
-              placeholder={lineNo ? 'Account No or Name' : 'Select line first'}
+              placeholder={lineNo ? t('account-no-cust-name') : t('select-line-first')}
               disabled={!lineNo || isSearching}
               onChange={handleInputChange}
               onFocus={handleInputFocus}
@@ -597,7 +594,7 @@ export default function MobileCollectionCard({
             {/* No matches dropdown */}
             {isFocused && lineNo && !isSearching && String(localQuery || '').trim() !== '' && suggestions.length === 0 && (
               <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-3 text-center text-xs font-semibold text-slate-400">
-                No matching accounts found
+                {t('no-records-found') || 'No matching accounts found'}
               </div>
             )}
 
@@ -608,7 +605,7 @@ export default function MobileCollectionCard({
                 className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-slate-100"
               >
                 <div className="flex items-center justify-between px-3 py-1.5 bg-rose-50 text-rose-700 text-[10px] font-bold sticky top-0 z-10 border-b border-rose-100">
-                  <span>NEARBY CUSTOMERS</span>
+                  <span>{t('search-nearby-cust')?.toUpperCase() || 'NEARBY CUSTOMERS'}</span>
                   <button
                     type="button"
                     onClick={() => setNearbyCustomers([])}
@@ -646,7 +643,7 @@ export default function MobileCollectionCard({
             type="button"
             onClick={handleGpsSearch}
             disabled={isLocating || !lineNo}
-            title="Search nearby active customers"
+            title={t('search-nearby-cust') || "Search nearby active customers"}
             className="flex items-center justify-center p-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-500 hover:text-rose-600 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isLocating ? (
@@ -672,9 +669,6 @@ export default function MobileCollectionCard({
         )}
       </div>
 
-      {/* ── Top nav ── */}
-
-
       {/* ── Card Loading & Empty States ── */}
       {isSearching ? (
         <MobileCollectionCardSkeleton />
@@ -683,9 +677,9 @@ export default function MobileCollectionCard({
           <div className="w-16 h-16 rounded-2xl bg-violet-50 flex items-center justify-center mb-4">
             <User size={28} className="text-violet-300" />
           </div>
-          <p className="font-bold text-slate-600 text-sm">No Account Loaded</p>
+          <p className="font-bold text-slate-600 text-sm">{t('no-account-loaded')}</p>
           <p className="text-xs text-slate-400 mt-1.5 leading-relaxed max-w-[200px]">
-            Search an account number to view the collection card
+            {t('no-account-loaded-desc')}
           </p>
         </div>
       ) : (
@@ -704,7 +698,7 @@ export default function MobileCollectionCard({
               {/* Avatar */}
               <div className="w-10 h-12 bg-white/20 border border-white/30 rounded-lg flex flex-col items-center justify-center text-white/70 shadow-md flex-shrink-0 backdrop-blur-sm">
                 <User size={16} className="text-white/60" />
-                <span className="text-[6px] font-bold uppercase tracking-wider mt-0.5 text-white/50">Photo</span>
+                <span className="text-[6px] font-bold uppercase tracking-wider mt-0.5 text-white/50">{t('photo-avatar') || 'Photo'}</span>
               </div>
               {/* Identity */}
               <div className="flex-1 min-w-0">
@@ -714,7 +708,7 @@ export default function MobileCollectionCard({
                   </span>
                   {isOverdue && (
                     <span className="text-[10px] font-bold bg-rose-500 text-white px-2 py-0.5 rounded-full">
-                      OVERDUE
+                      {t('overdue') || 'OVERDUE'}
                     </span>
                   )}
                 </div>
@@ -740,7 +734,7 @@ export default function MobileCollectionCard({
                     }`}
                 >
                   <ReceiptText size={12} />
-                  Pay
+                  {t('history') || 'Pay'}
                 </button>
                 <button
                   type="button"
@@ -748,7 +742,7 @@ export default function MobileCollectionCard({
                   className="flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[10px] cursor-pointer border bg-emerald-500/20 text-emerald-100 border-emerald-500/30 hover:bg-emerald-500/30 transition-all"
                 >
                   <Banknote size={12} />
-                  Cur Col
+                  {t('current-collection') || 'Cur Col'}
                 </button>
               </div>
             </div>
@@ -756,10 +750,10 @@ export default function MobileCollectionCard({
             <div className="relative mt-1.5 flex items-center gap-2">
               <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full ${isOverdue
                 ? 'bg-rose-500/30 text-rose-200 border border-rose-400/30'
-                : 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/30'
+                : 'bg-emerald-50/30 text-emerald-200 border border-emerald-400/30'
                 }`}>
                 <Activity size={10} />
-                {accountDetails.status || 'ACTIVE'}
+                {accountDetails.status === 'ACTIVE' ? t('active') : accountDetails.status === 'CLOSED' ? t('inactive') : accountDetails.status || t('active')}
               </span>
               {accountDetails.loanType && (
                 <span className="text-[11px] font-semibold text-white/50 bg-white/10 px-2 py-0.5 rounded-full">
@@ -772,15 +766,15 @@ export default function MobileCollectionCard({
           {/* Amount summary strip */}
           <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50/50 flex-shrink-0">
             <div className="py-1.5 px-2 text-center border-r border-slate-100">
-              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Total Loan</p>
+              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">{t('total-collected-label') || 'Total Loan'}</p>
               <p className="text-xs font-extrabold text-slate-800">₹{fmt(totalLoan)}</p>
             </div>
             <div className="py-1.5 px-2 text-center border-r border-slate-100">
-              <p className="text-[8px] font-bold text-emerald-500 uppercase tracking-wider">Paid</p>
+              <p className="text-[8px] font-bold text-emerald-500 uppercase tracking-wider">{t('total-paid') || 'Paid'}</p>
               <p className="text-xs font-extrabold text-emerald-700">₹{fmt(accountDetails.paidAmount)}</p>
             </div>
             <div className="py-1.5 px-2 text-center">
-              <p className="text-[8px] font-bold text-rose-400 uppercase tracking-wider">Balance</p>
+              <p className="text-[8px] font-bold text-rose-400 uppercase tracking-wider">{t('balance') || 'Balance'}</p>
               <p className="text-xs font-extrabold text-rose-600">₹{fmt(accountDetails.balanceAmount)}</p>
             </div>
           </div>
@@ -797,13 +791,13 @@ export default function MobileCollectionCard({
                   className={accountDetails.phone ? 'cursor-pointer group/tel' : ''}
                   onClick={accountDetails.phone ? () => { window.location.href = `tel:${accountDetails.phone}`; } : undefined}
                 >
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Mobile</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('mobile-number') || 'Mobile'}</p>
                   <p className={`text-xs font-semibold text-violet-700 group-hover/tel:text-violet-900 transition-colors`}>
                     {accountDetails.phone || '—'}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Line No</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('line-number') || 'Line No'}</p>
                   <p className="text-xs font-semibold text-slate-800">{accountDetails.lineNumber || '—'}</p>
                 </div>
               </div>
@@ -818,7 +812,7 @@ export default function MobileCollectionCard({
               <div className="flex-1">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Address & GPS</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('address-info') || 'Address & GPS'}</p>
                     {extractGpsCoords(accountDetails?.address) && (
                       <AddressMapPin address={accountDetails?.address} size={11} className="text-rose-500 hover:text-rose-700" />
                     )}
@@ -827,11 +821,11 @@ export default function MobileCollectionCard({
                     type="button"
                     onClick={handleUpdateCustomerGps}
                     disabled={isUpdatingGps}
-                    title="Pin current GPS coordinates to this customer's address"
+                    title={t('search-nearby-cust') || "Pin current GPS coordinates to this customer's address"}
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 hover:bg-violet-100 text-violet-600 border border-violet-100 text-[8px] font-bold cursor-pointer transition-colors disabled:opacity-50"
                   >
                     <MapPin size={8} className="animate-pulse" />
-                    {isUpdatingGps ? 'Saving...' : extractGpsCoords(accountDetails?.address) ? 'Update GPS' : 'Add GPS'}
+                    {isUpdatingGps ? t('saving') || 'Saving...' : extractGpsCoords(accountDetails?.address) ? t('gps-fetch-coords') || 'Update GPS' : t('gps-fetch-coords') || 'Add GPS'}
                   </button>
                 </div>
                 <div className="text-xs font-semibold text-slate-600 leading-normal max-h-[60px] overflow-y-auto pr-1 scrollbar-thin mt-0.5">
@@ -847,11 +841,11 @@ export default function MobileCollectionCard({
               </div>
               <div className="flex-1 grid grid-cols-2 gap-2">
                 <div>
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Open Date</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('open-date') || 'Open Date'}</p>
                   <p className="text-xs font-semibold text-slate-800">{formatDate(accountDetails.openDate)}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Close Date</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('close-date') || 'Close Date'}</p>
                   <p className="text-xs font-semibold text-slate-800">{closeDateStr}</p>
                 </div>
               </div>
@@ -864,7 +858,7 @@ export default function MobileCollectionCard({
               </div>
               <div className="flex-1 grid grid-cols-2 gap-2 items-center">
                 <div>
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Duration</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('duration-age') || 'Duration'}</p>
                   <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold font-mono transition-colors duration-300 ${isOverdue
                     ? 'bg-red-100 text-red-800 border-red-200'
                     : 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -873,7 +867,7 @@ export default function MobileCollectionCard({
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Dues Paid</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('dues-paid') || 'Dues Paid'}</p>
                   <p className="text-xs font-bold text-slate-800">
                     {paidDues}/{accountDetails.noOfDue ?? 0}
                   </p>
@@ -887,13 +881,13 @@ export default function MobileCollectionCard({
               </div>
               <div className="flex-1 grid grid-cols-2 gap-2">
                 <div>
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Due Amt</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('due-amt') || 'Due Amt'}</p>
                   <p className="text-xs font-bold text-violet-700">₹{fmt(accountDetails.dueAmount)}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Paid on this Date</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('paid-on-date') || 'Paid on this Date'}</p>
                   <p className={`text-xs font-bold ${Number(collectedAmount) > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
-                    {Number(collectedAmount) > 0 ? `₹${fmt(collectedAmount)}` : 'No entry'}
+                    {Number(collectedAmount) > 0 ? `₹${fmt(collectedAmount)}` : t('no-entry') || 'No entry'}
                   </p>
                 </div>
               </div>
@@ -902,7 +896,7 @@ export default function MobileCollectionCard({
             {/* Weekly Payment Status Grid */}
             <div className="py-1.5">
               <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                Weekly ({dayjs(daysOfWeek[0].date).format('DD/MM')} - {dayjs(daysOfWeek[6].date).format('DD/MM')})
+                {t('weekly-range', { start: dayjs(daysOfWeek[0].date).format('DD/MM'), end: dayjs(daysOfWeek[6].date).format('DD/MM') }) || `Weekly (${dayjs(daysOfWeek[0].date).format('DD/MM')} - ${dayjs(daysOfWeek[6].date).format('DD/MM')})`}
               </p>
               <div className="flex justify-between items-center bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100">
                 {daysOfWeek.map((day, idx) => {
@@ -925,7 +919,7 @@ export default function MobileCollectionCard({
                         <source srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f642_200d_2194_fe0f/512.webp" type="image/webp" />
                         <img
                           src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f642_200d_2194_fe0f/512.gif"
-                          alt="🙂‍↔️"
+                          alt="🙂↔️"
                           className="w-4 h-4 object-contain select-none"
                         />
                       </picture>
@@ -946,14 +940,12 @@ export default function MobileCollectionCard({
               </div>
             </div>
 
-
-
           </div>
 
           {/* Collection input strip */}
           <div className="border-t border-slate-200 bg-slate-50/60 px-3 pt-2 pb-2 space-y-1.5 flex-shrink-0">
             <div>
-              <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Collection Amount</p>
+              <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">{t('collection-amount-label') || 'Collection Amount'}</p>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">₹</span>
                 <input
@@ -969,7 +961,7 @@ export default function MobileCollectionCard({
                 />
                 {Number(collectedAmount) > 0 && (
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700">
-                    PAID
+                    {t('paid-badge') || 'PAID'}
                   </span>
                 )}
               </div>
@@ -985,7 +977,7 @@ export default function MobileCollectionCard({
                   }`}
               >
                 <Wallet size={12} />
-                CASH
+                {t('cash') || 'CASH'}
               </button>
               <button
                 type="button"
@@ -996,7 +988,7 @@ export default function MobileCollectionCard({
                   }`}
               >
                 <CreditCard size={12} />
-                UPI
+                {t('upi') || 'UPI'}
               </button>
             </div>
           </div>
@@ -1010,7 +1002,7 @@ export default function MobileCollectionCard({
             type="button"
             onClick={onSave}
             disabled={isSaving || isSearching}
-            title="Save Collection"
+            title={t('save-collection') || "Save Collection"}
             className="w-14 h-14 rounded-full bg-gradient-to-br from-violet-600 to-indigo-700 text-white shadow-xl shadow-violet-500/40 flex items-center justify-center hover:shadow-violet-500/60 hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isSaving ? (

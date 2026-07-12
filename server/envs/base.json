@@ -21,7 +21,7 @@
         },
         "hooks": {
             "performanceLogging": true,
-            "slowRequestThreshold": 100,
+            "slowRequestThreshold": 500,
             "enableRequestTiming": true
         }
     },
@@ -133,8 +133,8 @@
         },
         "memory": {
             "enabled": true,
-            "warningThreshold": 52428800,
-            "criticalThreshold": 104857600,
+            "warningThreshold": 262144000,
+            "criticalThreshold": 524288000,
             "checkInterval": 30000
         },
         "startup": {

@@ -1,33 +1,20 @@
 import { useAuth } from "../authentication/AuthContext";
 import { useState } from "react";
-import {
-  Menu,
-  ChevronRight,
-  ChevronLeft,
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Coins,
-} from "lucide-react";
-
+import { Menu, ChevronRight, ChevronLeft, LogOut, PanelLeftClose, PanelLeftOpen, Coins } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import {
-  Accordion,
-  AccordionItem,  
-  AccordionTrigger,
-  AccordionContent,
-} from "@/components/ui/accordion";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { ScrollArea } from "@/components/ui/scroll-area";
-
 import { useAdminMenu } from "./AdminMenu";
 import { NavLink } from "react-router-dom";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function Sidebar({ isMobile = false, onToggle }) {
   const { user, logout } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
   const menuData = useAdminMenu();
+  const { t } = useLanguage();
 
   const handleToggle = () => {
     const newCollapsed = !isCollapsed;
@@ -38,15 +25,15 @@ export default function Sidebar({ isMobile = false, onToggle }) {
   };
 
   const employeeMenu = [
-    { label: "Collection Entry", link: "/collection/entry" },
-    { label: "Account Details", link: "/account/details" },
-    { label: "My Profile", link: "/users/add" },
+    { label: t("collection-entry"), link: "/collection/entry" },
+    { label: t("account-details"), link: "/account/details" },
+    { label: t("my-profile"), link: "/users/add" },
   ];
 
   const superadminMenu = [
-    { label: "Dashboard", link: "/superadmin" },
-    { label: "Organizations", link: "/superadmin/organizations" },
-    { label: "Admins", link: "/superadmin/admins" },
+    { label: t("dashboard"), link: "/superadmin" },
+    { label: t("organizations"), link: "/superadmin/organizations" },
+    { label: t("admins"), link: "/superadmin/admins" },
   ];
 
   const getMenuData = () => {
@@ -198,11 +185,11 @@ export default function Sidebar({ isMobile = false, onToggle }) {
           className={`w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white transition-all duration-200 hover:shadow-lg ${
             isCollapsed ? 'px-2 py-2' : 'px-4 py-2.5'
           } rounded-lg`}
-          title={isCollapsed ? 'Logout' : ''}
+          title={isCollapsed ? t('logout') : ''}
         >
           <LogOut size={16} />
           {!isCollapsed && (
-            <span className="font-medium ml-2">Logout</span>
+            <span className="font-medium ml-2">{t('logout')}</span>
           )}
         </Button>
       </div>
@@ -338,7 +325,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
             className="w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white flex items-center justify-center gap-2 py-3 rounded-lg shadow-md transition-all duration-200 hover:shadow-lg"
           >
             <LogOut size={18} />
-            <span className="font-semibold">Logout</span>
+            <span className="font-semibold">{t('logout')}</span>
           </Button>
         </div>
       </SheetContent>

@@ -140,8 +140,8 @@
         },
         "memory": {
             "enabled": true,
-            "warningThreshold": 104857600,
-            "criticalThreshold": 209715200,
+            "warningThreshold": 524288000,
+            "criticalThreshold": 1048576000,
             "checkInterval": 60000
         },
         "startup": {

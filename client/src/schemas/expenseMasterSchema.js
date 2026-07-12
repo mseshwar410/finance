@@ -1,19 +1,17 @@
 import * as yup from 'yup';
 
-export const expenseMasterSchema = yup.object().shape({
+export const getExpenseMasterSchema = (t) => yup.object().shape({
   lineNumber: yup
     .number()
-    .typeError('Line number is required')
-    .required('Line number is required'),
+    .typeError(t('val-line-no-req'))
+    .required(t('val-line-no-req')),
   expenseName: yup
     .string()
-    .required('Expense name is required')
-    .min(1, 'Expense name must not be empty')
-    .max(150, 'Expense name is too long'),
+    .required(t('val-expense-name-req'))
+    .min(1, t('val-expense-name-empty'))
+    .max(150, t('val-expense-name-too-long')),
   status: yup
     .string()
-    .oneOf(['ACTIVE', 'INACTIVE'], 'Invalid status')
+    .oneOf(['ACTIVE', 'INACTIVE'], t('val-invalid-status'))
     .default('ACTIVE')
 });
-
-export default expenseMasterSchema;

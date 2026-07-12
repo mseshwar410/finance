@@ -113,8 +113,8 @@ export class PerformanceInterceptor implements NestInterceptor {
 export class MemoryMonitor {
     private static instance: MemoryMonitor;
     private readonly thresholds = {
-        warning: 50 * 1024 * 1024, // 50MB
-        critical: 100 * 1024 * 1024 // 100MB
+        warning: 250 * 1024 * 1024, // 250MB
+        critical: 500 * 1024 * 1024 // 500MB
     };
 
     static getInstance(): MemoryMonitor {

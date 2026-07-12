@@ -4,11 +4,13 @@ import { Plus, Search, Edit, Eye, MapPin, Phone, User, Filter, CreditCard } from
 import { useGetAddressesQuery } from '~services/apiSlice';
 import { useVirtual } from '~components/useVirtual';
 import { renderAddressWithGpsLink, extractGpsCoords } from '../../utils/mapUtils';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function AddressList() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: 'customerId', direction: 'asc' });
+  const { t } = useLanguage();
 
   const { data: addressesResponse, isLoading, error } = useGetAddressesQuery();
   const addresses = useMemo(() => {
@@ -98,7 +100,7 @@ export default function AddressList() {
       <div className="p-3 sm:p-4 md:p-6 text-center">
         <div className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200 dark:border-slate-800">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-slate-400">Loading addresses...</p>
+          <p className="text-gray-600 dark:text-slate-400">{t('loading-addresses')}</p>
         </div>
       </div>
     );
@@ -108,8 +110,8 @@ export default function AddressList() {
     return (
       <div className="p-3 sm:p-4 md:p-6 text-center">
         <div className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200 dark:border-slate-800">
-          <div className="text-red-500 text-lg mb-2">Error: {error?.data?.message || error?.message || 'Failed to load addresses'}</div>
-          <button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors">Retry</button>
+          <div className="text-red-500 text-lg mb-2">{t('failed-to-load-addresses')}: {error?.data?.message || error?.message}</div>
+          <button onClick={() => window.location.reload()} className="px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors">{t('retry')}</button>
         </div>
       </div>
     );
@@ -127,12 +129,12 @@ export default function AddressList() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between md:justify-start gap-2">
-                <h1 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight">Address List</h1>
+                <h1 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight">{t('address-list-title')}</h1>
                 <span className="bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-green-200 dark:border-green-900/30">
-                  {filteredData.length} Total
+                  {t('total-count', { count: filteredData.length })}
                 </span>
               </div>
-              <p className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs">Manage customer addresses</p>
+              <p className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs">{t('manage-cust-addresses')}</p>
             </div>
           </div>
 
@@ -142,7 +144,7 @@ export default function AddressList() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-slate-500" size={16} />
               <input
                 type="text"
-                placeholder="Search by name, mobile, city, or ID..."
+                placeholder={t('search-address-placeholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all duration-200 text-xs sm:text-sm bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100"
@@ -151,14 +153,14 @@ export default function AddressList() {
             <div className="flex items-center gap-2">
               <button className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-200 text-xs sm:text-sm font-semibold cursor-pointer">
                 <Filter size={14} />
-                Filter
+                {t('filter')}
               </button>
               <button
                 onClick={() => navigate('/add-address')}
                 className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-200 shadow-md shadow-green-500/20 text-xs sm:text-sm whitespace-nowrap cursor-pointer"
               >
                 <Plus size={16} />
-                Add New
+                {t('add-new')}
               </button>
             </div>
           </div>
@@ -169,9 +171,9 @@ export default function AddressList() {
           {filteredData.length === 0 ? (
             <div className="text-center py-12">
               <MapPin className="mx-auto h-12 w-12 text-gray-400 dark:text-slate-600" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-slate-300">No addresses found</h3>
+              <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-slate-300">{t('no-addresses-found')}</h3>
               <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
-                {searchTerm ? 'Try adjusting your search terms.' : 'Get started by adding a new address.'}
+                {searchTerm ? t('adjust-search-only') : t('adjust-search-or-add')}
               </p>
             </div>
           ) : (
@@ -243,21 +245,21 @@ export default function AddressList() {
                     <button
                       onClick={() => navigate('/account/open', { state: { customerId: item.customerId } })}
                       className="p-2 text-gray-400 dark:text-slate-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg transition-all duration-200 cursor-pointer"
-                      title="Open Loan"
+                      title={t('open-loan')}
                     >
                       <CreditCard size={16} />
                     </button>
                     <button
                       onClick={() => handleView(item.id)}
                       className="p-2 text-gray-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg transition-all duration-200 cursor-pointer"
-                      title="View Details"
+                      title={t('view-details')}
                     >
                       <Eye size={16} />
                     </button>
                     <button
                       onClick={() => handleEdit(item.id)}
                       className="p-2 text-gray-400 dark:text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 rounded-lg transition-all duration-200 cursor-pointer"
-                      title="Edit Address"
+                      title={t('edit-address')}
                     >
                       <Edit size={16} />
                     </button>
@@ -284,7 +286,7 @@ export default function AddressList() {
                     onClick={() => handleSort('customerId')}
                   >
                     <div className="flex items-center gap-2">
-                      Customer ID
+                      {t('cust-id')}
                       {sortConfig.key === 'customerId' && (
                         <span className="text-gray-400 dark:text-slate-500">
                           {sortConfig.direction === 'asc' ? '↑' : '↓'}
@@ -297,7 +299,7 @@ export default function AddressList() {
                     onClick={() => handleSort('name')}
                   >
                     <div className="flex items-center gap-2">
-                      Customer Name
+                      {t('cust-name')}
                       {sortConfig.key === 'name' && (
                         <span className="text-gray-400 dark:text-slate-500">
                           {sortConfig.direction === 'asc' ? '↑' : '↓'}
@@ -306,17 +308,17 @@ export default function AddressList() {
                     </div>
                   </th>
                   <th className="px-4 py-4 text-left text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wider">
-                    Contact
+                    {t('contact')}
                   </th>
                   <th className="px-4 py-4 text-left text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wider">
-                    Address
+                    {t('address')}
                   </th>
                   <th
                     className="px-4 py-4 text-left text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors duration-200"
                     onClick={() => handleSort('status')}
                   >
                     <div className="flex items-center gap-2">
-                      Status
+                      {t('status')}
                       {sortConfig.key === 'status' && (
                         <span className="text-gray-400 dark:text-slate-500">
                           {sortConfig.direction === 'asc' ? '↑' : '↓'}
@@ -325,7 +327,7 @@ export default function AddressList() {
                     </div>
                   </th>
                   <th className="px-4 py-4 text-right text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wider">
-                    Actions
+                    {t('actions')}
                   </th>
                 </tr>
               </thead>
@@ -339,9 +341,9 @@ export default function AddressList() {
                   <tr>
                     <td colSpan={6} className="py-12 text-center">
                       <MapPin className="mx-auto h-12 w-12 text-gray-400 dark:text-slate-600" />
-                      <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-slate-300">No addresses found</h3>
+                      <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-slate-300">{t('no-addresses-found')}</h3>
                       <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
-                        {searchTerm ? 'Try adjusting your search terms.' : 'Get started by adding a new address.'}
+                        {searchTerm ? t('adjust-search-only') : t('adjust-search-or-add')}
                       </p>
                     </td>
                   </tr>
@@ -376,9 +378,6 @@ export default function AddressList() {
                           <div className="text-[11px] text-gray-900 dark:text-slate-100" title={item.address}>
                             {renderAddressWithGpsLink(item.address)}
                           </div>
-                          {/* <div className="text-xs text-gray-500 mt-1">
-                            {item.city}, {item.state} - {item.pincode}
-                          </div> */}
                         </div>
                       </td>
                       <td className="px-4 py-4">
@@ -395,21 +394,21 @@ export default function AddressList() {
                           <button
                             onClick={() => navigate('/account/open', { state: { customerId: item.customerId } })}
                             className="p-2 text-gray-400 dark:text-slate-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg transition-all duration-200 cursor-pointer"
-                            title="Open Loan"
+                            title={t('open-loan')}
                           >
                             <CreditCard size={16} />
                           </button>
                           <button
                             onClick={() => handleView(item.id)}
                             className="p-2 text-gray-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg transition-all duration-200 cursor-pointer"
-                            title="View Details"
+                            title={t('view-details')}
                           >
                             <Eye size={16} />
                           </button>
                           <button
                             onClick={() => handleEdit(item.id)}
                             className="p-2 text-gray-400 dark:text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 rounded-lg transition-all duration-200 cursor-pointer"
-                            title="Edit Address"
+                            title={t('edit-address')}
                           >
                             <Edit size={16} />
                           </button>

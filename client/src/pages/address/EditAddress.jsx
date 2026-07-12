@@ -1,36 +1,39 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { User, CreditCard, Building2, FileText, Save, ArrowLeft, ChevronLeft, ChevronRight, Edit, MapPin } from 'lucide-react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '~components/forms';
-import { addressSchema } from '~src/schemas/addressSchema';
+import { getAddressSchema } from '~src/schemas/addressSchema';
 import { useGetPincodeDetailsQuery } from '~services/pincodeApi';
 import { useGetAddressByIdQuery, useUpdateAddressMutation, useLazyGetAddressByIdQuery } from '~services/apiSlice';
 import { useAuth } from '@/authentication/AuthContext';
 import MapModal from '../../components/MapModal';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 const handleBack = () => {
   window.history.back();
 };
 
-const titleOptions = [
-  { value: 'Mr', label: 'Mr' },
-  { value: 'Mrs', label: 'Mrs' },
-  { value: 'Ms', label: 'Ms' },
-  { value: 'Dr', label: 'Dr' }
-];
-
-const fatherTitleOptions = [
-  { value: 'Mr', label: 'Mr' },
-  { value: 'Late', label: 'Late' }
-];
-
 // Inner component to access React Hook Form context
 function AddressFormFields({ isSubmitting }) {
   const { formState: { errors }, watch, setValue, getValues } = useFormContext();
+  const { t } = useLanguage();
+
+  const titleOptions = useMemo(() => [
+    { value: 'Mr', label: t('title-mr') },
+    { value: 'Mrs', label: t('title-mrs') },
+    { value: 'Ms', label: t('title-ms') },
+    { value: 'Dr', label: t('title-dr') }
+  ], [t]);
+
+  const fatherTitleOptions = useMemo(() => [
+    { value: 'Mr', label: t('title-mr') },
+    { value: 'Late', label: t('title-late') }
+  ], [t]);
+
   const [activeTab, setActiveTab] = useState('personal');
-  const [areaOptions, setAreaOptions] = useState([{ value: '', label: 'Select Area' }]);
+  const [areaOptions, setAreaOptions] = useState([{ value: '', label: t('select-area') }]);
   const [isLoadingAreas, setIsLoadingAreas] = useState(false);
   const [guarantorInfo, setGuarantorInfo] = useState(null);
   const [guarantorLoading, setGuarantorLoading] = useState(false);
@@ -69,7 +72,7 @@ function AddressFormFields({ isSubmitting }) {
     setValue('latitude', coords.lat);
     setValue('longitude', coords.lng);
     
-    toast.success('Address and GPS coordinates auto-filled successfully!');
+    toast.success(t('gps-autofill-success'));
   };
 
   const guarantorCode = watch('guarantorCode');
@@ -130,14 +133,14 @@ function AddressFormFields({ isSubmitting }) {
   useEffect(() => {
     const isValid = pincode && /^\d{6}$/.test(pincode);
     if (!isValid) {
-      setAreaOptions([{ value: '', label: 'Select Area' }]);
+      setAreaOptions([{ value: '', label: t('select-area') }]);
       setIsLoadingAreas(false);
       return;
     }
 
     if (isFetchingPincode) {
       setIsLoadingAreas(true);
-      setAreaOptions([{ value: '', label: 'Loading areas...' }]);
+      setAreaOptions([{ value: '', label: t('loading-areas') }]);
       return;
     }
 
@@ -145,7 +148,7 @@ function AddressFormFields({ isSubmitting }) {
 
     if (pincodeError) {
       console.error('Failed to fetch pincode details:', pincodeError);
-      setAreaOptions([{ value: '', label: 'Error loading areas' }]);
+      setAreaOptions([{ value: '', label: t('error-loading-areas') }]);
       return;
     }
 
@@ -167,15 +170,15 @@ function AddressFormFields({ isSubmitting }) {
         setValue('area', areas[0], { shouldValidate: true });
       }
     } else {
-      setAreaOptions([{ value: '', label: 'No areas found' }]);
+      setAreaOptions([{ value: '', label: t('no-areas-found') }]);
     }
-  }, [pincode, pincodeData, isFetchingPincode, pincodeError, setValue, getValues]);
+  }, [pincode, pincodeData, isFetchingPincode, pincodeError, setValue, getValues, t]);
 
   const tabs = [
-    { id: 'personal', label: 'Personal Info', icon: User, color: 'blue' },
-    { id: 'other_personal', label: 'Other Personal', icon: User, color: 'blue' },
-    { id: 'contact_docs', label: 'Docs', icon: FileText, color: 'orange' },
-    { id: 'business', label: 'Business Info', icon: Building2, color: 'cyan' },
+    { id: 'personal', label: t('personal-info'), icon: User, color: 'blue' },
+    { id: 'other_personal', label: t('other-personal'), icon: User, color: 'blue' },
+    { id: 'contact_docs', label: t('docs'), icon: FileText, color: 'orange' },
+    { id: 'business', label: t('business-info'), icon: Building2, color: 'cyan' },
   ];
 
   const tabOrder = ['personal', 'other_personal', 'contact_docs', 'business'];
@@ -250,23 +253,23 @@ function AddressFormFields({ isSubmitting }) {
         {/* Personal Information Tab */}
         <div className={activeTab === 'personal' ? 'block' : 'hidden'}>
           <FormSection
-            title="Personal & Required Info"
+            title={t('personal-req-info')}
             icon={User}
             iconColor="blue"
             className="mb-0"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <SelectField name="title" label="Title" options={titleOptions} />
-              <InputField name="name" label="First Name" placeholder="First name" required />
-              <InputField name="surname" label="Surname" placeholder="Surname" />
-              <InputField name="mobileNumber" label="Mobile Number" type="tel" placeholder="10-digit mobile" required />
-              <InputField name="pincode" label="PIN Code" placeholder="6-digit PIN" required />
-              <SelectField name="area" label="Area" options={areaOptions} required />
-              <InputField name="creditLimit" label="Credit Limit" placeholder="0.00" icon={CreditCard} required />
+              <SelectField name="title" label={t('title')} options={titleOptions} />
+              <InputField name="name" label={t('first-name')} placeholder="First name" required />
+              <InputField name="surname" label={t('surname')} placeholder="Surname" />
+              <InputField name="mobileNumber" label={t('mobile-number')} type="tel" placeholder="10-digit mobile" required />
+              <InputField name="pincode" label={t('pin-code')} placeholder="6-digit PIN" required />
+              <SelectField name="area" label={t('area')} options={areaOptions} required />
+              <InputField name="creditLimit" label={t('credit-limit')} placeholder="0.00" icon={CreditCard} required />
               <div className="flex flex-col">
                 <InputField
                   name="guarantorCode"
-                  label="Guarantor Customer ID"
+                  label={t('supporting-cus-id') || 'Guarantor Customer ID'}
                   placeholder={`e.g. ${orgCode}0001`}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -289,11 +292,11 @@ function AddressFormFields({ isSubmitting }) {
                   isLoading={guarantorLoading}
                 />
                 {!guarantorLoading && guarantorCode && guarantorCode.trim().length >= 4 && !guarantorInfo && (
-                  <p className="text-xs text-rose-500 mt-1 pl-1">Guarantor not found</p>
+                  <p className="text-xs text-rose-500 mt-1 pl-1">{t('not-found')}</p>
                 )}
                 {!guarantorLoading && guarantorInfo && (
                   <p className="text-xs text-emerald-600 font-medium mt-1 pl-1">
-                    Guarantor: {guarantorInfo.name} {guarantorInfo.surname || ''} ({guarantorInfo.mobileNumber || guarantorInfo.phone || ''})
+                    {t('supporting-cus-id') || 'Guarantor'}: {guarantorInfo.name} {guarantorInfo.surname || ''} ({guarantorInfo.mobileNumber || guarantorInfo.phone || ''})
                   </p>
                 )}
               </div>
@@ -301,7 +304,7 @@ function AddressFormFields({ isSubmitting }) {
             <div className="mt-3 sm:mt-4">
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-sm font-medium text-slate-700 flex items-center gap-1.5">
-                  <span>Full Address</span>
+                  <span>{t('full-address')}</span>
                   <span className="text-red-500">*</span>
                 </label>
                 <button
@@ -310,10 +313,10 @@ function AddressFormFields({ isSubmitting }) {
                   className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-xs font-semibold hover:bg-blue-100 active:bg-blue-200 transition-all cursor-pointer font-inter animate-pulse hover:animate-none"
                 >
                   <MapPin size={13} className="text-blue-500" />
-                  Locate on Map / GPS
+                  {t('locate-on-map')}
                 </button>
               </div>
-              <TextAreaField name="address" placeholder="Enter complete address" rows={2} required />
+              <TextAreaField name="address" placeholder={t('enter-complete-address')} rows={2} required />
               
               <MapModal
                 isOpen={isMapOpen}
@@ -328,16 +331,16 @@ function AddressFormFields({ isSubmitting }) {
         {/* Other Personal Info Tab */}
         <div className={activeTab === 'other_personal' ? 'block' : 'hidden'}>
           <FormSection
-            title="Other Personal Details"
+            title={t('other-personal')}
             icon={User}
             iconColor="blue"
             className="mb-0"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <SelectField name="fatherTitle" label="Father's Title" options={fatherTitleOptions} />
-              <InputField name="fatherName" label="Father's Name" placeholder="Father's name" />
-              <InputField name="dob" label="Date of Birth" type="date" />
-              <InputField name="aadhaar" label="Aadhaar Number" placeholder="12-digit Aadhaar" />
+              <SelectField name="fatherTitle" label={t('father-title')} options={fatherTitleOptions} />
+              <InputField name="fatherName" label={t('father-name')} placeholder="Father's name" />
+              <InputField name="dob" label={t('dob')} type="date" />
+              <InputField name="aadhaar" label={t('aadhaar-number')} placeholder="12-digit Aadhaar" />
             </div>
           </FormSection>
         </div>
@@ -345,16 +348,16 @@ function AddressFormFields({ isSubmitting }) {
         {/* Contact & Docs Tab */}
         <div className={activeTab === 'contact_docs' ? 'block' : 'hidden'}>
           <FormSection
-            title="Verification Documents"
+            title={t('verification-documents')}
             icon={FileText}
             iconColor="orange"
             className="mb-0"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <InputField name="idProof1" label="ID Proof 1" placeholder="e.g. PAN card" />
-              <InputField name="idProof2" label="ID Proof 2" placeholder="e.g. Voter ID" />
-              <InputField name="addressProof1" label="Address Proof 1" placeholder="e.g. Utility bill" />
-              <InputField name="addressProof2" label="Address Proof 2" placeholder="e.g. Rent agreement" />
+              <InputField name="idProof1" label={t('id-proof-1')} placeholder="e.g. PAN card" />
+              <InputField name="idProof2" label={t('id-proof-2')} placeholder="e.g. Voter ID" />
+              <InputField name="addressProof1" label={t('address-proof-1')} placeholder="e.g. Utility bill" />
+              <InputField name="addressProof2" label={t('address-proof-2')} placeholder="e.g. Rent agreement" />
             </div>
           </FormSection>
         </div>
@@ -362,14 +365,14 @@ function AddressFormFields({ isSubmitting }) {
         {/* Business Information Tab */}
         <div className={activeTab === 'business' ? 'block' : 'hidden'}>
           <FormSection
-            title="Business Information"
+            title={t('business-info')}
             icon={Building2}
             iconColor="cyan"
             className="mb-0"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 border-slate-100 pb-2">
-              <InputField name="shopType" label="Shop Type" placeholder="e.g. Retail" />
-              <InputField name="shopName" label="Shop Name" placeholder="Shop name" />
+              <InputField name="shopType" label={t('shop-type')} placeholder="e.g. Retail" />
+              <InputField name="shopName" label={t('shop-name')} placeholder="Shop name" />
             </div>
           </FormSection>
         </div>
@@ -385,7 +388,7 @@ function AddressFormFields({ isSubmitting }) {
               className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200/70 rounded-xl transition-all duration-200 border border-slate-300 shadow-sm"
             >
               <ChevronLeft size={16} />
-              Previous
+              {t('previous')}
             </button>
           )}
         </div>
@@ -397,7 +400,7 @@ function AddressFormFields({ isSubmitting }) {
               onClick={handleNext}
               className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200/70 rounded-xl transition-all duration-200 border border-slate-300 shadow-sm"
             >
-              Next
+              {t('next')}
               <ChevronRight size={16} />
             </button>
           )}
@@ -409,7 +412,7 @@ function AddressFormFields({ isSubmitting }) {
             className="flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700 rounded-xl transition-all duration-200 shadow-lg shadow-orange-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save size={16} />
-            {isSubmitting ? 'Saving...' : 'Update Address'}
+            {isSubmitting ? t('saving') : t('update-address')}
           </button>
         </div>
       </div>
@@ -421,15 +424,18 @@ export default function EditAddress() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useLanguage();
   const { data: addressResponse, isLoading, error } = useGetAddressByIdQuery(id);
   const [updateAddress, { isLoading: isSubmitting }] = useUpdateAddressMutation();
   const [errorMsg, setErrorMsg] = useState('');
+
+  const schema = useMemo(() => getAddressSchema(t), [t]);
 
   const handleSubmit = async (data, methods) => {
     setErrorMsg('');
     try {
       await updateAddress({ id, body: data }).unwrap();
-      toast.success('Address updated successfully!');
+      toast.success(t('address-updated-success'));
       if (location.state?.from === '/account/edit') {
         navigate('/account/edit', {
           state: {
@@ -448,7 +454,7 @@ export default function EditAddress() {
       }
     } catch (err) {
       console.error(err);
-      const msg = err?.data?.message || err.message || 'An error occurred while updating the address.';
+      const msg = err?.data?.message || err.message || t('saving-error');
       setErrorMsg(msg);
       toast.error(msg);
     }
@@ -459,7 +465,7 @@ export default function EditAddress() {
       <div className="p-3 sm:p-4 md:p-6 text-center">
         <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-gray-600 font-semibold">Loading address data...</p>
+          <p className="text-gray-600 font-semibold">{t('loading') || 'Loading...'}</p>
         </div>
       </div>
     );
@@ -469,13 +475,13 @@ export default function EditAddress() {
     return (
       <div className="p-3 sm:p-4 md:p-6 text-center">
         <div className="bg-white rounded-xl sm:rounded-2xl shadow-sm p-8 border border-slate-200">
-          <div className="text-red-500 text-lg font-bold mb-4">Error: {error?.data?.message || 'Failed to load address details'}</div>
+          <div className="text-red-500 text-lg font-bold mb-4">{t('failed-load-address-details')}</div>
           <button
             onClick={() => navigate('/address/list')}
             className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors mx-auto font-semibold"
           >
             <ArrowLeft size={16} />
-            Back to List
+            {t('back-to-list')}
           </button>
         </div>
       </div>
@@ -504,8 +510,8 @@ export default function EditAddress() {
                 <Edit className="text-white" size={20} />
               </div>
               <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">Edit Address {id && `- ${id}`}</h1>
-                <p className="text-slate-500 text-[11px] sm:text-xs">Update the customer address details below</p>
+                <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight">{t('edit-address')} {id && `- ${id}`}</h1>
+                <p className="text-slate-500 text-[11px] sm:text-xs">{t('update-address-details')}</p>
               </div>
             </div>
             <div>
@@ -514,7 +520,7 @@ export default function EditAddress() {
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all duration-200 shadow-sm text-xs sm:text-sm"
               >
                 <ArrowLeft size={14} className="sm:w-4 sm:h-4" />
-                Back
+                {t('back')}
               </button>
             </div>
           </div>
@@ -530,7 +536,7 @@ export default function EditAddress() {
 
         <FormContainer
           id="address-form"
-          validationSchema={addressSchema}
+          validationSchema={schema}
           defaultValues={defaultValues}
           onSubmit={handleSubmit}
         >

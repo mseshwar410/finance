@@ -71,7 +71,7 @@ const AdminDashboard = () => {
                 {user?.name || user?.clientName || 'Admin'}
               </h1>
               <p className="text-blue-100/90 text-sm sm:text-base max-w-xl">
-                Quickly access all control panels, account entries, reports, and system configurations from the main menu below.
+                {t('dashboard-desc')}
               </p>
             </div>
 
@@ -80,7 +80,7 @@ const AdminDashboard = () => {
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
               <input
                 type="text"
-                placeholder="Search menu options..."
+                placeholder={t('search-menu-placeholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-11 pr-4 py-3 bg-white text-slate-800 rounded-2xl border-none outline-none shadow-lg focus:ring-2 focus:ring-indigo-500 transition-all font-medium placeholder:text-slate-450"
@@ -110,7 +110,7 @@ const AdminDashboard = () => {
                       {category.title}
                     </h2>
                     <p className="text-xs text-slate-500 font-medium">
-                      {category.link ? 'Main Screen' : `${category.items.length} Actions`}
+                      {category.link ? t('main-screen') : t('actions-count', { count: category.items.length })}
                     </p>
                   </div>
                 </div>
@@ -122,7 +122,7 @@ const AdminDashboard = () => {
                       to={category.link}
                       className="flex items-center justify-between p-3.5 rounded-2xl hover:bg-slate-50 text-slate-700 hover:text-indigo-600 font-semibold text-sm transition-all duration-200"
                     >
-                      <span>Open {category.title}</span>
+                      <span>{t('open-category', { category: category.title })}</span>
                       <ChevronRight size={16} className="text-slate-400 hover:text-indigo-600" />
                     </Link>
                   ) : (
@@ -148,12 +148,12 @@ const AdminDashboard = () => {
         {/* Empty State when no search results */}
         {filteredMenu.length === 0 && (
           <div className="flex flex-col items-center justify-center p-12 bg-white rounded-3xl border border-slate-100 shadow-sm text-center">
-            <p className="text-slate-400 font-medium mb-1">No menu options found matching "{searchQuery}"</p>
+            <p className="text-slate-400 font-medium mb-1">{t('no-menu-options', { query: searchQuery })}</p>
             <button
               onClick={() => setSearchQuery('')}
               className="text-indigo-600 font-bold text-sm hover:underline"
             >
-              Clear search query
+              {t('clear-search')}
             </button>
           </div>
         )}

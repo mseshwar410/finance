@@ -5,24 +5,7 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
-import {
-  Banknote,
-  Search,
-  Save,
-  ReceiptText,
-  MapPin,
-  Calendar,
-  Hash,
-  CreditCard,
-  Wallet,
-  Activity,
-  TrendingUp,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  User,
-  Phone
-} from 'lucide-react';
+import { Banknote, Search, Save, ReceiptText, MapPin, Calendar, Hash, CreditCard, Wallet, Activity, TrendingUp, ChevronLeft, ChevronRight, ChevronDown, User, Phone } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setLineCollections, setLineOrder, setLineCustomerEntryData, setBulkLineCustomerEntryData, addCollectionToQueue, updateQueueStatus, removeQueueItem } from '~store/slices/collectionSlice';
 import { useLazySearchAccountByNumberQuery, useGetLinesQuery, useLazyGetAccountCollectionsHistoryQuery, useLazyGetCollectionsByDateQuery, useSaveBulkCollectionEntriesMutation, useGetCollectionOrderQuery, useLazyGetAccountsQuery } from '~services/apiSlice';
@@ -37,14 +20,15 @@ import CurrentCollectionPanel from './components/CurrentCollectionPanel';
 import CollectionConfirmModal from './components/CollectionConfirmModal';
 import { LineSelect } from '~components/forms';
 import { CustomerInfoSkeleton, LoanSummarySkeleton, InputSkeleton, ActionButtonsSkeleton } from './components/SkeletonLoader';
-
-dayjs.extend(customParseFormat);
-
 import { AddressMapPin } from '~/components/ui/AddressMapPin';
 import { renderAddressWithGpsLink } from '~/utils/mapUtils';
 import MobileCollectionCard from './components/MobileCollectionCard';
+import { useLanguage } from '../../contexts/LanguageContext';
+
+dayjs.extend(customParseFormat);
 
 export default function CollectionEntry() {
+  const { t } = useLanguage();
   const [triggerSearch, { isFetching: isSearchingQuery }] = useLazySearchAccountByNumberQuery();
   const [localSearching, setLocalSearching] = useState(false);
   const isSearching = isSearchingQuery || localSearching;
@@ -52,7 +36,7 @@ export default function CollectionEntry() {
 
   // Set document title and meta description on mount
   useEffect(() => {
-    document.title = "Collection Entry - Loan Management System";
+    document.title = (t('collection-entry') || "Collection Entry") + " - Loan Management System";
     let metaDesc = document.querySelector('meta[name="description"]');
     if (!metaDesc) {
       metaDesc = document.createElement('meta');
@@ -60,7 +44,7 @@ export default function CollectionEntry() {
       document.head.appendChild(metaDesc);
     }
     metaDesc.content = "Record and manage daily/weekly loan collections, view loan summaries, pay details history, and keep track of cash in hand.";
-  }, []);
+  }, [t]);
 
   const saveBtnRef = useRef(null);
   const accountInputRef = useRef(null);
@@ -218,6 +202,7 @@ export default function CollectionEntry() {
           startOfWeek.setHours(0, 0, 0, 0);
           const endOfWeek = new Date(startOfWeek);
           endOfWeek.setDate(startOfWeek.getDate() + 8);
+          endOfWeek.setHours(0, 0, 0, 0);
 
           const dataMap = {};
           accountsList.forEach(acc => {
@@ -346,7 +331,7 @@ export default function CollectionEntry() {
     const handleOnline = () => {
       const failedItems = queue.filter(item => item.status === 'failed');
       if (failedItems.length > 0) {
-        toast.info('Device online. Retrying failed collections...');
+        toast.info(t('syncing-queued-collections') || 'Device online. Retrying failed collections...');
         failedItems.forEach(item => {
           dispatch(updateQueueStatus({ id: item.id, status: 'pending', error: '' }));
         });
@@ -356,7 +341,7 @@ export default function CollectionEntry() {
     return () => {
       window.removeEventListener('online', handleOnline);
     };
-  }, [queue, dispatch]);
+  }, [queue, dispatch, t]);
 
   // Actions for reuploading
   const handleReuploadSingle = useCallback((item) => {
@@ -366,11 +351,11 @@ export default function CollectionEntry() {
   const handleReuploadAll = useCallback(() => {
     const failedItems = queue.filter(item => item.status === 'failed');
     if (failedItems.length === 0) return;
-    toast.info(`Retrying ${failedItems.length} failed collections...`);
+    toast.info(t('locating-failed-retry') || `Retrying ${failedItems.length} failed collections...`);
     failedItems.forEach(item => {
       dispatch(updateQueueStatus({ id: item.id, status: 'pending', error: '' }));
     });
-  }, [queue, dispatch]);
+  }, [queue, dispatch, t]);
 
   // Update collectedAmount when curColList or accountDetails changes
   useEffect(() => {
@@ -412,7 +397,7 @@ export default function CollectionEntry() {
         setAccountNoSuffix(cachedDetails.accountNo);
       }
       if (!skipToast) {
-        toast.success(`Account ${fullAccNo} loaded from cache successfully!`);
+        toast.success(t('nearest-customer-loaded', { name: fullAccNo, distance: 0 }) || `Account ${fullAccNo} loaded from cache successfully!`);
       }
       return cachedDetails;
     }
@@ -428,10 +413,10 @@ export default function CollectionEntry() {
         lastSearchedRef.current = '';
         setErrors((p) => ({
           ...p,
-          accountNo: 'Account is not active.',
+          accountNo: t('val-invalid-status') || 'Account is not active.',
         }));
         if (!skipToast) {
-          toast.error('Account is not active.');
+          toast.error(t('val-invalid-status') || 'Account is not active.');
         }
         return null;
       }
@@ -452,7 +437,7 @@ export default function CollectionEntry() {
       }
 
       if (!skipToast) {
-        toast.success(`Account ${fullAccNo} loaded successfully!`);
+        toast.success(t('nearest-customer-loaded', { name: fullAccNo, distance: 0 }) || `Account ${fullAccNo} loaded successfully!`);
       }
       return res;
     } catch (err) {
@@ -461,40 +446,38 @@ export default function CollectionEntry() {
       lastSearchedRef.current = '';
       setErrors((p) => ({
         ...p,
-        accountNo: err?.data?.message || 'Account not found.',
+        accountNo: err?.data?.message || t('not-found') || 'Account not found.',
       }));
       if (!skipToast) {
-        toast.error('Account not found.');
+        toast.error(t('not-found') || 'Account not found.');
       }
       return null;
     } finally {
       setLocalSearching(false);
     }
-  }, [lineNo, accountDetails, lineCustomerEntryData, triggerSearch, dispatch]);
-
-
+  }, [lineNo, accountDetails, lineCustomerEntryData, triggerSearch, dispatch, t]);
 
   // ── fetch account on blur ──
   const handleAccountSearch = useCallback(() => {
     if (!lineNo) {
-      setErrors((p) => ({ ...p, lineNo: 'Select Line No first' }));
+      setErrors((p) => ({ ...p, lineNo: t('select-line-first') || 'Select Line No first' }));
       return Promise.resolve(null);
     }
     if (!accountNoSuffix) {
-      setErrors((p) => ({ ...p, accountNo: 'Required' }));
+      setErrors((p) => ({ ...p, accountNo: t('val-first-name-req') || 'Required' }));
       return Promise.resolve(null);
     }
 
     if (!isValidAccountNo(null, accountNoSuffix)) {
       setErrors((p) => ({
         ...p,
-        accountNo: getAccountNoRangeErrorMessage()
+        accountNo: t('val-acc-no-range') || getAccountNoRangeErrorMessage()
       }));
       return Promise.resolve(null);
     }
 
     return loadAccount(accountNoSuffix);
-  }, [lineNo, accountNoSuffix, loadAccount]);
+  }, [lineNo, accountNoSuffix, loadAccount, t]);
 
   const hasLoadedDefaultRef = useRef(false);
 
@@ -560,13 +543,13 @@ export default function CollectionEntry() {
   // ── Save collection entry ──
   const handleSave = async () => {
     const newErrors = {};
-    if (!lineNo) newErrors.lineNo = 'Required';
-    if (!accountNoSuffix) newErrors.accountNo = 'Required';
-    if (!collectionDate) newErrors.collectionDate = 'Required';
+    if (!lineNo) newErrors.lineNo = t('val-first-name-req') || 'Required';
+    if (!accountNoSuffix) newErrors.accountNo = t('val-first-name-req') || 'Required';
+    if (!collectionDate) newErrors.collectionDate = t('val-first-name-req') || 'Required';
     if (!collectionAmount || Number(collectionAmount) < 0) {
-      newErrors.collectionAmount = 'Enter a valid amount';
+      newErrors.collectionAmount = t('val-due-amt-pos') || 'Enter a valid amount';
     }
-    if (!accountDetails) newErrors.accountNo = 'Load account first';
+    if (!accountDetails) newErrors.accountNo = t('no-customer-loaded') || 'Load account first';
 
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
@@ -585,7 +568,7 @@ export default function CollectionEntry() {
       };
 
       dispatch(addCollectionToQueue(queueItem));
-      toast.success('Collection entry added to background queue.');
+      toast.success(t('queued-offline-msg') || 'Collection entry added to background queue.');
 
       // Auto-advance to next account in custom collection order
       if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {
@@ -639,7 +622,7 @@ export default function CollectionEntry() {
   // ── Modals Triggers ──
   const handleOpenHistory = () => {
     if (!accountDetails) {
-      toast.error('Please load an account first.');
+      toast.error(t('no-customer-loaded') || 'Please load an account first.');
       return;
     }
     triggerHistory(accountDetails.id);
@@ -674,8 +657,8 @@ export default function CollectionEntry() {
                   <ReceiptText size={16} />
                 </div>
                 <div>
-                  <h1 className="text-sm font-bold text-slate-800 dark:text-slate-200">Collection Entry</h1>
-                  <p className="text-slate-400 dark:text-slate-500 text-xs">Search account to load loan details</p>
+                  <h1 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t('collection-entry')}</h1>
+                  <p className="text-slate-400 dark:text-slate-500 text-xs">{t('no-account-loaded-desc')}</p>
                 </div>
               </div>
 
@@ -691,7 +674,7 @@ export default function CollectionEntry() {
                     }`}
                 >
                   <ReceiptText size={14} />
-                  Pay Details
+                  {t('history') || 'Pay Details'}
                 </button>
                 <button
                   type="button"
@@ -712,11 +695,11 @@ export default function CollectionEntry() {
                   }}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-semibold transition-all text-xs cursor-pointer border ${(showCurColPanel || isCurColModalOpen)
                     ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20'
-                    : 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/30'
+                    : 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-955/30'
                     }`}
                 >
                   <Banknote size={14} />
-                  Cur Col
+                  {t('current-collection') || 'Cur Col'}
                 </button>
 
                 {accountDetails && (
@@ -729,7 +712,7 @@ export default function CollectionEntry() {
                       }`}
                   >
                     <User size={14} />
-                    Cust Info
+                    {t('personal-info') || 'Cust Info'}
                   </button>
                 )}
               </div>
@@ -793,23 +776,23 @@ export default function CollectionEntry() {
                 <div className={`${showCurColPanel ? 'lg:col-span-5' : 'lg:col-span-7'} space-y-3 flex flex-col justify-between transition-all duration-300`}>
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800 pb-1.5">
-                      Collection Input
+                      {t('collection-amount-label') || 'Collection Input'}
                     </h3>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5 mt-3 max-w-2xl">
                       {/* Line No */}
-                      <FieldWrapper label="Line No" icon={Hash} required error={errors.lineNo} id="line-select">
+                      <FieldWrapper label={t('line-number') || 'Line No'} icon={Hash} required error={errors.lineNo} id="line-select">
                         <LineSelect
                           id="line-select"
                           value={lineNo}
                           onChange={handleLineChange}
                           error={errors.lineNo}
-                          placeholder="Select Line"
+                          placeholder={t('select-line')}
                         />
                       </FieldWrapper>
 
                       {/* Account No */}
-                      <FieldWrapper label="Account No" icon={CreditCard} required error={errors.accountNo} id="account-no-input">
+                      <FieldWrapper label={t('customer-id') || 'Account No'} icon={CreditCard} required error={errors.accountNo} id="account-no-input">
                         <div className="flex gap-2">
                           <input
                             id="account-no-input"
@@ -818,7 +801,7 @@ export default function CollectionEntry() {
                             value={accountNoSuffix}
                             maxLength={3}
                             autoComplete='off'
-                            placeholder={lineNo ? "e.g. 7" : "Select Line first"}
+                            placeholder={lineNo ? t('enter-ac-number') : t('select-line-first')}
                             disabled={!lineNo}
                             onChange={(e) => {
                               setAccountNoSuffix(e.target.value.replace(/\D/g, ''));
@@ -847,13 +830,13 @@ export default function CollectionEntry() {
                             className="flex items-center gap-1.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-all shadow-md shadow-blue-500/20 disabled:opacity-50 select-none cursor-pointer text-xs"
                           >
                             <Search size={14} />
-                            Search
+                            {t('search') || 'Search'}
                           </button>
                         </div>
                       </FieldWrapper>
 
                       {/* Collection Date */}
-                      <FieldWrapper label="Collection Date" icon={Calendar} required error={errors.collectionDate} id="collection-date-input">
+                      <FieldWrapper label={t('select-date') || 'Collection Date'} icon={Calendar} required error={errors.collectionDate} id="collection-date-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
@@ -879,7 +862,7 @@ export default function CollectionEntry() {
                       </FieldWrapper>
 
                       {/* Collection Amount (actual money collected, pre-filled with dueAmount, editable) */}
-                      <FieldWrapper label="Collection Amount (User can edit)" icon={Wallet} required error={errors.collectionAmount} id="collection-amount-input">
+                      <FieldWrapper label={t('collection-amount-label') || 'Collection Amount (User can edit)'} icon={Wallet} required error={errors.collectionAmount} id="collection-amount-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
@@ -903,7 +886,7 @@ export default function CollectionEntry() {
                       </FieldWrapper>
 
                       {/* Payment Mode */}
-                      <FieldWrapper label="Payment Mode" icon={CreditCard} required error={errors.paymentMode}>
+                      <FieldWrapper label={t('mode') || 'Payment Mode'} icon={CreditCard} required error={errors.paymentMode}>
                         <div className="flex gap-2" role="group" aria-label="Payment Mode">
                           <button
                             type="button"
@@ -916,11 +899,11 @@ export default function CollectionEntry() {
                               ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800'
                               : paymentMode === 'CASH'
                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20'
-                                : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
+                                : 'bg-slate-50 dark:bg-slate-955 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
                               }`}
                           >
                             <Wallet size={14} />
-                            CASH
+                            {t('cash') || 'CASH'}
                           </button>
                           <button
                             type="button"
@@ -933,17 +916,17 @@ export default function CollectionEntry() {
                               ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800'
                               : paymentMode === 'UPI'
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
-                                : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
+                                : 'bg-slate-50 dark:bg-slate-955 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
                               }`}
                           >
                             <CreditCard size={14} />
-                            UPI
+                            {t('upi') || 'UPI'}
                           </button>
                         </div>
                       </FieldWrapper>
 
                       {/* Collected Amount (Read-only status for that date) */}
-                      <FieldWrapper label="Collected Amount (Existing on this Date)" icon={TrendingUp} id="collected-amount-input">
+                      <FieldWrapper label={t('paid-on-date') || 'Collected Amount (Existing on this Date)'} icon={TrendingUp} id="collected-amount-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
@@ -953,12 +936,12 @@ export default function CollectionEntry() {
                               type="text"
                               readOnly
                               disabled={isSaving || !accountDetails}
-                              value={collectedAmount > 0 ? `₹${fmt(collectedAmount)}` : 'No entry for this date'}
+                              value={collectedAmount > 0 ? `₹${fmt(collectedAmount)}` : t('no-entry') || 'No entry for this date'}
                               className={inputClass(undefined, isSaving || !accountDetails)}
                             />
                             {collectedAmount > 0 && (
                               <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                                Paid
+                                {t('paid-badge') || 'Paid'}
                               </span>
                             )}
                           </div>
@@ -969,16 +952,16 @@ export default function CollectionEntry() {
                     {isSearching ? (
                       <CustomerInfoSkeleton />
                     ) : accountDetails ? (
-                      <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 dark:bg-emerald-950/10 border border-emerald-100 dark:border-emerald-900/30 rounded-2xl p-4 mt-4 max-w-2xl min-h-[180px] h-auto animate-in fade-in duration-200`}>
+                      <div className={`${showCustomerInfo ? 'block' : 'hidden lg:block'} bg-emerald-50/60 dark:bg-emerald-955/10 border border-emerald-100 dark:border-emerald-900/30 rounded-2xl p-4 mt-4 max-w-2xl min-h-[180px] h-auto animate-in fade-in duration-200`}>
                         {/* Header Row: Title on Left, Photo Box on Right */}
                         <div className="flex justify-between items-center border-b border-emerald-100/60 dark:border-emerald-900/30 pb-2 mb-3">
                           <p className="text-xs font-bold text-emerald-700 dark:text-emerald-450 uppercase tracking-wide flex items-center gap-1.5">
-                            <User size={13} className="text-emerald-600" /> Customer Info
+                            <User size={13} className="text-emerald-600" /> {t('personal-info') || 'Customer Info'}
                           </p>
                           {/* Photo Box */}
                           <div className="w-12 h-14 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 gap-0.5 shadow-xs select-none flex-none">
-                            <User size={14} className="text-slate-300 dark:text-slate-600" />
-                            <span className="text-[7px] font-bold uppercase tracking-wider">No Photo</span>
+                            <User size={14} className="text-slate-300 dark:text-slate-650" />
+                            <span className="text-[7px] font-bold uppercase tracking-wider">{t('no-photo') || 'No Photo'}</span>
                           </div>
                         </div>
 
@@ -986,19 +969,19 @@ export default function CollectionEntry() {
                         <div className="space-y-1.5 text-xs">
                           {accountDetails.customerName && (
                             <div className="flex items-start">
-                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">Name:</span>
+                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">{t('name') || 'Name:'}</span>
                               <span className="flex-1 font-bold text-slate-800 dark:text-slate-200">{accountDetails.customerName}</span>
                             </div>
                           )}
                           {accountDetails.customerCode && (
                             <div className="flex items-start">
-                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">ID:</span>
+                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">{t('id-code') || 'ID:'}</span>
                               <span className="flex-1 font-semibold text-emerald-800 dark:text-emerald-400">{accountDetails.customerCode}</span>
                             </div>
                           )}
                           {accountDetails.phone && (
                             <div className="flex items-start">
-                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">Mobile:</span>
+                              <span className="w-20 font-semibold text-slate-500 dark:text-slate-400 flex-none">{t('mobile-number') || 'Mobile:'}</span>
                               <a
                                 href={`tel:${accountDetails.phone}`}
                                 className="flex-1 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline flex items-center gap-1"
@@ -1011,7 +994,7 @@ export default function CollectionEntry() {
                           )}
                           {accountDetails.guarantorCode && (
                             <div className="flex items-start">
-                              <span className="w-20 font-semibold text-slate-500 flex-none">Guarantor:</span>
+                              <span className="w-20 font-semibold text-slate-500 flex-none">{t('supporting-cus-id') || 'Guarantor:'}</span>
                               <span className="flex-1 font-semibold text-slate-700">{accountDetails.guarantorCode}</span>
                             </div>
                           )}
@@ -1019,7 +1002,7 @@ export default function CollectionEntry() {
                             <div className="flex items-start pt-0.5">
                               <span className="w-20 font-semibold text-slate-500 flex-none flex items-center gap-1">
                                 <AddressMapPin address={accountDetails.address} size={13} className="mt-0.5" />
-                                <span>Address:</span>
+                                <span>{t('address') || 'Address:'}</span>
                               </span>
                               <span className="flex-1 font-medium text-slate-600 leading-normal max-h-[120px] overflow-y-auto pr-1 scrollbar-thin">
                                 {renderAddressWithGpsLink(accountDetails.address)}
@@ -1046,7 +1029,7 @@ export default function CollectionEntry() {
                             className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             <ChevronLeft size={14} />
-                            Prev
+                            {t('back') || 'Prev'}
                           </button>
                           <button
                             type="button"
@@ -1054,7 +1037,7 @@ export default function CollectionEntry() {
                             disabled={isSearching || isSaving || !accountDetails || currentIdx === -1 || currentIdx >= activeAccounts.length - 1}
                             className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
-                            Next
+                            {t('next') || 'Next'}
                             <ChevronRight size={14} />
                           </button>
                         </div>
@@ -1068,7 +1051,7 @@ export default function CollectionEntry() {
                             className="flex items-center gap-2 px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
                           >
                             <Save size={16} />
-                            {isSaving ? 'Saving...' : 'Save'}
+                            {isSaving ? t('saving') || 'Saving...' : t('save') || 'Save'}
                           </button>
                         </div>
                       </>
