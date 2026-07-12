@@ -32,9 +32,19 @@
         },
         "cors": {
             "enabled": true,
-            "origin": ["http://localhost:5173", "https://loan-management-lake.vercel.app"],
+            "origin": [
+                "http://localhost:5173",
+                "https://loan-management-lake.vercel.app"
+            ],
             "credentials": true,
-            "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            "methods": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+            ]
         },
         "cookies": {
             "enabled": true
@@ -74,7 +84,11 @@
         },
         "compression": {
             "enabled": true,
-            "encodings": ["gzip", "deflate", "br"],
+            "encodings": [
+                "gzip",
+                "deflate",
+                "br"
+            ],
             "threshold": 1024,
             "zlibLevel": 6,
             "chunkSize": 16384,
@@ -150,7 +164,10 @@
     },
     "gracefulShutdown": {
         "enabled": true,
-        "signals": ["SIGTERM", "SIGINT"],
+        "signals": [
+            "SIGTERM",
+            "SIGINT"
+        ],
         "logShutdown": true
     },
     "auth": {
@@ -189,7 +206,7 @@
             "port": 587,
             "user": "b1c7e8001@smtp-brevo.com",
             "pass": "xsmtpsib-221553466ca08c7d6dc91ba93853e46f487fdb221a6678d1cacd905aedc98d31-M7HEJ2qvkbQrmN0Z",
-            "from": "\"LMS Support\" <b1c7e8001@smtp-brevo.com>"
+            "from": "\"LMS Support\" <finservdeveloper@gmail.com>"
         }
     }
 }

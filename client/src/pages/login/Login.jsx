@@ -185,8 +185,6 @@ export default function Login() {
                     type="button"
                     onClick={() => {
                       setIsForgotPassword(true);
-                      setForgotError("");
-                      setForgotSuccess("");
                     }}
                     className="text-xs text-blue-400 hover:text-blue-300 font-semibold transition-colors"
                   >
