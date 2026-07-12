@@ -19,6 +19,8 @@ function toISTMidnightUTC(d: Date) {
 
 @Injectable()
 export class AccountsService {
+    private static activeImports = new Set<string>();
+
     constructor(private readonly prisma: PrismaService) {}
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
@@ -822,177 +824,189 @@ export class AccountsService {
     }
 
     async importAccounts(clientId: number, lineNumber: number, accounts: any[], superAdminId: number) {
-        const client = await this.prisma.client.findUnique({
-            where: { id: clientId }
-        });
-        if (!client) {
-            throw new NotFoundException('Client organization not found.');
+        const importKey = `${clientId}_${lineNumber}`;
+        if (AccountsService.activeImports.has(importKey)) {
+            throw new BadRequestException('An import process is already running for this line. Please wait.');
         }
+        AccountsService.activeImports.add(importKey);
 
-        const line = await this.prisma.line.findFirst({
-            where: { clientId, lineNumber }
-        });
-        if (!line) {
-            throw new NotFoundException(`Line ${lineNumber} not found for this client.`);
-        }
-
-        const prefix = client.uniqueCode.toUpperCase();
-
-        // Find current sequence for customer code
-        const lastCustomer = await this.prisma.customer.findFirst({
-            where: {
-                clientId,
-                customerCode: { startsWith: prefix }
-            },
-            orderBy: {
-                customerCode: 'desc'
+        try {
+            const client = await this.prisma.client.findUnique({
+                where: { id: clientId }
+            });
+            if (!client) {
+                throw new NotFoundException('Client organization not found.');
             }
-        });
 
-        let lastCustomerSeq = 0;
-        if (lastCustomer) {
-            const numericPart = lastCustomer.customerCode.slice(prefix.length);
-            const parsed = Number.parseInt(numericPart, 10);
-            if (!isNaN(parsed)) {
-                lastCustomerSeq = parsed;
+            const line = await this.prisma.line.findFirst({
+                where: { clientId, lineNumber }
+            });
+            if (!line) {
+                throw new NotFoundException(`Line ${lineNumber} not found for this client.`);
             }
-        }
 
-        // Fetch all existing customers for this client to check by name in memory
-        const existingCustomers = await this.prisma.customer.findMany({
-            where: { clientId }
-        });
-        const customerMap = new Map<string, typeof existingCustomers[0]>();
-        for (const cust of existingCustomers) {
-            customerMap.set(cust.name.toLowerCase().trim(), cust);
-        }
+            const prefix = client.uniqueCode.toUpperCase();
 
-        // Fetch all active loan accounts on this line to check duplicate in memory
-        const existingActiveAccounts = await this.prisma.loanAccount.findMany({
-            where: { clientId, lineNumber, status: 'ACTIVE' }
-        });
-        const activeAccountNos = new Set(existingActiveAccounts.map(la => la.accountNo));
-
-        // Determine starting collection order
-        const maxAcc = await this.prisma.loanAccount.findFirst({
-            where: { clientId, lineNumber, status: 'ACTIVE' },
-            orderBy: { collectionOrder: 'desc' }
-        });
-        let currentMaxOrder = maxAcc ? maxAcc.collectionOrder : -1;
-
-        const results = [];
-        const seenAccountNosInFile = new Set<number>();
-
-        for (const acc of accounts) {
-            const rowNum = acc.rowNum || '?';
-            try {
-                const rawAccountNo = acc.accountNo;
-                const name = acc.name?.trim();
-                const openDateStr = acc.openDate?.trim();
-                const rawLoanAmount = acc.loanAmount;
-                const rawInterestAmount = acc.interestAmount;
-                const rawPaidAmount = acc.paidAmount ?? acc.balanceAmount; // Fallback to balanceAmount
-
-                // Check if row is completely empty
-                if (
-                    !rawAccountNo &&
-                    !name &&
-                    !openDateStr &&
-                    !rawLoanAmount &&
-                    !rawInterestAmount &&
-                    !rawPaidAmount
-                ) {
-                    continue; // Skip silently
+            // Find current sequence for customer code
+            const lastCustomer = await this.prisma.customer.findFirst({
+                where: {
+                    clientId,
+                    customerCode: { startsWith: prefix }
+                },
+                orderBy: {
+                    customerCode: 'desc'
                 }
+            });
 
-                if (!name) {
-                    throw new Error('Customer Name is required.');
+            let lastCustomerSeq = 0;
+            if (lastCustomer) {
+                const numericPart = lastCustomer.customerCode.slice(prefix.length);
+                const parsed = Number.parseInt(numericPart, 10);
+                if (!isNaN(parsed)) {
+                    lastCustomerSeq = parsed;
                 }
-                if (!openDateStr) {
-                    throw new Error('Open Date is required.');
-                }
-                if (
-                    rawLoanAmount === undefined ||
-                    rawLoanAmount === null ||
-                    rawLoanAmount === '' ||
-                    isNaN(Number.parseFloat(rawLoanAmount)) ||
-                    Number.parseFloat(rawLoanAmount) < 0
-                ) {
-                    throw new Error('Invalid or missing Loan Amount.');
-                }
-                if (
-                    rawInterestAmount === undefined ||
-                    rawInterestAmount === null ||
-                    rawInterestAmount === '' ||
-                    isNaN(Number.parseFloat(rawInterestAmount)) ||
-                    Number.parseFloat(rawInterestAmount) < 0
-                ) {
-                    throw new Error('Invalid or missing Interest Amount.');
-                }
-                if (
-                    rawPaidAmount === undefined ||
-                    rawPaidAmount === null ||
-                    rawPaidAmount === '' ||
-                    isNaN(Number.parseFloat(rawPaidAmount)) ||
-                    Number.parseFloat(rawPaidAmount) < 0
-                ) {
-                    throw new Error('Invalid or missing Paid Amount.');
-                }
+            }
 
-                const loanAmount = Number.parseFloat(rawLoanAmount);
-                const interestAmount = Number.parseFloat(rawInterestAmount);
-                const paidAmount = Number.parseFloat(rawPaidAmount);
+            // Fetch all existing customers for this client to check by name in memory
+            const existingCustomers = await this.prisma.customer.findMany({
+                where: { clientId }
+            });
+            const customerMap = new Map<string, typeof existingCustomers[0]>();
+            for (const cust of existingCustomers) {
+                customerMap.set(cust.name.toLowerCase().trim(), cust);
+            }
 
-                const accountNo = Number.parseInt(rawAccountNo, 10);
-                if (isNaN(accountNo) || accountNo < 1 || accountNo > 999) {
-                    throw new Error('Account Number must be a number between 1 and 999.');
-                }
+            // Fetch all active loan accounts on this line to check duplicate in memory
+            const existingActiveAccounts = await this.prisma.loanAccount.findMany({
+                where: { clientId, lineNumber, status: 'ACTIVE' }
+            });
+            const activeAccountNos = new Set(existingActiveAccounts.map(la => la.accountNo));
 
-                if (seenAccountNosInFile.has(accountNo)) {
-                    throw new Error(`Account Number ${accountNo} is duplicated within the uploaded file.`);
-                }
-                seenAccountNosInFile.add(accountNo);
+            // Determine starting collection order
+            const maxAcc = await this.prisma.loanAccount.findFirst({
+                where: { clientId, lineNumber, status: 'ACTIVE' },
+                orderBy: { collectionOrder: 'desc' }
+            });
+            let currentMaxOrder = maxAcc ? maxAcc.collectionOrder : -1;
 
-                // Parse open date
-                let parsedOpenDate: Date;
-                const parts = openDateStr.split('-');
-                if (parts.length === 3) {
-                    const day = Number.parseInt(parts[0], 10);
-                    const month = Number.parseInt(parts[1], 10) - 1;
-                    const year = Number.parseInt(parts[2], 10);
-                    parsedOpenDate = new Date(Date.UTC(year, month, day));
-                } else {
-                    const temp = new Date(openDateStr);
-                    if (isNaN(temp.getTime())) {
-                        throw new Error('Invalid open date format (expected DD-MM-YYYY or YYYY-MM-DD).');
+            const results: any[] = [];
+            const seenAccountNosInFile = new Set<number>();
+
+            // Phase 1: Pre-validation and customer creation preparation
+            const newCustomersData: any[] = [];
+            const customersToCreateSet = new Set<string>();
+
+            const validatedRows: any[] = [];
+
+            for (const acc of accounts) {
+                const rowNum = acc.rowNum || '?';
+                try {
+                    const rawAccountNo = acc.accountNo;
+                    const name = acc.name?.trim();
+                    const openDateStr = acc.openDate?.trim();
+                    const rawLoanAmount = acc.loanAmount;
+                    const rawInterestAmount = acc.interestAmount;
+                    const rawPaidAmount = acc.paidAmount ?? acc.balanceAmount; // Fallback to balanceAmount
+
+                    // Check if row is completely empty
+                    if (
+                        !rawAccountNo &&
+                        !name &&
+                        !openDateStr &&
+                        !rawLoanAmount &&
+                        !rawInterestAmount &&
+                        !rawPaidAmount
+                    ) {
+                        continue; // Skip silently
                     }
-                    parsedOpenDate = new Date(Date.UTC(temp.getFullYear(), temp.getMonth(), temp.getDate()));
-                }
 
-                if (isNaN(parsedOpenDate.getTime())) {
-                    throw new Error('Invalid open date.');
-                }
+                    if (!name) {
+                        throw new Error('Customer Name is required.');
+                    }
+                    if (!openDateStr) {
+                        throw new Error('Open Date is required.');
+                    }
+                    if (
+                        rawLoanAmount === undefined ||
+                        rawLoanAmount === null ||
+                        rawLoanAmount === '' ||
+                        isNaN(Number.parseFloat(rawLoanAmount)) ||
+                        Number.parseFloat(rawLoanAmount) < 0
+                    ) {
+                        throw new Error('Invalid or missing Loan Amount.');
+                    }
+                    if (
+                        rawInterestAmount === undefined ||
+                        rawInterestAmount === null ||
+                        rawInterestAmount === '' ||
+                        isNaN(Number.parseFloat(rawInterestAmount)) ||
+                        Number.parseFloat(rawInterestAmount) < 0
+                    ) {
+                        throw new Error('Invalid or missing Interest Amount.');
+                    }
+                    if (
+                        rawPaidAmount === undefined ||
+                        rawPaidAmount === null ||
+                        rawPaidAmount === '' ||
+                        isNaN(Number.parseFloat(rawPaidAmount)) ||
+                        Number.parseFloat(rawPaidAmount) < 0
+                    ) {
+                        throw new Error('Invalid or missing Paid Amount.');
+                    }
 
-                const todayISTMidnight = toISTMidnightUTC(new Date());
-                if (parsedOpenDate > todayISTMidnight) {
-                    throw new Error('Open Date cannot be in the future.');
-                }
+                    const loanAmount = Number.parseFloat(rawLoanAmount);
+                    const interestAmount = Number.parseFloat(rawInterestAmount);
+                    const paidAmount = Number.parseFloat(rawPaidAmount);
 
-                // Check duplicate account number in memory
-                if (activeAccountNos.has(accountNo)) {
-                    throw new Error(`Account Number ${accountNo} is already active on this line.`);
-                }
+                    const accountNo = Number.parseInt(rawAccountNo, 10);
+                    if (isNaN(accountNo) || accountNo < 1 || accountNo > 999) {
+                        throw new Error('Account Number must be a number between 1 and 999.');
+                    }
 
-                // Check if Customer exists by Name in memory
-                const normalizedName = name.toLowerCase().trim();
-                let customer = customerMap.get(normalizedName);
+                    if (seenAccountNosInFile.has(accountNo)) {
+                        throw new Error(`Account Number ${accountNo} is duplicated within the uploaded file.`);
+                    }
+                    seenAccountNosInFile.add(accountNo);
 
-                if (!customer) {
-                    // Create customer
-                    lastCustomerSeq += 1;
-                    const customerCode = `${prefix}${String(lastCustomerSeq).padStart(4, '0')}`;
-                    customer = await this.prisma.customer.create({
-                        data: {
+                    // Parse open date
+                    let parsedOpenDate: Date;
+                    const parts = openDateStr.split('-');
+                    if (parts.length === 3) {
+                        const day = Number.parseInt(parts[0], 10);
+                        const month = Number.parseInt(parts[1], 10) - 1;
+                        const year = Number.parseInt(parts[2], 10);
+                        parsedOpenDate = new Date(Date.UTC(year, month, day));
+                    } else {
+                        const temp = new Date(openDateStr);
+                        if (isNaN(temp.getTime())) {
+                            throw new Error('Invalid open date format (expected DD-MM-YYYY or YYYY-MM-DD).');
+                        }
+                        parsedOpenDate = new Date(Date.UTC(temp.getFullYear(), temp.getMonth(), temp.getDate()));
+                    }
+
+                    if (isNaN(parsedOpenDate.getTime())) {
+                        throw new Error('Invalid open date.');
+                    }
+
+                    const todayISTMidnight = toISTMidnightUTC(new Date());
+                    if (parsedOpenDate > todayISTMidnight) {
+                        throw new Error('Open Date cannot be in the future.');
+                    }
+
+                    // Check duplicate account number in memory
+                    if (activeAccountNos.has(accountNo)) {
+                        throw new Error(`Account Number ${accountNo} is already active on this line.`);
+                    }
+
+                    const normalizedName = name.toLowerCase().trim();
+                    let customer = customerMap.get(normalizedName);
+
+                    if (!customer && !customersToCreateSet.has(normalizedName)) {
+                        // Generate code for new customer
+                        lastCustomerSeq += 1;
+                        const customerCode = `${prefix}${String(lastCustomerSeq).padStart(4, '0')}`;
+                        
+                        newCustomersData.push({
                             customerCode,
                             clientId,
                             name,
@@ -1000,87 +1014,166 @@ export class AccountsService {
                             creditLimit: (loanAmount + interestAmount) * 2,
                             createdBy: superAdminId,
                             updatedBy: superAdminId
-                        }
-                    });
-                    customerMap.set(normalizedName, customer);
-                }
+                        });
+                        customersToCreateSet.add(normalizedName);
+                    }
 
-                // Calculate balanceAmount
-                const totalLoanAmount = loanAmount + interestAmount;
-                const balanceAmount = Math.max(0, totalLoanAmount - paidAmount);
-
-                currentMaxOrder += 1;
-
-                // Create LoanAccount
-                const newAccount = await this.prisma.loanAccount.create({
-                    data: {
-                        clientId,
-                        customerCode: customer.customerCode,
-                        accountType: 'NEW',
-                        lineNumber,
-                        openDate: parsedOpenDate,
+                    validatedRows.push({
+                        rowNum,
                         accountNo,
+                        name,
+                        parsedOpenDate,
                         loanAmount,
                         interestAmount,
-                        processingAmount: 0,
-                        noOfDue: line.lineType === 'Weekly' ? 10 : 100,
-                        dueAmount: (loanAmount + interestAmount) / (line.lineType === 'Weekly' ? 10 : 100),
-                        overDueDays: 100,
-                        collectionOrder: currentMaxOrder,
-                        status: 'ACTIVE',
                         paidAmount,
-                        balanceAmount,
-                        loanType: line.lineType,
-                        weeklyDay: line.weeklyDay || null,
-                        createdBy: superAdminId,
-                        updatedBy: superAdminId
-                    }
-                });
+                        normalizedName
+                    });
 
-                // If paidAmount > 0, create a Collection entry
-                if (paidAmount > 0) {
-                    await this.prisma.collection.create({
-                        data: {
-                            clientId,
-                            loanAccountId: newAccount.id,
-                            collectionDate: parsedOpenDate,
-                            collectionAmount: paidAmount,
-                            collectedAmount: paidAmount,
-                            balanceAmount: balanceAmount,
-                            paymentMode: 'CASH',
-                            createdBy: superAdminId,
-                            updatedBy: superAdminId
-                        }
+                } catch (err: any) {
+                    results.push({
+                        rowNum,
+                        accountNo: acc.accountNo || 'N/A',
+                        customerName: acc.name || 'N/A',
+                        status: 'ERROR',
+                        message: err.message || 'Unknown error'
                     });
                 }
-
-                results.push({
-                    rowNum,
-                    accountNo,
-                    customerName: name,
-                    customerCode: customer.customerCode,
-                    status: 'SUCCESS',
-                    message: 'Imported successfully'
-                });
-            } catch (err: any) {
-                results.push({
-                    rowNum,
-                    accountNo: acc.accountNo || 'N/A',
-                    customerName: acc.name || 'N/A',
-                    status: 'ERROR',
-                    message: err.message || 'Unknown error'
-                });
             }
+
+            // Phase 2: Create new customers in bulk
+            if (newCustomersData.length > 0) {
+                await this.prisma.customer.createMany({
+                    data: newCustomersData
+                });
+                
+                // Add the newly created customers to existing customerMap so they can be retrieved
+                for (const newCust of newCustomersData) {
+                    customerMap.set(newCust.name.toLowerCase().trim(), newCust);
+                }
+            }
+
+            // Phase 3: Prepare loan accounts and collections data
+            const newLoanAccountsData: any[] = [];
+            const accountsWithPayments: any[] = [];
+
+            for (const row of validatedRows) {
+                const customer = customerMap.get(row.normalizedName);
+                if (!customer) continue; // Should not happen since we created missing ones
+
+                const totalLoanAmount = row.loanAmount + row.interestAmount;
+                const balanceAmount = Math.max(0, totalLoanAmount - row.paidAmount);
+                
+                currentMaxOrder += 1;
+
+                newLoanAccountsData.push({
+                    clientId,
+                    customerCode: customer.customerCode,
+                    accountType: 'NEW',
+                    lineNumber,
+                    openDate: row.parsedOpenDate,
+                    accountNo: row.accountNo,
+                    loanAmount: row.loanAmount,
+                    interestAmount: row.interestAmount,
+                    processingAmount: 0,
+                    noOfDue: line.lineType === 'Weekly' ? 10 : 100,
+                    dueAmount: (row.loanAmount + row.interestAmount) / (line.lineType === 'Weekly' ? 10 : 100),
+                    overDueDays: 100,
+                    collectionOrder: currentMaxOrder,
+                    status: 'ACTIVE',
+                    paidAmount: row.paidAmount,
+                    balanceAmount,
+                    loanType: line.lineType,
+                    weeklyDay: line.weeklyDay || null,
+                    createdBy: superAdminId,
+                    updatedBy: superAdminId
+                });
+
+                if (row.paidAmount > 0) {
+                    accountsWithPayments.push({
+                        accountNo: row.accountNo,
+                        paidAmount: row.paidAmount,
+                        balanceAmount,
+                        openDate: row.parsedOpenDate
+                    });
+                }
+            }
+
+            // Phase 4: Create loan accounts in bulk
+            if (newLoanAccountsData.length > 0) {
+                await this.prisma.loanAccount.createMany({
+                    data: newLoanAccountsData
+                });
+
+                // Phase 5: Map newly created loan account IDs for collections
+                if (accountsWithPayments.length > 0) {
+                    const createdAccounts = await this.prisma.loanAccount.findMany({
+                        where: {
+                            clientId,
+                            lineNumber,
+                            accountNo: { in: accountsWithPayments.map(ap => ap.accountNo) },
+                            status: 'ACTIVE'
+                        },
+                        select: {
+                            id: true,
+                            accountNo: true
+                        }
+                    });
+
+                    const accountIdMap = new Map<number, number>();
+                    for (const la of createdAccounts) {
+                        accountIdMap.set(la.accountNo, la.id);
+                    }
+
+                    const newCollectionsData: any[] = [];
+                    for (const pay of accountsWithPayments) {
+                        const loanAccountId = accountIdMap.get(pay.accountNo);
+                        if (loanAccountId) {
+                            newCollectionsData.push({
+                                clientId,
+                                loanAccountId,
+                                collectionDate: pay.openDate,
+                                collectionAmount: pay.paidAmount,
+                                collectedAmount: pay.paidAmount,
+                                balanceAmount: pay.balanceAmount,
+                                paymentMode: 'CASH',
+                                createdBy: superAdminId,
+                                updatedBy: superAdminId
+                            });
+                        }
+                    }
+
+                    if (newCollectionsData.length > 0) {
+                        await this.prisma.collection.createMany({
+                            data: newCollectionsData
+                        });
+                    }
+                }
+
+                // Add success results
+                for (const row of validatedRows) {
+                    const customer = customerMap.get(row.normalizedName);
+                    results.push({
+                        rowNum: row.rowNum,
+                        accountNo: row.accountNo,
+                        customerName: row.name,
+                        customerCode: customer ? customer.customerCode : 'N/A',
+                        status: 'SUCCESS',
+                        message: 'Imported successfully'
+                    });
+                }
+            }
+
+            const importedCount = results.filter(r => r.status === 'SUCCESS').length;
+            const failedCount = results.filter(r => r.status === 'ERROR').length;
+
+            return {
+                message: `Import process finished: ${importedCount} succeeded, ${failedCount} failed.`,
+                importedCount,
+                failedCount,
+                results
+            };
+        } finally {
+            AccountsService.activeImports.delete(importKey);
         }
-
-        const importedCount = results.filter(r => r.status === 'SUCCESS').length;
-        const failedCount = results.filter(r => r.status === 'ERROR').length;
-
-        return {
-            message: `Import process finished: ${importedCount} succeeded, ${failedCount} failed.`,
-            importedCount,
-            failedCount,
-            results
-        };
     }
 }
