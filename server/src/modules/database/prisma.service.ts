@@ -133,11 +133,13 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
         options?: {
             maxWait?: number;
             timeout?: number;
+            isolationLevel?: Prisma.TransactionIsolationLevel;
         }
     ): Promise<T> {
         return this.$transaction(fn, {
             maxWait: options?.maxWait || 5000, // 5 seconds default wait time
-            timeout: options?.timeout || sql.performance.queryTimeout // Use configured query timeout
+            timeout: options?.timeout || sql.performance.queryTimeout, // Use configured query timeout
+            isolationLevel: options?.isolationLevel
         });
     }
 

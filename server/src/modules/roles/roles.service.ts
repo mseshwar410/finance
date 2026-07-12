@@ -107,7 +107,7 @@ export class RoleService {
     async updateRole(dto: UpdateRoleDto) {
         const { roleId: id, name, description, permissions: permissionNames } = dto;
 
-        return this.prisma.$transaction(async tx => {
+        return this.prisma.executeTransaction(async tx => {
             // Fetch role and ensure it's custom
             const existingRole = await tx.role.findUnique({ where: { id } });
 
@@ -164,7 +164,7 @@ export class RoleService {
     }
 
     async deleteRole({ roleId }: DeleteRolesDto) {
-        return this.prisma.$transaction(async tx => {
+        return this.prisma.executeTransaction(async tx => {
             // Fetch the role to validate
             const role = await tx.role.findUnique({
                 where: { id: roleId },

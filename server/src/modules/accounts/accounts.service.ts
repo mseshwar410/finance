@@ -492,7 +492,7 @@ export class AccountsService {
         }
 
         // 5. Use transaction to process renewal and creation
-        return this.prisma.$transaction(
+        return this.prisma.executeTransaction(
             async tx => {
                 // Check for duplicate active loan accounts
                 const existingActive = await tx.loanAccount.findFirst({
@@ -784,7 +784,7 @@ export class AccountsService {
             updateData.balanceAmount = totalLoan - existingAccount.paidAmount;
         }
 
-        return this.prisma.$transaction(
+        return this.prisma.executeTransaction(
             async tx => {
                 const updatedAccount = await tx.loanAccount.update({
                     where: { id: accountId },
@@ -822,7 +822,7 @@ export class AccountsService {
     }
 
     async importAccounts(clientId: number, lineNumber: number, accounts: any[], superAdminId: number) {
-        return this.prisma.$transaction(async tx => {
+        return this.prisma.executeTransaction(async tx => {
             const client = await tx.client.findUnique({
                 where: { id: clientId }
             });

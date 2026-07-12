@@ -26,7 +26,7 @@ export class AddNewAddressService {
             throw new BadRequestException('Client ID is required');
         }
 
-        return this.prisma.$transaction(async tx => {
+        return this.prisma.executeTransaction(async tx => {
             let customId: string;
             const client = await tx.client.findUnique({
                 where: { id: clientId }
@@ -152,7 +152,7 @@ export class AddNewAddressService {
             }
         }
 
-        return this.prisma.$transaction(async tx => {
+        return this.prisma.executeTransaction(async tx => {
             const updatedCustomer = await tx.customer.update({
                 where: { id: customer.id },
                 data: {

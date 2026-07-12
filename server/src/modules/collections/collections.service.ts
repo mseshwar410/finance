@@ -67,7 +67,7 @@ export class CollectionsService {
             throw new BadRequestException('Loan account not found');
         }
 
-        const collection = await this.prisma.$transaction(
+        const collection = await this.prisma.executeTransaction(
             async tx => {
                 // Check if there is already an entry for this date
                 const existing = await tx.collection.findUnique({
