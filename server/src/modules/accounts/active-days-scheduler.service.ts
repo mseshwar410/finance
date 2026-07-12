@@ -8,9 +8,15 @@ export class ActiveDaysSchedulerService implements OnApplicationBootstrap {
 
     constructor(private readonly prisma: PrismaService) {}
 
-    async onApplicationBootstrap() {
-        this.logger.log('Application started. Running active days update...');
-        await this.updateActiveDays();
+    onApplicationBootstrap() {
+        this.logger.log('Application started. Running active days update in background...');
+        setImmediate(async () => {
+            try {
+                await this.updateActiveDays();
+            } catch (err: any) {
+                this.logger.error(`Background active days update failed: ${err.message}`);
+            }
+        });
     }
 
     // Run every day at 18:35 UTC (which is 00:05 IST)
