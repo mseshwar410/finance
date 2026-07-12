@@ -1,8 +1,10 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { appConfig } from '~/configs';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../database/prisma.service';
+import { VerifyResetPasswordDto } from './dto/verify-reset-password.dto';
 
 export interface AuthTokens {
     accessToken: string;
@@ -11,10 +13,13 @@ export interface AuthTokens {
 
 @Injectable()
 export class AuthService {
+    private readonly logger = new Logger(AuthService.name);
+
     constructor(
         @Inject(appConfig.auth.basicJWT.name) private readonly jwtService: JwtService,
-        private readonly prisma: PrismaService
-    ) {}
+        private readonly prisma: PrismaService,
+        private readonly mailService: MailService
+    ) { }
 
     async login(identifier: string, password: string): Promise<AuthTokens> {
         // Find super admin by email or phone
@@ -342,21 +347,164 @@ export class AuthService {
             createdAt: user.createdAt,
             client: client
                 ? {
-                      id: client.id,
-                      name: client.name,
-                      uniqueCode: client.uniqueCode,
-                      status: client.status
-                  }
+                    id: client.id,
+                    name: client.name,
+                    uniqueCode: client.uniqueCode,
+                    status: client.status
+                }
                 : null,
             subscription: subscription
                 ? {
-                      planName: subscription.planName,
-                      amount: subscription.amount,
-                      startDate: subscription.startDate,
-                      endDate: subscription.endDate,
-                      status: subscription.status
-                  }
+                    planName: subscription.planName,
+                    amount: subscription.amount,
+                    startDate: subscription.startDate,
+                    endDate: subscription.endDate,
+                    status: subscription.status
+                }
                 : null
         };
+    }
+
+    async sendOtp(email: string): Promise<{ message: string }> {
+        const user = await this.prisma.superAdmin.findUnique({
+            where: { email }
+        });
+
+        if (!user) {
+            throw new BadRequestException('Email not registered.');
+        }
+
+        // Rate limit: 1 request every 60 seconds
+        if (user.otpRequestedAt) {
+            const timePassed = Date.now() - new Date(user.otpRequestedAt).getTime();
+            if (timePassed < 60000) {
+                const waitSeconds = Math.ceil((60000 - timePassed) / 1000);
+                throw new BadRequestException(`Please wait ${waitSeconds} seconds before requesting a new OTP.`);
+            }
+        }
+
+        // Generate a random 6-digit numeric OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+        // Hash the OTP
+        const otpHash = await bcrypt.hash(otp, 10);
+        const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes validity
+
+        // Save OTP info to the database first (invalidating previous OTP)
+        await this.prisma.superAdmin.update({
+            where: { id: user.id },
+            data: {
+                otpHash,
+                otpExpiresAt,
+                otpAttempts: 0,
+                otpRequestedAt: new Date()
+            }
+        });
+
+        // Send OTP email
+        const mailSent = await this.mailService.sendOtp(user.email, otp);
+        if (!mailSent) {
+            // If email fails, clear the OTP to prevent inconsistent state, and throw error
+            await this.prisma.superAdmin.update({
+                where: { id: user.id },
+                data: {
+                    otpHash: null,
+                    otpExpiresAt: null,
+                    otpAttempts: 0,
+                    otpRequestedAt: null
+                }
+            });
+            throw new BadRequestException('Failed to send OTP email. Please try again later.');
+        }
+
+        return { message: 'OTP sent successfully.' };
+    }
+
+    async verifyAndResetPassword(dto: VerifyResetPasswordDto): Promise<{ message: string }> {
+        const { email, otp, password } = dto;
+
+        const user = await this.prisma.superAdmin.findUnique({
+            where: { email }
+        });
+
+        if (!user || !user.otpHash || !user.otpExpiresAt) {
+            throw new BadRequestException('Invalid request or OTP expired.');
+        }
+
+        // Check expiration
+        if (new Date() > new Date(user.otpExpiresAt)) {
+            // Invalidate the expired OTP
+            await this.prisma.superAdmin.update({
+                where: { id: user.id },
+                data: {
+                    otpHash: null,
+                    otpExpiresAt: null,
+                    otpAttempts: 0,
+                    otpRequestedAt: null
+                }
+            });
+            throw new BadRequestException('OTP has expired. Please request a new one.');
+        }
+
+        // Check attempts limit (max 5 incorrect attempts)
+        if (user.otpAttempts >= 5) {
+            // Invalidate OTP completely
+            await this.prisma.superAdmin.update({
+                where: { id: user.id },
+                data: {
+                    otpHash: null,
+                    otpExpiresAt: null,
+                    otpAttempts: 0,
+                    otpRequestedAt: null
+                }
+            });
+            throw new BadRequestException('Too many incorrect OTP attempts. Please request a new OTP.');
+        }
+
+        // Verify OTP hash
+        const isOtpMatch = await bcrypt.compare(otp, user.otpHash);
+
+        if (!isOtpMatch) {
+            // Increment attempts
+            await this.prisma.superAdmin.update({
+                where: { id: user.id },
+                data: {
+                    otpAttempts: { increment: 1 }
+                }
+            });
+
+            const remainingAttempts = 5 - (user.otpAttempts + 1);
+            if (remainingAttempts <= 0) {
+                // Invalidate OTP completely if max attempts reached
+                await this.prisma.superAdmin.update({
+                    where: { id: user.id },
+                    data: {
+                        otpHash: null,
+                        otpExpiresAt: null,
+                        otpAttempts: 0,
+                        otpRequestedAt: null
+                    }
+                });
+                throw new BadRequestException('Too many incorrect OTP attempts. Please request a new OTP.');
+            }
+
+            throw new BadRequestException(`Invalid OTP. You have ${remainingAttempts} attempts remaining.`);
+        }
+
+        // Success: hash the new password and update user record
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        await this.prisma.superAdmin.update({
+            where: { id: user.id },
+            data: {
+                password: hashedPassword,
+                otpHash: null,
+                otpExpiresAt: null,
+                otpAttempts: 0,
+                otpRequestedAt: null
+            }
+        });
+
+        return { message: 'Password changed successfully.' };
     }
 }

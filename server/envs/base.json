@@ -178,5 +178,15 @@
     "login": {
         "phone": "9876543210",
         "password": "password123"
+    },
+    "mail": {
+        "apiKey": "",
+        "smtp": {
+            "host": "",
+            "port": 587,
+            "user": "",
+            "pass": "",
+            "from": ""
+        }
     }
 }

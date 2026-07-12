@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post, Request, Res, UseGuards } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
-import { RequestX } from '~/common';
+import { RequestX, Sanitize } from '~/common';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { SendOtpDto } from './dto/send-otp.dto';
+import { VerifyResetPasswordDto } from './dto/verify-reset-password.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -90,5 +92,26 @@ export class AuthController {
     async getProfile(@Request() req: RequestX) {
         const user = req.user as any;
         return this.authService.getProfile(user.sub || user.id);
+    }
+
+    @HttpCode(200)
+    @Sanitize(SendOtpDto)
+    @Post('forgot-password')
+    async forgotPassword(@Body() body: SendOtpDto) {
+        return this.authService.sendOtp(body.email);
+    }
+
+    @HttpCode(200)
+    @Sanitize(SendOtpDto)
+    @Post('send-otp')
+    async sendOtp(@Body() body: SendOtpDto) {
+        return this.authService.sendOtp(body.email);
+    }
+
+    @HttpCode(200)
+    @Sanitize(VerifyResetPasswordDto)
+    @Post('verify-reset-password')
+    async verifyResetPassword(@Body() body: VerifyResetPasswordDto) {
+        return this.authService.verifyAndResetPassword(body);
     }
 }

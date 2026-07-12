@@ -94,6 +94,20 @@ export const apiSlice = createApi({
         body: credentials,
       }),
     }),
+    sendOtp: builder.mutation({
+      query: (body) => ({
+        url: '/auth/send-otp',
+        method: 'POST',
+        body,
+      }),
+    }),
+    verifyResetPassword: builder.mutation({
+      query: (body) => ({
+        url: '/auth/verify-reset-password',
+        method: 'POST',
+        body,
+      }),
+    }),
     registerUser: builder.mutation({
       query: (userData) => ({
         url: '/auth/register',
@@ -599,5 +613,7 @@ export const {
   useLazyGetChitEntriesQuery,
   useGetThittamReportQuery,
   useLazyGetThittamReportQuery,
+  useSendOtpMutation,
+  useVerifyResetPasswordMutation,
 } = apiSlice;
 

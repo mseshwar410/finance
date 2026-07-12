@@ -181,5 +181,15 @@
     "views": {
         "engine": "handlebars",
         "templatesDir": "src/views"
+    },
+    "mail": {
+        "apiKey": "",
+        "smtp": {
+            "host": "smtp-relay.brevo.com",
+            "port": 587,
+            "user": "b1c7e8001@smtp-brevo.com",
+            "pass": "xsmtpsib-221553466ca08c7d6dc91ba93853e46f487fdb221a6678d1cacd905aedc98d31-M7HEJ2qvkbQrmN0Z",
+            "from": "\"LMS Support\" <b1c7e8001@smtp-brevo.com>"
+        }
     }
 }

@@ -215,6 +215,17 @@ const LoginSchema = z.object({
     password: z.string().min(6, 'Password must be at least 6 characters')
 });
 
+const mailConfigSchema = z.object({
+    apiKey: z.string().optional(),
+    smtp: z.object({
+        host: z.string(),
+        port: z.number(),
+        user: z.string(),
+        pass: z.string(),
+        from: z.string()
+    })
+});
+
 // ----------------------------------------------------------------------------------------------------------
 
 export const AppConfigRule = z.object({
@@ -229,7 +240,8 @@ export const AppConfigRule = z.object({
     interceptors: interceptorSchema,
     views: viewEngineSchema,
     database: databaseRule,
-    login: LoginSchema
+    login: LoginSchema,
+    mail: mailConfigSchema
 });
 
 // ------------------------------------------------------------------------------------------------------------------
