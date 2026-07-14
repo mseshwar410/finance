@@ -420,7 +420,7 @@
   "saving-collection": "Saving Collection...",
   "collection-saved-success": "Collection saved successfully!",
   "collection-save-failed": "Failed to save collection.",
-  "queued-offline-msg": "Offline: Collection added to queue.",
+  "queued-offline-msg": "Collection added to queue.",
   "syncing-queued-collections": "Syncing queued collections...",
   "all-queued-synced": "All queued collections synced successfully!",
   "some-sync-failed": "Some collections failed to sync.",

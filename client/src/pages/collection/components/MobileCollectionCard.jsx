@@ -620,6 +620,7 @@ export default function MobileCollectionCard({
                     onClick={() => {
                       handleSelectAccount(acc);
                       setNearbyCustomers([]);
+                      toast.success(t('nearest-customer-loaded', { name: acc.customerName, distance: Math.round(acc.distance) }));
                     }}
                     className="flex items-center justify-between px-3 py-2 text-xs font-semibold cursor-pointer transition-colors text-slate-700 hover:bg-slate-50"
                   >
@@ -652,7 +653,7 @@ export default function MobileCollectionCard({
               <MapPin size={15} />
             )}
           </button>
-          <button
+          {/* <button
             type="submit"
             disabled={isSearching || !lineNo}
             className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs transition-all shadow-sm shadow-violet-600/20 disabled:opacity-50 cursor-pointer"
@@ -662,7 +663,7 @@ export default function MobileCollectionCard({
             ) : (
               <Search size={14} />
             )}
-          </button>
+          </button> */}
         </form>
         {errors.accountNo && (
           <p className="text-xs text-red-500 font-semibold pl-9">{errors.accountNo}</p>
@@ -822,10 +823,18 @@ export default function MobileCollectionCard({
                     onClick={handleUpdateCustomerGps}
                     disabled={isUpdatingGps}
                     title={t('search-nearby-cust') || "Pin current GPS coordinates to this customer's address"}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 hover:bg-violet-100 text-violet-600 border border-violet-100 text-[8px] font-bold cursor-pointer transition-colors disabled:opacity-50"
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[8px] font-bold cursor-pointer transition-colors disabled:opacity-50 ${extractGpsCoords(accountDetails?.address)
+                      ? 'bg-violet-50 hover:bg-violet-100 text-violet-600 border-violet-200'
+                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border-emerald-200'
+                      }`}
                   >
-                    <MapPin size={8} className="animate-pulse" />
-                    {isUpdatingGps ? t('saving') || 'Saving...' : extractGpsCoords(accountDetails?.address) ? t('gps-fetch-coords') || 'Update GPS' : t('gps-fetch-coords') || 'Add GPS'}
+                    <MapPin size={8} className={extractGpsCoords(accountDetails?.address) ? 'animate-pulse' : ''} />
+                    {isUpdatingGps
+                      ? t('saving') || 'Saving...'
+                      : extractGpsCoords(accountDetails?.address)
+                        ? t('Update Gps') || 'Update GPS'
+                        : t('Add Gps') || 'Add GPS'
+                    }
                   </button>
                 </div>
                 <div className="text-xs font-semibold text-slate-600 leading-normal max-h-[60px] overflow-y-auto pr-1 scrollbar-thin mt-0.5">
