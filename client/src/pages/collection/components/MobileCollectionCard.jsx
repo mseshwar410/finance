@@ -581,11 +581,11 @@ export default function MobileCollectionCard({
                       </span>
                       <span className="truncate text-slate-800">{acc.customerName}</span>
                     </div>
-                    {acc.weeklyDay && (
+                    {/* {acc.weeklyDay && (
                       <span className="text-[10px] text-slate-400 capitalize flex-shrink-0 ml-2">
                         {acc.weeklyDay}
                       </span>
-                    )}
+                    )} */}
                   </div>
                 ))}
               </div>
@@ -713,7 +713,7 @@ export default function MobileCollectionCard({
                     </span>
                   )}
                 </div>
-                <p className="text-sm font-bold text-white/90 leading-tight line-clamp-1">
+                <p className="text-sm font-bold text-white/90 leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
                   {accountDetails.customerName}
                 </p>
                 {accountDetails.customerCode && (

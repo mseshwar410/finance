@@ -391,7 +391,7 @@
   "confirm-update-msg": "A collection of ₹{{amount}} has already been recorded for this account on the selected date. Do you want to update it to the new amount?",
   "new-amount": "New Amount",
   "history": "History",
-  "current-collection": "Current Collection",
+  "current-collection": "CC",
   "loan-summary": "Loan Summary",
   "save-order": "Save Order",
   "reset-order": "Reset Order",
