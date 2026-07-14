@@ -16,7 +16,7 @@ export default defineConfig({
         short_name: "Varavu",
         description: "கடன் மேலாண்மை மற்றும் வசூல் திறம்பட நிர்வகிக்கவும்",
         theme_color: "#2e7d32",
-        background_color: "#ffffff",
+        background_color: "#2e7d32",
         display: "standalone",
         start_url: "/",
         scope: "/",

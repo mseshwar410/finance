@@ -34,7 +34,7 @@
             "enabled": true,
             "origin": [
                 "http://localhost:5173",
-                "https://loan-management-lake.vercel.app"
+                "https://varavu1.vercel.app"
             ],
             "credentials": true,
             "methods": [
