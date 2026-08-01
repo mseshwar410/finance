@@ -1,0 +1,30 @@
+{
+  "name": "mobile-client",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "@react-navigation/bottom-tabs": "^7.18.14",
+    "@react-navigation/native": "^7.3.14",
+    "@react-navigation/stack": "^7.10.17",
+    "axios": "^1.18.1",
+    "expo": "~57.0.2",
+    "expo-status-bar": "~57.0.0",
+    "expo-system-ui": "~57.0.2",
+    "lucide-react-native": "^1.23.0",
+    "react": "19.2.3",
+    "react-native": "0.86.0",
+    "react-native-gesture-handler": "~2.32.0",
+    "react-native-safe-area-context": "^5.8.0",
+    "react-native-screens": "~4.26.0",
+    "twrnc": "^4.16.0",
+    "zustand": "^5.0.14"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "build:apk": "eas build --platform android --profile preview"
+  },
+  "private": true
+}

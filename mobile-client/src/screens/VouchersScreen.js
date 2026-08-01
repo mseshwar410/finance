@@ -1,0 +1,116 @@
+import React from 'react';
+import { Text, View, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import { DollarSign, Route, PlusCircle, AlertTriangle } from 'lucide-react-native';
+import tw from 'twrnc';
+import CashCounter from '../components/CashCounter';
+
+export default function VouchersScreen({
+  expenseCategory, setExpenseCategory,
+  expenseAmount, setExpenseAmount,
+  expenseLine, setExpenseLine,
+  expenseDesc, setExpenseDesc,
+  vouchers,
+  cashCounts, setCashCounts,
+  cashBalance,
+  theme,
+  onAddVoucher
+}) {
+  const isDark = theme === 'dark';
+  const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
+
+  return (
+    <ScrollView contentContainerStyle={tw`${isDark ? 'bg-slate-900' : 'bg-slate-50'} p-4 pb-10 flex-grow`}>
+      {/* Expense Logger Form */}
+      <View style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-2xl p-5 border mb-4 shadow-sm`}>
+        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>Log Route Expense Voucher</Text>
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Expense Category</Text>
+        <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
+          <TextInput
+            style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
+            value={expenseCategory}
+            onChangeText={setExpenseCategory}
+            placeholder="e.g. Fuel, Stationery, Refreshments"
+            placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
+          />
+        </View>
+
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Expense Amount (INR)</Text>
+        <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
+          <DollarSign color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-2.5`} />
+          <TextInput
+            style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
+            value={expenseAmount}
+            onChangeText={setExpenseAmount}
+            placeholder="e.g. 250"
+            placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
+            keyboardType="numeric"
+          />
+        </View>
+
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Expense Line Route Number</Text>
+        <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
+          <Route color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-2.5`} />
+          <TextInput
+            style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
+            value={expenseLine}
+            onChangeText={setExpenseLine}
+            placeholder="e.g. 1"
+            placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
+            keyboardType="numeric"
+          />
+        </View>
+
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Remarks / Description</Text>
+        <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
+          <TextInput
+            style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
+            value={expenseDesc}
+            onChangeText={setExpenseDesc}
+            placeholder="e.g. Petrol for daily route"
+            placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
+          />
+        </View>
+
+        <TouchableOpacity
+          style={tw`bg-pink-500 rounded-lg h-12 justify-center items-center mt-4 flex-row shadow-sm`}
+          onPress={onAddVoucher}
+        >
+          <PlusCircle color="#ffffff" size={18} style={tw`mr-1.5`} />
+          <Text style={tw`text-white text-[15px] font-bold`}>Submit Voucher</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Cash Counter */}
+      <CashCounter
+        cashCounts={cashCounts}
+        setCashCounts={setCashCounts}
+        targetBalance={cashBalance}
+        theme={theme}
+      />
+
+      {/* Recent Vouchers */}
+      <View style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-2xl p-4 border mb-4 shadow-sm`}>
+        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>Recent Expense Vouchers</Text>
+        {vouchers.length === 0 ? (
+          <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>No vouchers logged today.</Text>
+        ) : (
+          vouchers.map(item => (
+            <View key={item.id} style={tw`flex-row items-center py-2.5 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+              <View style={tw`w-[30px] h-[30px] rounded-full bg-red-500/15 justify-center items-center`}>
+                <AlertTriangle color="#dc2626" size={16} />
+              </View>
+              <View style={tw`flex-1 ml-3`}>
+                <Text style={tw`text-[13px] font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'}`}>{item.categoryName}</Text>
+                <Text style={tw`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`}>{item.description}</Text>
+              </View>
+              <View style={tw`items-end`}>
+                <Text style={tw`text-[13px] font-bold text-red-600`}>-{formatCurrency(item.amount)}</Text>
+                <Text style={tw`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`}>{item.date}</Text>
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+    </ScrollView>
+  );
+}

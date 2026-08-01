@@ -1,0 +1,24 @@
+import React from 'react';
+import { Text, View } from 'react-native';
+import tw from 'twrnc';
+
+const STATUS_COLORS = {
+  PAID:    { text: 'text-emerald-500', dot: 'bg-emerald-500', bg: 'bg-emerald-500/15' },
+  PENDING: { text: 'text-amber-500',   dot: 'bg-amber-500',   bg: 'bg-amber-500/15'   },
+  ACTIVE:  { text: 'text-indigo-400',  dot: 'bg-indigo-400',  bg: 'bg-indigo-400/15'  },
+  OVERDUE: { text: 'text-red-500',     dot: 'bg-red-500',     bg: 'bg-red-500/15'     },
+};
+
+export default function StatusBadge({ status, label }) {
+  const normalizedStatus = (status || 'PENDING').toUpperCase();
+  const theme = STATUS_COLORS[normalizedStatus] || STATUS_COLORS.PENDING;
+
+  return (
+    <View style={tw`flex-row items-center px-2 py-1 rounded-lg self-start ${theme.bg}`}>
+      <View style={tw`w-1.5 h-1.5 rounded-full mr-1.5 ${theme.dot}`} />
+      <Text style={tw`text-xs font-bold ${theme.text}`}>
+        {label || normalizedStatus}
+      </Text>
+    </View>
+  );
+}
