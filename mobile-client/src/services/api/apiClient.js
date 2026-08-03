@@ -1,10 +1,9 @@
 import axios from 'axios';
 
 // Production backend (Railway). Overridden by EXPO_PUBLIC_API_URL from .env / .env.production
-const PRODUCTION_API_URL = 'https://fin-ser.up.railway.app';
 
 let clientInstance = null;
-let currentBaseUrl = process.env.EXPO_PUBLIC_API_URL || PRODUCTION_API_URL;
+let currentBaseUrl = process.env.EXPO_PUBLIC_API_URL;
 let currentToken = null;
 
 export const configureApiClient = (url, token = null) => {
@@ -105,6 +104,14 @@ export const searchAccountRequest = async (accountNo, lineNumber) => {
   if (lineNumber) params.lineNumber = lineNumber;
   const res = await api.get('/accounts/search', { params });
   return res.data; // { statusCode, data: { ...accountDetails } }
+};
+
+// Update customer address with embedded GPS coords
+// Mirrors: PATCH /addresses/:customerCode/gps  { address }
+export const updateCustomerGpsRequest = async (customerCode, address) => {
+  const api = getApiClient();
+  const res = await api.patch(`/addresses/${customerCode}/gps`, { address });
+  return res.data;
 };
 
 // Vouchers / Expenses Services

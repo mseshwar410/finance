@@ -131,9 +131,10 @@ export default function CurrentCollectionModal({ visible, lineNumber, onClose, t
               </View>
             </View>
 
-            <TouchableOpacity style={tw`p-1.5 rounded-full ${isDark ? 'bg-slate-800' : 'bg-slate-100'}`} onPress={onClose}>
-              <X color={isDark ? "#94a3b8" : "#64748b"} size={18} />
+            <TouchableOpacity style={tw`w-7 h-7 rounded-full bg-rose-500 justify-center items-center shadow-sm`} onPress={onClose}>
+              <X color="#ffffff" size={16} />
             </TouchableOpacity>
+
           </View>
 
           {/* Quick Summary Cards */}

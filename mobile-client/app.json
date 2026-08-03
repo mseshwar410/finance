@@ -8,8 +8,27 @@
     "userInterfaceStyle": "dark",
     "plugins": [
       "expo-system-ui",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Vasool Note to use your location to find nearby customers.",
+          "locationWhenInUsePermission": "Allow Vasool Note to use your location to find nearby customers."
+        }
+      ],
+      "expo-speech-recognition",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.facebook.react.** { *; }\n-keep class com.expo.** { *; }\n-keep class expo.modules.** { *; }"
+          }
+        }
+      ]
     ],
+
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.finserv.mobile"
@@ -18,17 +37,20 @@
       "package": "com.finserv.mobile",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a",
+        "backgroundColor": "#1a7a2e",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png"
       },
       "permissions": [
         "android.permission.INTERNET",
-        "android.permission.ACCESS_NETWORK_STATE"
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/icon.png"
     },
     "extra": {
       "eas": {

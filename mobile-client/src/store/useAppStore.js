@@ -16,7 +16,7 @@ const useAppStore = create((set, get) => ({
   user: null,
   clientId: null,
   demoMode: false,
-  apiUrl: process.env.EXPO_PUBLIC_API_URL || 'https://fin-ser.up.railway.app',
+  apiUrl: process.env.EXPO_PUBLIC_API_URL,
 
   setApiUrl: (url) => set({ apiUrl: url }),
   setDemoMode: (val) => set({ demoMode: val }),

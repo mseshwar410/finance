@@ -1,10 +1,10 @@
 import axios from 'axios';
 
 // Production backend (Railway). Overridden by EXPO_PUBLIC_API_URL from .env / .env.production
-const PRODUCTION_API_URL = 'https://fin-ser.up.railway.app';
+const PRODUCTION_API_URL = 'https://fin-ser-08-2026.up.railway.app';
 
 let clientInstance = null;
-let currentBaseUrl = process.env.EXPO_PUBLIC_API_URL || PRODUCTION_API_URL;
+let currentBaseUrl = process.env.EXPO_PUBLIC_API_URL;
 let currentToken = null;
 
 export const configureApiClient = (url, token = null) => {

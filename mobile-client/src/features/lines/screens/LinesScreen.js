@@ -12,6 +12,7 @@ export default function LinesScreen() {
   const navigation = useNavigation();
   const lines = useAppStore((state) => state.lines);
   const setLines = useAppStore((state) => state.setLines);
+  const lineCustomers = useAppStore((state) => state.lineCustomers);
   const demoMode = useAppStore((state) => state.demoMode);
   const theme = useAppStore((state) => state.theme);
   const setLineCustomers = useAppStore((state) => state.setLineCustomers);
@@ -122,7 +123,20 @@ export default function LinesScreen() {
         </Text>
       ) : (
         lines.map((line) => {
-          const lineProgress = Math.round((line.collectedCount / line.borrowersCount) * 100) || 0;
+            const customers = lineCustomers[line.lineNumber];
+            // Live computed stats from store (same source as CurrentCollectionModal)
+            const liveTotal = customers ? customers.length : null;
+            const livePaid = customers ? customers.filter((c) => Number(c.collectedAmount || 0) > 0).length : null;
+            const liveTotalDue = customers ? customers.reduce((s, c) => s + Number(c.dueAmount || 0), 0) : null;
+            const liveTotalCollected = customers ? customers.reduce((s, c) => s + Number(c.collectedAmount || 0), 0) : null;
+
+            // Fall back to API values if customers not yet loaded
+            const displayTotal = liveTotal !== null ? liveTotal : (line.borrowersCount || 0);
+            const displayPaid = livePaid !== null ? livePaid : (line.collectedCount || 0);
+            const displayTotalDue = liveTotalDue !== null ? liveTotalDue : (line.totalDue || 0);
+            const displayTotalCollected = liveTotalCollected !== null ? liveTotalCollected : (line.totalCollected || 0);
+            const displayPending = Math.max(0, displayTotalDue - displayTotalCollected);
+            const lineProgress = displayTotal > 0 ? Math.round((displayPaid / displayTotal) * 100) : 0;
           const isDaily = line.lineType === 'DAILY';
           return (
             <TouchableOpacity
@@ -145,23 +159,32 @@ export default function LinesScreen() {
 
               <View style={tw`flex-row justify-between items-center mb-1.5`}>
                 <Text style={tw`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Collection Progress</Text>
-                <Text style={tw`text-xs ${isDark ? 'text-slate-50' : 'text-slate-800'} font-semibold`}>
-                  {line.collectedCount}/{line.borrowersCount} Accounts
-                </Text>
+                <View style={tw`flex-row items-baseline gap-0.5`}>
+                  <Text style={tw`text-xs font-extrabold text-indigo-500`}>{displayPaid}</Text>
+                  <Text style={tw`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold`}>/</Text>
+                  <Text style={tw`text-xs font-extrabold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>{displayTotal}</Text>
+                  <Text style={tw`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-500'} ml-0.5`}>Accounts</Text>
+                </View>
               </View>
 
               <View style={tw`h-1.5 rounded-full ${isDark ? 'bg-slate-900' : 'bg-slate-100'} w-full mb-3`}>
                 <View style={[tw`h-full rounded-full bg-indigo-500`, { width: `${lineProgress}%` }]} />
               </View>
 
-              <View style={tw`flex-row justify-between border-t ${isDark ? 'border-slate-700' : 'border-slate-100'} pt-2.5`}>
+              <View style={tw`flex-row justify-between items-end border-t ${isDark ? 'border-slate-700' : 'border-slate-100'} pt-2.5`}>
                 <View>
-                  <Text style={tw`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Due</Text>
-                  <Text style={tw`text-[13px] font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mt-0.5`}>{formatCurrency(line.totalDue)}</Text>
+                  <Text style={tw`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase font-bold mb-0.5`}>Collected / Total Due</Text>
+                  <View style={tw`flex-row items-baseline gap-1`}>
+                    <Text style={tw`text-[14px] font-extrabold text-emerald-500`}>{formatCurrency(displayTotalCollected)}</Text>
+                    <Text style={tw`text-[11px] font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>/</Text>
+                    <Text style={tw`text-[14px] font-extrabold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>{formatCurrency(displayTotalDue)}</Text>
+                  </View>
                 </View>
                 <View style={tw`items-end`}>
-                  <Text style={tw`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-50'}`}>Collected</Text>
-                  <Text style={tw`text-[13px] font-bold text-emerald-600 mt-0.5`}>{formatCurrency(line.totalCollected)}</Text>
+                  <Text style={tw`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase font-bold mb-0.5`}>Pending</Text>
+                  <Text style={tw`text-[13px] font-extrabold text-rose-500`}>
+                    {formatCurrency(displayPending)}
+                  </Text>
                 </View>
               </View>
 
