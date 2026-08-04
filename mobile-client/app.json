@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "varavu",
-    "slug": "vasool-note",
+    "slug": "varavu",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -28,10 +28,13 @@
         }
       ]
     ],
-
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.finserv.mobile"
+      "bundleIdentifier": "com.finserv.mobile",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow $(PRODUCT_NAME) to use speech recognition.",
+        "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to use the microphone."
+      }
     },
     "android": {
       "package": "com.finserv.mobile",
@@ -54,9 +57,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "d4d5a3ab-ddd8-44cf-9265-a1cd568251e2"
+        "projectId": "abf62ce7-1b09-4f0a-b915-286b9d0c357d"
       }
     },
-    "owner": "fin-sers-organization"
+    "owner": "varavus-team"
   }
 }
