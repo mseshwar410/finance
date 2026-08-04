@@ -6,8 +6,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { LayoutDashboard, Route, Receipt, User, ArrowLeft, Building } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import tw from 'twrnc';
-
 import useAppStore from '../store/useAppStore';
+import { getLocalDateString, formatDateFull } from '../shared/utils/dateUtils';
 
 // Auth screens
 import LoginScreen from '../features/auth/screens/LoginScreen';
@@ -43,7 +43,7 @@ function AppHeader({ title, showBack, navigation, isDark, demoMode }) {
         </View>
       )}
 
-      <Text style={tw`text-lg font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} flex-1`} numberOfLines={1}>
+      <Text style={tw`text-[14px] font-extrabold ${isDark ? 'text-slate-50' : 'text-slate-800'} flex-1`} numberOfLines={1}>
         {title}
       </Text>
 
@@ -63,14 +63,19 @@ function LinesStackNavigator() {
   const demoMode = useAppStore((state) => state.demoMode);
   const isDark = theme === 'dark';
 
+  const todayStr = getLocalDateString();
+
   return (
     <LinesStack.Navigator
       screenOptions={({ route, navigation }) => ({
         header: ({ options }) => {
           const showBack = route.name !== 'LinesList';
+          const paramDate = route.params?.date || todayStr;
+          const dateTag = formatDateFull(paramDate);
+          const lineTitle = route.params?.name || (route.params?.lineNumber ? `Line #${route.params.lineNumber}` : 'Due Sheet');
           const title =
             route.name === 'LinesList' ? 'Collection Lines'
-            : route.name === 'LineDetails' ? (route.params?.name || 'Due Sheet')
+            : route.name === 'LineDetails' ? `${lineTitle} (${dateTag})`
             : 'Borrower Profile';
           return (
             <AppHeader

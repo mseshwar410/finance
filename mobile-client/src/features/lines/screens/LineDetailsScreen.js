@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Text, View, FlatList, TouchableOpacity, TextInput, Alert, RefreshControl, Linking, ActivityIndicator } from 'react-native';
-import { Search, CheckCircle, Phone, Edit, ChevronDown, XCircle, MapPin, ReceiptText, Banknote } from 'lucide-react-native';
+import { Text, View, FlatList, TouchableOpacity, TextInput, Alert, RefreshControl, Linking, ActivityIndicator, Keyboard, TouchableWithoutFeedback } from 'react-native';
+import { Search, CheckCircle, Phone, Edit, ChevronDown, XCircle, MapPin, ReceiptText, Banknote, Map } from 'lucide-react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import tw from 'twrnc';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
@@ -9,6 +9,7 @@ import StatusBadge from '../../../shared/components/StatusBadge';
 import RecordCollectionModal from '../../../shared/components/RecordCollectionModal';
 import PaymentHistoryModal from '../../../shared/components/PaymentHistoryModal';
 import CurrentCollectionModal from '../../../shared/components/CurrentCollectionModal';
+import CustomerMapModal from '../../../shared/components/CustomerMapModal';
 import Loader from '../../../shared/components/Loader';
 import { fetchAccountsByLine, fetchCollectionsByDate, recordCollectionRequest, updateCustomerGpsRequest } from '../../../services/api/apiClient';
 import { getLocalDateString, formatDateFull, formatCurrency, getDaysSinceOpen, getCurrentWeekDays } from '../../../shared/utils/dateUtils';
@@ -136,7 +137,7 @@ const CustomerItem = React.memo(({ cust, onOpenCustomer, onCollectClick, onQuick
     </View>
   );
 
-  const totalLoan = cust.loanAmount || 0;
+  const totalLoan = (cust.loanAmount || 0);
   const totalPaid = cust.paidAmount !== undefined ? cust.paidAmount : (cust.status === 'PAID' ? cust.collectedAmount : 0);
   const balance = cust.balanceAmount !== undefined ? cust.balanceAmount : Math.max(0, totalLoan - totalPaid);
 
@@ -166,8 +167,8 @@ const CustomerItem = React.memo(({ cust, onOpenCustomer, onCollectClick, onQuick
       renderLeftActions={renderLeftActions}
       renderRightActions={renderRightActions}
       friction={3}
-      leftThreshold={80}
-      rightThreshold={80}
+      leftThreshold={10}
+      rightThreshold={10}
       activeOffsetX={[-25, 25]}
       failOffsetY={[-15, 15]}
       overshootLeft={false}
@@ -243,31 +244,32 @@ const CustomerItem = React.memo(({ cust, onOpenCustomer, onCollectClick, onQuick
         </View>
 
         {/* Compact Financial Formula Strip: Total Loan - Total Paid = Balance (+ Paid Today) */}
-        <View style={tw`flex-row justify-between ${isDark ? 'bg-slate-900/60 border-slate-700' : 'bg-slate-50 border-slate-200'} rounded-md py-1 px-1.5 my-1.5 border`}>
+        <View style={tw`flex-row justify-between ${isDark ? 'bg-slate-900/60 border-slate-700' : 'bg-slate-50 border-slate-200'} rounded-md py-1.5 px-1.5 my-1.5 border`}>
+
           <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[8px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Loan</Text>
-            <Text style={tw`text-[11px] font-extrabold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-              {formatCurrency(totalLoan)}
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Balance</Text>
+            <Text style={tw`text-xs font-black text-rose-600`}>
+              {formatCurrency(balance)}
             </Text>
           </View>
 
           <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[8px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Paid</Text>
-            <Text style={tw`text-[11px] font-extrabold text-indigo-600`}>
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Paid</Text>
+            <Text style={tw`text-xs font-black text-indigo-600`}>
               {formatCurrency(totalPaid)}
             </Text>
           </View>
 
           <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[8px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Balance</Text>
-            <Text style={tw`text-[11px] font-extrabold text-rose-600`}>
-              {formatCurrency(balance)}
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Loan</Text>
+            <Text style={tw`text-xs font-black ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+              {formatCurrency(totalLoan)}
             </Text>
           </View>
 
           <View style={tw`flex-1 items-center`}>
-            <Text style={tw`text-[8px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Paid Today</Text>
-            <Text style={tw`text-[11px] font-extrabold ${cust.collectedAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Paid Today</Text>
+            <Text style={tw`text-xs font-black ${cust.collectedAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
               {cust.collectedAmount > 0 ? formatCurrency(cust.collectedAmount) : '₹0'}
             </Text>
           </View>
@@ -336,7 +338,18 @@ const CustomerItem = React.memo(({ cust, onOpenCustomer, onCollectClick, onQuick
 export default function LineDetailsScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { lineNumber } = route.params || {};
+  const { lineNumber, name: lineNameParam, date: routeDate } = route.params || {};
+  const selectedDate = routeDate || getLocalDateString();
+
+  useEffect(() => {
+    if (lineNumber) {
+      const formattedDate = formatDateFull(selectedDate);
+      const dateTag = selectedDate === getLocalDateString() ? 'Today' : formattedDate;
+      navigation.setOptions({
+        title: lineNameParam ? `${lineNameParam} (${dateTag})` : `Line #${lineNumber} (${dateTag})`,
+      });
+    }
+  }, [navigation, lineNumber, lineNameParam, selectedDate]);
 
   const theme = useAppStore((state) => state.theme);
   const lineCustomers = useAppStore((state) => state.lineCustomers);
@@ -353,6 +366,7 @@ export default function LineDetailsScreen() {
   const [collectionModalVisible, setCollectionModalVisible] = useState(false);
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
   const [curColModalVisible, setCurColModalVisible] = useState(false);
+  const [customerMapModalVisible, setCustomerMapModalVisible] = useState(false);
   const [activeCustomer, setActiveCustomer] = useState(null);
 
   const [displayLimit, setDisplayLimit] = useState(150);
@@ -394,23 +408,25 @@ export default function LineDetailsScreen() {
       }
 
       // Extract all customers with saved GPS coords from any address field
-      const allWithGps = [];
+      const gpsCustomers = [];
+      const nonGpsCustomers = [];
+
       listToSearch.forEach((cust) => {
         const coords = extractGpsCoords(cust.areaName) || extractGpsCoords(cust.address) || extractGpsCoords(cust.customer?.address);
         if (coords) {
           const distance = getHaversineDistance(latitude, longitude, coords.lat, coords.lng);
-          allWithGps.push({ ...cust, _gpsDistance: Math.round(distance) });
+          gpsCustomers.push({ ...cust, _gpsDistance: Math.round(distance) });
+        } else {
+          nonGpsCustomers.push({ ...cust, _gpsDistance: undefined });
         }
       });
 
-      if (allWithGps.length === 0) {
-        Alert.alert('No GPS Records', 'No customers on this route have GPS location saved yet.\n\nTap the 📍 button on a customer card to save their location first.');
-        return;
-      }
+      // Sort GPS customers by distance ascending (nearest first)
+      gpsCustomers.sort((a, b) => a._gpsDistance - b._gpsDistance);
 
-      // Show all customers with GPS sorted by distance ascending (nearest first)
-      allWithGps.sort((a, b) => a._gpsDistance - b._gpsDistance);
-      setGpsNearbyList(allWithGps);
+      // Combine: First GPS customers (nearest first), followed by Non-GPS customers
+      const combinedList = [...gpsCustomers, ...nonGpsCustomers];
+      setGpsNearbyList(combinedList);
 
       // Scroll to top to show nearest match
       setTimeout(() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true }), 100);
@@ -419,7 +435,7 @@ export default function LineDetailsScreen() {
     } finally {
       setIsLocating(false);
     }
-  }, [allCustomers, gpsNearbyList, loadLineData, lineNumber]);
+  }, [allCustomers, loadLineData, lineNumber]);
 
   // onDone() is called by CustomerItem to stop the GPS button spinner once position is obtained
   const handleAddGps = useCallback(async (cust, onDone) => {
@@ -517,15 +533,18 @@ export default function LineDetailsScreen() {
   }, [filterTab, searchQuery, closeCurrentSwipeable]);
 
   const handleOpenCustomer = useCallback((c) => {
+    Keyboard.dismiss();
     navigation.navigate('CustomerDetails', { customer: c, lineNumber });
   }, [navigation, lineNumber]);
 
   const handleCollectClick = useCallback((c) => {
+    Keyboard.dismiss();
     setActiveCustomer(c);
     setCollectionModalVisible(true);
   }, []);
 
   const handleOpenHistoryModal = useCallback((c) => {
+    Keyboard.dismiss();
     setActiveCustomer(c);
     setHistoryModalVisible(true);
   }, []);
@@ -542,10 +561,10 @@ export default function LineDetailsScreen() {
     }
 
     try {
-      const today = getLocalDateString();
+      const targetDate = selectedDate || getLocalDateString();
       const [accountsRes, collectionsRes] = await Promise.all([
         fetchAccountsByLine(lineNumber),
-        fetchCollectionsByDate(today, lineNumber),
+        fetchCollectionsByDate(targetDate, lineNumber),
       ]);
 
       const accounts = accountsRes?.data || accountsRes || [];
@@ -557,7 +576,7 @@ export default function LineDetailsScreen() {
 
         const customers = accounts.map((acc) => {
           const paid = paidMap[acc.accountNo];
-          const loanAmount = acc.loanAmount || 0;
+          const loanAmount = (acc.loanAmount || 0) + (acc.interestAmount || 0);
           const paidAmount = acc.paidAmount || (paid ? paid.collectedAmount : 0);
           const balanceAmount = acc.balanceAmount !== undefined ? acc.balanceAmount : Math.max(0, loanAmount - paidAmount);
 
@@ -568,6 +587,7 @@ export default function LineDetailsScreen() {
             areaName: acc.customer?.address || acc.areaName || '—',
             lineId: acc.lineNumber,
             loanAmount,
+            interestAmount: acc.interestAmount || 0,
             dueAmount: acc.dueAmount || 0,
             collectedAmount: paid ? paid.collectedAmount : 0,
             status: paid ? (paid.collectedAmount === 0 ? 'NOT_PAID' : 'PAID') : 'PENDING',
@@ -611,20 +631,53 @@ export default function LineDetailsScreen() {
         name.includes(q) ||
         accountNo.includes(q);
 
+      const isPaid = cust.status === 'PAID' || Number(cust.collectedAmount || 0) > 0;
+      const isNotPaid = cust.status === 'NOT_PAID' || cust.status === 'NOT PAID';
+      const isPending = !isPaid && !isNotPaid;
+
       let matchesTab = true;
-      if (gpsNearbyList === null) {
-        if (filterTab === 'COLLECT') {
-          matchesTab = cust.status !== 'PAID';
-        } else if (filterTab === 'PAID') {
-          matchesTab = cust.status === 'PAID' || (cust.collectedAmount > 0);
-        } else if (filterTab === 'NOT PAID') {
-          matchesTab = cust.status === 'NOT_PAID' || (cust.collectedAmount === 0 && cust.status === 'NOT_PAID');
-        }
+      if (filterTab === 'COLLECT') {
+        matchesTab = isPending;
+      } else if (filterTab === 'PAID') {
+        matchesTab = isPaid;
+      } else if (filterTab === 'NOT PAID') {
+        matchesTab = isNotPaid;
       }
 
       return matchesSearch && matchesTab;
     });
   }, [allCustomers, searchQuery, filterTab, gpsNearbyList]);
+
+  const tabCounts = useMemo(() => {
+    const sourceList = gpsNearbyList !== null ? gpsNearbyList : allCustomers;
+    const counts = { ALL: sourceList.length, COLLECT: 0, PAID: 0, 'NOT PAID': 0 };
+
+    sourceList.forEach((cust) => {
+      const isPaid = cust.status === 'PAID' || Number(cust.collectedAmount || 0) > 0;
+      const isNotPaid = cust.status === 'NOT_PAID' || cust.status === 'NOT PAID';
+
+      if (isPaid) {
+        counts.PAID += 1;
+      } else if (isNotPaid) {
+        counts['NOT PAID'] += 1;
+      } else {
+        counts.COLLECT += 1;
+      }
+    });
+
+    return counts;
+  }, [allCustomers, gpsNearbyList]);
+
+  const gpsCounts = useMemo(() => {
+    if (!gpsNearbyList) return { gps: 0, nonGps: 0 };
+    let gps = 0;
+    let nonGps = 0;
+    gpsNearbyList.forEach((c) => {
+      if (c._gpsDistance !== undefined) gps += 1;
+      else nonGps += 1;
+    });
+    return { gps, nonGps };
+  }, [gpsNearbyList]);
 
   // Reset progressive display limit when filter, search, or GPS mode changes
   useEffect(() => {
@@ -656,7 +709,7 @@ export default function LineDetailsScreen() {
     try {
       const payload = {
         loanAccountId: cust.id,
-        collectionDate: getLocalDateString(),
+        collectionDate: selectedDate || getLocalDateString(),
         collectionAmount: cust.dueAmount,
         collectedAmount: amount,
         paymentMode: mode,
@@ -691,7 +744,7 @@ export default function LineDetailsScreen() {
     try {
       const payload = {
         loanAccountId: cust.id,
-        collectionDate: getLocalDateString(),
+        collectionDate: selectedDate || getLocalDateString(),
         collectionAmount: cust.dueAmount,
         collectedAmount: 0,
         paymentMode: 'CASH',
@@ -725,14 +778,13 @@ export default function LineDetailsScreen() {
     try {
       const payload = {
         loanAccountId: activeCustomer.id,
-        collectionDate: getLocalDateString(),
+        collectionDate: selectedDate || getLocalDateString(),
         collectionAmount: activeCustomer.dueAmount,
         collectedAmount: amountNum,
         paymentMode: mode,
       };
       const res = await recordCollectionRequest(payload);
       if (res && res.statusCode === 200) {
-        Alert.alert('Saved', 'Repayment receipt saved on backend database.');
         addCollection(lineNumber, amountNum, mode, activeCustomer);
         setCollectionModalVisible(false);
         loadLineData(true);
@@ -768,165 +820,198 @@ export default function LineDetailsScreen() {
   }
 
   return (
-    <View style={tw`flex-1 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
-      {/* Search & Filters */}
-      <View style={tw`${isDark ? 'bg-slate-800 border-b border-slate-700' : 'bg-white border-b border-slate-200'} p-3`}>
-        <View style={tw`flex-row items-center gap-2 mb-2.5`}>
-          <View style={tw`flex-1 flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-2.5 h-[38px]`}>
-            <Search color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-1.5`} />
-            <TextInput
-              style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-[13px]`}
-              placeholder="Search by name or A/C no..."
-              placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            {!!searchQuery && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} style={tw`p-1 ml-1`}>
-                <XCircle color={isDark ? "#94a3b8" : "#64748b"} size={16} />
-              </TouchableOpacity>
-            )}
-          </View>
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+      <View style={tw`flex-1 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
+        {/* Search & Filters */}
+        <View style={tw`${isDark ? 'bg-slate-800 border-b border-slate-700' : 'bg-white border-b border-slate-200'} p-3`}>
+          <View style={tw`flex-row items-center gap-2 mb-2.5`}>
+            <View style={tw`flex-1 flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-2.5 h-[38px]`}>
+              <Search color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-1.5`} />
+              <TextInput
+                style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-[13px]`}
+                placeholder="Search by name or A/C no..."
+                placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="done"
+                onSubmitEditing={Keyboard.dismiss}
+              />
+              {!!searchQuery && (
+                <TouchableOpacity onPress={() => { setSearchQuery(''); Keyboard.dismiss(); }} style={tw`p-1 ml-1`}>
+                  <XCircle color={isDark ? "#94a3b8" : "#64748b"} size={16} />
+                </TouchableOpacity>
+              )}
+            </View>
 
-          {/* GPS Nearby Search Icon Button */}
-          <TouchableOpacity
-            style={tw`w-[38px] h-[38px] rounded-lg border justify-center items-center ${gpsNearbyList !== null
-              ? 'border-rose-500 bg-rose-500'
-              : (isDark ? 'border-rose-900/50 bg-rose-950/40' : 'border-rose-200 bg-rose-50')
-              }`}
-            onPress={handleGpsNearbySearch}
-            disabled={isLocating}
-          >
-            {isLocating
-              ? <ActivityIndicator size="small" color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} />
-              : <MapPin color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} size={18} />}
-          </TouchableOpacity>
 
-          {/* Current Date Collection Summary Icon Button */}
-          <TouchableOpacity
-            style={tw`w-[38px] h-[38px] rounded-lg border border-emerald-200 bg-emerald-50 ${isDark ? 'border-emerald-900/50 bg-emerald-950/40' : ''} justify-center items-center`}
-            onPress={() => setCurColModalVisible(true)}
-          >
-            <Banknote color="#10b981" size={18} />
-          </TouchableOpacity>
-        </View>
 
-        <View style={tw`flex-row justify-between`}>
-          {['ALL', 'COLLECT', 'PAID', 'NOT PAID'].map((tab) => (
+            {/* GPS Nearby Search Icon Button */}
             <TouchableOpacity
-              key={tab}
-              style={tw`flex-1 items-center py-1.5 rounded-md ${filterTab === tab ? (isDark ? 'bg-indigo-500/15' : 'bg-indigo-50') : ''}`}
-              onPress={() => setFilterTab(tab)}
+              style={tw`w-[38px] h-[38px] rounded-lg border justify-center items-center ${gpsNearbyList !== null
+                ? 'border-rose-500 bg-rose-500'
+                : (isDark ? 'border-rose-900/50 bg-rose-950/40' : 'border-rose-200 bg-rose-50')
+                }`}
+              onPress={() => { Keyboard.dismiss(); handleGpsNearbySearch(); }}
+              disabled={isLocating}
             >
-              <Text style={tw`text-[11px] font-semibold ${filterTab === tab ? 'text-indigo-500 font-bold' : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
-                {tab}
-              </Text>
+              {isLocating
+                ? <ActivityIndicator size="small" color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} />
+                : <MapPin color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} size={18} />}
             </TouchableOpacity>
-          ))}
-        </View>
-      </View>
 
-      {/* ── GPS Mode Banner ── */}
-      {gpsNearbyList !== null && (
-        <View style={tw`flex-row items-center justify-between px-3 py-1.5 ${isDark ? 'bg-rose-900/40 border-b border-rose-700/40' : 'bg-rose-50 border-b border-rose-200'}`}>
-          <View style={tw`flex-row items-center gap-1.5`}>
-            <MapPin color="#f43f5e" size={12} />
-            <Text style={tw`text-[11px] font-bold text-rose-500`}>
-              GPS Mode — {gpsNearbyList.length} customer{gpsNearbyList.length !== 1 ? 's' : ''} nearby (sorted by distance)
-            </Text>
+            {/* Current Date Collection Summary Icon Button */}
+            <TouchableOpacity
+              style={tw`w-[38px] h-[38px] rounded-lg border border-emerald-200 bg-emerald-50 ${isDark ? 'border-emerald-900/50 bg-emerald-950/40' : ''} justify-center items-center`}
+              onPress={() => { Keyboard.dismiss(); setCurColModalVisible(true); }}
+            >
+              <Banknote color="#10b981" size={18} />
+            </TouchableOpacity>
+
+
+            {/* Customer Map View Icon Button */}
+            <TouchableOpacity
+              style={tw`w-[38px] h-[38px] rounded-lg border border-indigo-200 bg-indigo-50 ${isDark ? 'border-indigo-900/50 bg-indigo-950/40' : ''} justify-center items-center`}
+              onPress={() => { Keyboard.dismiss(); setCustomerMapModalVisible(true); }}
+            >
+              <Map color="#6366f1" size={18} />
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity onPress={() => setGpsNearbyList(null)} style={tw`px-2 py-0.5 rounded bg-rose-500`}>
-            <Text style={tw`text-[10px] font-extrabold text-white`}>Clear</Text>
-          </TouchableOpacity>
-        </View>
-      )}
 
-      {(loading || (fetching && allCustomers.length > 0)) && (
-        <View style={tw`flex-row items-center justify-center py-1.5 px-4 ${loading
-          ? (isDark ? 'bg-emerald-900/60 border-b border-emerald-700/40' : 'bg-emerald-50 border-b border-emerald-200')
-          : (isDark ? 'bg-indigo-900/40 border-b border-indigo-700/30' : 'bg-indigo-50 border-b border-indigo-200')
-          }`}>
-          <ActivityIndicator
-            size="small"
-            color={loading ? '#10b981' : (isDark ? '#818cf8' : '#4f46e5')}
-          />
-          <Text style={tw`ml-2 text-[11px] font-bold ${loading
-            ? (isDark ? 'text-emerald-300' : 'text-emerald-700')
-            : (isDark ? 'text-indigo-300' : 'text-indigo-600')
-            }`}>
-            {loading ? 'Saving payment...' : 'Syncing data...'}
-          </Text>
-        </View>
-      )}
+          <View style={tw`flex-row justify-between`}>
+            {['ALL', 'COLLECT', 'PAID', 'NOT PAID'].map((tab) => {
+              const isSelected = filterTab === tab;
+              const count = tabCounts[tab] || 0;
 
-      <FlatList
-        ref={flatListRef}
-        data={visibleCustomers}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        contentContainerStyle={tw`p-3 pb-8`}
-        initialNumToRender={10}
-        maxToRenderPerBatch={10}
-        updateCellsBatchingPeriod={40}
-        windowSize={11}
-        removeClippedSubviews={true}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.8}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => loadLineData(true)}
-            colors={['#818cf8', '#4f46e5']}
-            tintColor={isDark ? '#818cf8' : '#4f46e5'}
-          />
-        }
-        ListFooterComponent={
-          displayLimit < filteredCustomers.length ? (
-            <View style={tw`py-3 items-center`}>
-              <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
-              <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-[11px] font-semibold mt-1`}>
-                Showing {visibleCustomers.length} of {filteredCustomers.length} customers...
+              return (
+                <TouchableOpacity
+                  key={tab}
+                  style={tw`flex-1 items-center py-1.5 rounded-md ${isSelected ? (isDark ? 'bg-indigo-500/15' : 'bg-indigo-50') : ''}`}
+                  onPress={() => { Keyboard.dismiss(); setFilterTab(tab); }}
+                >
+                  <Text style={tw`text-[11px] ${isSelected ? 'text-indigo-500 font-bold' : (isDark ? 'text-slate-400' : 'text-slate-500')} font-semibold`}>
+                    {tab} <Text style={tw`text-[10px] ${isSelected ? 'text-indigo-600 font-extrabold' : (isDark ? 'text-slate-500' : 'text-slate-400')}`}>({count})</Text>
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* ── GPS Mode Banner ── */}
+        {gpsNearbyList !== null && (
+          <View style={tw`flex-row items-center justify-between px-3 py-1.5 ${isDark ? 'bg-rose-900/40 border-b border-rose-700/40' : 'bg-rose-50 border-b border-rose-200'}`}>
+            <View style={tw`flex-row items-center gap-1.5`}>
+              <MapPin color="#f43f5e" size={12} />
+              <Text style={tw`text-[11px] font-bold text-rose-500`}>
+                GPS Mode — {gpsCounts.gps} GPS + {gpsCounts.nonGps} Non-GPS
               </Text>
             </View>
-          ) : filteredCustomers.length > 150 ? (
-            <Text style={tw`${isDark ? 'text-slate-500' : 'text-slate-400'} text-[10px] text-center py-2 italic`}>
-              All {filteredCustomers.length} customers loaded.
+            <TouchableOpacity onPress={() => setGpsNearbyList(null)} style={tw`px-2 py-0.5 rounded bg-rose-500`}>
+              <Text style={tw`text-[10px] font-extrabold text-white`}>Clear</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {(loading || (fetching && allCustomers.length > 0)) && (
+          <View style={tw`flex-row items-center justify-center py-1.5 px-4 ${loading
+            ? (isDark ? 'bg-emerald-900/60 border-b border-emerald-700/40' : 'bg-emerald-50 border-b border-emerald-200')
+            : (isDark ? 'bg-indigo-900/40 border-b border-indigo-700/30' : 'bg-indigo-50 border-b border-indigo-200')
+            }`}>
+            <ActivityIndicator
+              size="small"
+              color={loading ? '#10b981' : (isDark ? '#818cf8' : '#4f46e5')}
+            />
+            <Text style={tw`ml-2 text-[11px] font-bold ${loading
+              ? (isDark ? 'text-emerald-300' : 'text-emerald-700')
+              : (isDark ? 'text-indigo-300' : 'text-indigo-600')
+              }`}>
+              {loading ? 'Saving payment...' : 'Syncing data...'}
             </Text>
-          ) : null
-        }
-        ListEmptyComponent={
-          fetching ? (
-            <Loader inline message="Refreshing accounts..." theme={theme} />
-          ) : (
-            <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>
-              No customers match this filter.
-            </Text>
-          )
-        }
-      />
+          </View>
+        )}
 
-      <RecordCollectionModal
-        visible={collectionModalVisible}
-        customer={activeCustomer}
-        onClose={() => setCollectionModalVisible(false)}
-        onSave={handleSaveCollection}
-        loading={loading}
-        theme={theme}
-      />
+        <FlatList
+          ref={flatListRef}
+          data={visibleCustomers}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          contentContainerStyle={tw`p-3 pb-8`}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onScrollBeginDrag={Keyboard.dismiss}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          updateCellsBatchingPeriod={40}
+          windowSize={11}
+          removeClippedSubviews={true}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.8}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => loadLineData(true)}
+              colors={['#818cf8', '#4f46e5']}
+              tintColor={isDark ? '#818cf8' : '#4f46e5'}
+            />
+          }
+          ListFooterComponent={
+            displayLimit < filteredCustomers.length ? (
+              <View style={tw`py-3 items-center`}>
+                <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
+                <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-[11px] font-semibold mt-1`}>
+                  Showing {visibleCustomers.length} of {filteredCustomers.length} customers...
+                </Text>
+              </View>
+            ) : filteredCustomers.length > 150 ? (
+              <Text style={tw`${isDark ? 'text-slate-500' : 'text-slate-400'} text-[10px] text-center py-2 italic`}>
+                All {filteredCustomers.length} customers loaded.
+              </Text>
+            ) : null
+          }
+          ListEmptyComponent={
+            fetching ? (
+              <Loader inline message="Refreshing accounts..." theme={theme} />
+            ) : (
+              <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>
+                No customers match this filter.
+              </Text>
+            )
+          }
+        />
 
-      <PaymentHistoryModal
-        visible={historyModalVisible}
-        customer={activeCustomer}
-        onClose={() => setHistoryModalVisible(false)}
-        theme={theme}
-      />
+        <RecordCollectionModal
+          visible={collectionModalVisible}
+          customer={activeCustomer}
+          onClose={() => setCollectionModalVisible(false)}
+          onSave={handleSaveCollection}
+          loading={loading}
+          theme={theme}
+        />
 
-      <CurrentCollectionModal
-        visible={curColModalVisible}
-        lineNumber={lineNumber}
-        onClose={() => setCurColModalVisible(false)}
-        theme={theme}
-      />
-    </View>
+        <PaymentHistoryModal
+          visible={historyModalVisible}
+          customer={activeCustomer}
+          onClose={() => setHistoryModalVisible(false)}
+          theme={theme}
+        />
+
+        <CurrentCollectionModal
+          visible={curColModalVisible}
+          lineNumber={lineNumber}
+          selectedDate={selectedDate}
+          onClose={() => setCurColModalVisible(false)}
+          theme={theme}
+        />
+
+        <CustomerMapModal
+          visible={customerMapModalVisible}
+          customers={filteredCustomers.length > 0 ? filteredCustomers : allCustomers}
+          onClose={() => setCustomerMapModalVisible(false)}
+          onCollectClick={handleCollectClick}
+          title={`Line #${lineNumber} Customer Map`}
+          isDark={isDark}
+        />
+      </View>
+    </TouchableWithoutFeedback>
   );
 }

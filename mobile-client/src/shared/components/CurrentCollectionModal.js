@@ -22,7 +22,7 @@ const formatTime = (dateStr) => {
   }
 };
 
-export default function CurrentCollectionModal({ visible, lineNumber, onClose, theme }) {
+export default function CurrentCollectionModal({ visible, lineNumber, selectedDate, onClose, theme }) {
   const isDark = theme === 'dark';
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -34,23 +34,23 @@ export default function CurrentCollectionModal({ visible, lineNumber, onClose, t
   const [sortKey, setSortKey] = useState('time'); // 'accountNo', 'time', 'mode', 'amount'
   const [sortDirection, setSortDirection] = useState('desc'); // 'asc' or 'desc'
 
-  const todayStr = getLocalDateString();
+  const targetDate = selectedDate || getLocalDateString();
 
   useEffect(() => {
     if (visible && lineNumber) {
       setLoading(true);
-      fetchCollectionsByDate(todayStr, lineNumber)
+      fetchCollectionsByDate(targetDate, lineNumber)
         .then((res) => {
           const list = res?.data || res || [];
           setCollections(Array.isArray(list) ? list : []);
         })
         .catch((err) => {
-          console.error('Fetch today collections error:', err);
+          console.error('Fetch collections error:', err);
           setCollections([]);
         })
         .finally(() => setLoading(false));
     }
-  }, [visible, lineNumber, todayStr]);
+  }, [visible, lineNumber, targetDate]);
 
   const handleSort = (key) => {
     if (sortKey === key) {
@@ -67,8 +67,12 @@ export default function CurrentCollectionModal({ visible, lineNumber, onClose, t
     return 2; // CASH second
   };
 
+  const paidOnlyCollections = useMemo(() => {
+    return collections.filter((c) => Number(c.collectedAmount || c.amount || 0) > 0);
+  }, [collections]);
+
   const sortedCollections = useMemo(() => {
-    return [...collections].sort((a, b) => {
+    return [...paidOnlyCollections].sort((a, b) => {
       if (sortKey === 'mode') {
         const wA = getModeWeight(a);
         const wB = getModeWeight(b);
@@ -90,20 +94,20 @@ export default function CurrentCollectionModal({ visible, lineNumber, onClose, t
       if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [collections, sortKey, sortDirection]);
+  }, [paidOnlyCollections, sortKey, sortDirection]);
 
   if (!lineNumber) return null;
 
   const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
 
-  const totalCollectedSum = collections.reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
-  const cashCollectedSum = collections
+  const totalCollectedSum = paidOnlyCollections.reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
+  const cashCollectedSum = paidOnlyCollections
     .filter((c) => (c.paymentMode || 'CASH').toUpperCase() === 'CASH')
     .reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
-  const upiCollectedSum = collections
+  const upiCollectedSum = paidOnlyCollections
     .filter((c) => (c.paymentMode || '').toUpperCase() === 'UPI')
     .reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
-  const paidAccountsCount = collections.filter((c) => Number(c.collectedAmount || c.amount || 0) > 0).length;
+  const paidAccountsCount = paidOnlyCollections.length;
 
   const renderSortArrow = (key) => {
     if (sortKey !== key) return null;
@@ -123,10 +127,10 @@ export default function CurrentCollectionModal({ visible, lineNumber, onClose, t
               </View>
               <View style={tw`flex-1`}>
                 <Text style={tw`text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                  Today's Collection Summary
+                  Collection Summary
                 </Text>
                 <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-0.5`}>
-                  Line #{lineNumber} • {formatDateFull(todayStr)}
+                  Line #{lineNumber} • {formatDateFull(targetDate)}
                 </Text>
               </View>
             </View>
@@ -218,7 +222,6 @@ export default function CurrentCollectionModal({ visible, lineNumber, onClose, t
                 style={tw`max-h-[290px]`}
                 renderItem={({ item }) => {
                   const amt = Number(item.collectedAmount || item.amount || 0);
-                  const isNotPaid = amt === 0;
                   const mode = String(item.paymentMode || 'CASH').toUpperCase();
                   const isUpi = mode === 'UPI' || mode === 'ONLINE' || mode === 'BANK';
                   const accNo = item.accountNo || item.loanAccount?.accountNo || '—';
@@ -244,32 +247,24 @@ export default function CurrentCollectionModal({ visible, lineNumber, onClose, t
 
                       {/* MODE BADGE */}
                       <View style={tw`w-16 items-center`}>
-                        {isNotPaid ? (
-                          <View style={tw`flex-row items-center justify-center w-[54px] py-0.5 rounded-md border bg-rose-50 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/50`}>
-                            <Text style={tw`text-[9px] font-extrabold text-rose-600 dark:text-rose-400`}>
-                              NOT PAID
-                            </Text>
-                          </View>
-                        ) : (
-                          <View style={tw`flex-row items-center justify-center gap-1 w-[52px] py-0.5 rounded-md border ${isUpi
-                              ? 'bg-blue-50 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900/50'
-                              : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/50'
-                            }`}>
-                            {isUpi ? (
-                              <CreditCard color="#2563eb" size={10} />
-                            ) : (
-                              <Wallet color="#16a34a" size={10} />
-                            )}
-                            <Text style={tw`text-[9px] font-extrabold ${isUpi ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                              {mode}
-                            </Text>
-                          </View>
-                        )}
+                        <View style={tw`flex-row items-center justify-center gap-1 w-[52px] py-0.5 rounded-md border ${isUpi
+                          ? 'bg-blue-50 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900/50'
+                          : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/50'
+                          }`}>
+                          {isUpi ? (
+                            <CreditCard color="#2563eb" size={10} />
+                          ) : (
+                            <Wallet color="#16a34a" size={10} />
+                          )}
+                          <Text style={tw`text-[9px] font-extrabold ${isUpi ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                            {mode}
+                          </Text>
+                        </View>
                       </View>
 
                       {/* AMOUNT */}
-                      <Text style={tw`w-16 text-xs font-black ${isNotPaid ? 'text-rose-600' : 'text-emerald-600'} text-right`}>
-                        {isNotPaid ? '₹0' : `${amt}`}
+                      <Text style={tw`w-16 text-xs font-black text-emerald-600 text-right`}>
+                        ₹{amt.toLocaleString('en-IN')}
                       </Text>
                     </View>
                   );

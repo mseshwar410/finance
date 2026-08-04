@@ -40,3 +40,31 @@ export const getHaversineDistance = (lat1, lon1, lat2, lon2) => {
     Math.sin(dLon / 2) * Math.sin(dLon / 2);
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
+
+// Extracts valid { lat, lng } object from customer object
+export const getCustomerCoords = (cust) => {
+  if (!cust) return null;
+
+  // Direct lat/lng properties
+  if (cust.latitude && cust.longitude) {
+    const lat = parseFloat(cust.latitude);
+    const lng = parseFloat(cust.longitude);
+    if (!isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)) return { lat, lng };
+  }
+  if (cust.lat && cust.lng) {
+    const lat = parseFloat(cust.lat);
+    const lng = parseFloat(cust.lng);
+    if (!isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)) return { lat, lng };
+  }
+
+  // Parse address fields
+  return (
+    extractGpsCoords(cust.areaName) ||
+    extractGpsCoords(cust.address) ||
+    extractGpsCoords(cust.customer?.address) ||
+    extractGpsCoords(cust.customer?.areaName) ||
+    extractGpsCoords(cust.gpsCoords) ||
+    extractGpsCoords(cust.location)
+  );
+};
+
