@@ -7,8 +7,8 @@ import { configureApiClient, loginRequest, fetchProfileRequest, fetchLinesReques
 
 export default function LoginScreen() {
   const { apiUrl, setApiUrl, setToken, setUser, setClientId, demoMode, setDemoMode, setLines, setLoading, loading } = useAppStore();
-  const [identifier, setIdentifier] = useState('9916666385');
-  const [password, setPassword] = useState('123123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async () => {
