@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ScrollView, Text, View, TouchableOpacity, RefreshControl, Modal } from 'react-native';
 import { ChevronRight, ChevronLeft, Calendar, X } from 'lucide-react-native';
 import tw from 'twrnc';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import useAppStore from '../../../store/useAppStore';
 import Loader from '../../../shared/components/Loader';
 import { fetchLinesRequest, fetchAccountsByLine, fetchCollectionsByDate } from '../../../services/api/apiClient';
@@ -110,24 +110,22 @@ const DatePickerModal = ({ visible, selectedDate, onSelectDate, onClose, isDark 
                   onPress={() => !isFuture && handleSelectDay(dayNum)}
                   disabled={isFuture}
                 >
-                  <View style={tw`w-7 h-7 rounded-full justify-center items-center ${
-                    isSelected
-                      ? 'bg-indigo-600'
-                      : isToday
+                  <View style={tw`w-7 h-7 rounded-full justify-center items-center ${isSelected
+                    ? 'bg-indigo-600'
+                    : isToday
                       ? 'border border-indigo-500 bg-indigo-500/10'
                       : ''
-                  }`}>
-                    <Text style={tw`text-xs font-extrabold ${
-                      isSelected
-                        ? 'text-white'
-                        : isToday
+                    }`}>
+                    <Text style={tw`text-xs font-extrabold ${isSelected
+                      ? 'text-white'
+                      : isToday
                         ? 'text-indigo-500'
                         : isFuture
-                        ? (isDark ? 'text-slate-600' : 'text-slate-400')
-                        : isDark
-                        ? 'text-slate-200'
-                        : 'text-slate-800'
-                    }`}>
+                          ? (isDark ? 'text-slate-600' : 'text-slate-400')
+                          : isDark
+                            ? 'text-slate-200'
+                            : 'text-slate-800'
+                      }`}>
                       {dayNum}
                     </Text>
                   </View>
@@ -159,7 +157,6 @@ export default function LinesScreen() {
   const lines = useAppStore((state) => state.lines);
   const setLines = useAppStore((state) => state.setLines);
   const lineCustomers = useAppStore((state) => state.lineCustomers);
-  const demoMode = useAppStore((state) => state.demoMode);
   const theme = useAppStore((state) => state.theme);
   const setLineCustomers = useAppStore((state) => state.setLineCustomers);
 
@@ -182,12 +179,8 @@ export default function LinesScreen() {
   };
 
   const loadLines = useCallback(async (isRefresh = false) => {
-    if (demoMode) return;
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
 
     try {
       const res = await fetchLinesRequest();
@@ -202,35 +195,77 @@ export default function LinesScreen() {
             totalCollected: l.totalCollected || 0,
           }));
           setLines(processed);
+          return processed;
         }
       }
+      return [];
     } catch (err) {
       console.error('loadLines error:', err);
+      return [];
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [demoMode, setLines]);
+  }, [setLines]);
 
   const fetchLineCustomers = useCallback(async (lineNumber, dateToFetch = selectedDate) => {
-    if (demoMode) return;
     try {
       const [accountsRes, collectionsRes] = await Promise.all([
         fetchAccountsByLine(lineNumber),
         fetchCollectionsByDate(dateToFetch, lineNumber),
       ]);
-      const accounts = accountsRes?.data || accountsRes || [];
-      const collections = collectionsRes?.data || collectionsRes || [];
-      if (!Array.isArray(accounts)) return;
+      const extractArray = (res) => {
+        if (Array.isArray(res)) return res;
+        if (Array.isArray(res?.data)) return res.data;
+        if (Array.isArray(res?.data?.data)) return res.data.data;
+        return [];
+      };
+
+      const accounts = extractArray(accountsRes);
+      const collections = extractArray(collectionsRes);
+
+      const getCleanKey = (val) => String(val !== undefined && val !== null ? val : '').trim().toLowerCase();
 
       const paidMap = {};
-      collections.forEach((col) => { paidMap[col.accountNo] = col; });
+      collections.forEach((col) => {
+        const key = getCleanKey(col.accountNo || col.account_no || col.account?.accountNo || col.loanAccount?.accountNo || col.loanAccountId || col.accountId || col.id);
+        if (key) paidMap[key] = col;
+      });
 
       const customers = accounts.map((acc) => {
-        const paid = paidMap[acc.accountNo];
-        const loanAmount = acc.loanAmount || 0;
-        const paidAmount = acc.paidAmount || (paid ? paid.collectedAmount : 0);
-        const balanceAmount = acc.balanceAmount !== undefined ? acc.balanceAmount : Math.max(0, loanAmount - paidAmount);
+        const accKey = getCleanKey(acc.accountNo || acc.id);
+        const paid = paidMap[accKey];
+
+        const loanAmount = acc.totalAmount !== undefined
+          ? Number(acc.totalAmount)
+          : ((Number(acc.loanAmount) || 0) + (Number(acc.interestAmount || acc.interest) || 0));
+
+        const collectedAmount = paid
+          ? Number(paid.collectedAmount !== undefined ? paid.collectedAmount : (paid.collectionAmount || paid.amount || 0))
+          : Number(acc.collectedAmount || 0);
+
+        const paidAmount = acc.paidAmount !== undefined
+          ? Number(acc.paidAmount)
+          : (paid ? collectedAmount : 0);
+
+        const balanceAmount = acc.balanceAmount !== undefined
+          ? Number(acc.balanceAmount)
+          : Math.max(0, loanAmount - paidAmount);
+
+        let status = 'PENDING';
+        if (acc.status === 'PAID' || acc.status === 'CLOSED' || acc.status === 'COMPLETED') {
+          status = 'PAID';
+        } else if (paid) {
+          if (collectedAmount > 0) {
+            status = 'PAID';
+          } else {
+            status = 'NOT_PAID';
+          }
+        } else if (acc.status) {
+          status = acc.status;
+        }
+
+        const openDate = acc.openDate;
 
         return {
           id: acc.id,
@@ -239,42 +274,54 @@ export default function LinesScreen() {
           areaName: acc.customer?.address || acc.areaName || '—',
           lineId: acc.lineNumber,
           loanAmount,
-          dueAmount: acc.dueAmount || 0,
-          collectedAmount: paid ? paid.collectedAmount : 0,
-          status: paid ? (paid.collectedAmount === 0 ? 'NOT_PAID' : 'PAID') : 'PENDING',
+          dueAmount: Number(acc.dueAmount || acc.installmentAmount || acc.due || 0),
+          collectedAmount,
+          status,
           phone: acc.customer?.mobileNumber || acc.customer?.phone || '',
-          paymentMode: paid ? paid.paymentMode : undefined,
+          paymentMode: paid ? paid.paymentMode : acc.paymentMode,
           paidAmount,
           balanceAmount,
+          openDate,
+          customerCode: acc.customer?.customerCode || acc.customerCode || null,
+          noOfDue: acc.noOfDue || 10,
+          paidDuesCount: acc.paidDuesCount !== undefined ? acc.paidDuesCount : (paid ? 1 : 0),
+          collections: acc.collections || acc.weeklyCollections || [],
         };
       });
       setLineCustomers(lineNumber, customers);
     } catch (err) {
       console.error('fetchLineCustomers error:', err);
     }
-  }, [demoMode, selectedDate, setLineCustomers]);
+  }, [selectedDate, setLineCustomers]);
 
-  useEffect(() => {
-    loadLines(false);
-  }, [loadLines]);
-
-  useEffect(() => {
-    if (lines.length > 0) {
-      lines.forEach((line) => {
-        fetchLineCustomers(line.lineNumber, selectedDate);
+  // Consolidated focus effect — runs once when focused or date changes
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      setLoading(true);
+      loadLines(false).then(async (lineList) => {
+        if (!isMounted) return;
+        const currentLines = (lineList && lineList.length > 0) ? lineList : (useAppStore.getState().lines || []);
+        await Promise.all(currentLines.map((line) => fetchLineCustomers(line.lineNumber, selectedDate)));
+        if (isMounted) setLoading(false);
+      }).catch(() => {
+        if (isMounted) setLoading(false);
       });
-    }
-  }, [selectedDate, lines, fetchLineCustomers]);
-
-  if (loading && lines.length === 0) {
-    return <Loader message="Fetching Collection Routes..." theme={theme} />;
-  }
+      return () => {
+        isMounted = false;
+      };
+    }, [selectedDate, loadLines, fetchLineCustomers])
+  );
 
   const getDateLabel = () => {
     if (selectedDate === todayStr) return 'Today';
     if (selectedDate === yesterdayStr) return 'Yesterday';
     return formatDateFull(selectedDate);
   };
+
+  if (loading && !refreshing) {
+    return <Loader message={`Fetching Collections (${getDateLabel()})...`} theme={theme} />;
+  }
 
   const isCustomDate = selectedDate !== todayStr && selectedDate !== yesterdayStr;
 
@@ -312,9 +359,11 @@ export default function LinesScreen() {
         </Text>
       ) : (
         lines.map((line) => {
-          const customers = lineCustomers[line.lineNumber];
+          const lKey = Object.keys(lineCustomers || {}).find((k) => String(k) === String(line.lineNumber));
+          const customers = lKey ? lineCustomers[lKey] : (lineCustomers[line.lineNumber] || null);
+
           const liveTotal = customers ? customers.length : null;
-          const livePaid = customers ? customers.filter((c) => Number(c.collectedAmount || 0) > 0).length : null;
+          const livePaid = customers ? customers.filter((c) => Number(c.collectedAmount || 0) > 0 || c.status === 'PAID').length : null;
           const liveTotalDue = customers ? customers.reduce((s, c) => s + Number(c.dueAmount || 0), 0) : null;
           const liveTotalCollected = customers ? customers.reduce((s, c) => s + Number(c.collectedAmount || 0), 0) : null;
 
@@ -331,7 +380,6 @@ export default function LinesScreen() {
               key={line.id || line.lineNumber}
               style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-xl border p-4 mb-3 shadow-sm`}
               onPress={() => {
-                fetchLineCustomers(line.lineNumber, selectedDate);
                 navigation.navigate('LineDetails', { lineNumber: line.lineNumber, name: line.lineName, date: selectedDate });
               }}
             >

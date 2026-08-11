@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Text, View, FlatList, TouchableOpacity, TextInput, Alert, RefreshControl, Linking, ActivityIndicator, Keyboard, TouchableWithoutFeedback } from 'react-native';
+import { Text, View, FlatList, TouchableOpacity, TextInput, Alert, RefreshControl, Linking, ActivityIndicator, Keyboard, TouchableWithoutFeedback, Platform, Animated } from 'react-native';
 import { Search, CheckCircle, Phone, Edit, ChevronDown, XCircle, MapPin, ReceiptText, Banknote, Map } from 'lucide-react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import tw from 'twrnc';
@@ -10,330 +10,14 @@ import RecordCollectionModal from '../../../shared/components/RecordCollectionMo
 import PaymentHistoryModal from '../../../shared/components/PaymentHistoryModal';
 import CurrentCollectionModal from '../../../shared/components/CurrentCollectionModal';
 import CustomerMapModal from '../../../shared/components/CustomerMapModal';
+import CloseAccountModal from '../../../shared/components/CloseAccountModal';
 import Loader from '../../../shared/components/Loader';
 import { fetchAccountsByLine, fetchCollectionsByDate, recordCollectionRequest, updateCustomerGpsRequest } from '../../../services/api/apiClient';
 import { getLocalDateString, formatDateFull, formatCurrency, getDaysSinceOpen, getCurrentWeekDays } from '../../../shared/utils/dateUtils';
 import { extractGpsCoords, getHaversineDistance } from '../../../shared/utils/mapUtils';
 import * as Location from 'expo-location';
-
-
-
-const CustomerItem = React.memo(({ cust, onOpenCustomer, onCollectClick, onQuickPay, onMarkNotPaid, onOpenHistoryModal, onAddGps, isDark, onSwipeableOpen }) => {
-  const swipeableRef = useRef(null);
-  const [showWeekly, setShowWeekly] = useState(false);
-  const [isActionLoading, setIsActionLoading] = useState(false);
-  const [isGpsLoading, setIsGpsLoading] = useState(false);
-
-  const handleCall = (phone) => {
-    swipeableRef.current?.close();
-    if (phone) {
-      Linking.openURL(`tel:${phone}`).catch(() => {
-        Alert.alert('Call Customer', `Calling ${phone}`);
-      });
-    } else {
-      Alert.alert('No Phone', 'No phone number available for this customer.');
-    }
-  };
-
-  const handleCollect = async (mode = 'CASH') => {
-    swipeableRef.current?.close();
-    setIsActionLoading(true);
-    try {
-      await onQuickPay(cust, cust.dueAmount, mode); // Direct save due amount with selected payment mode!
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
-  const handleNotPaidClick = async () => {
-    swipeableRef.current?.close();
-    setIsActionLoading(true);
-    try {
-      await onMarkNotPaid(cust); // Direct save 0 amount and move to NOT PAID section
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
-  // Left actions: Revealed when swiping RIGHT (Vertically split TOP: CASH / BOTTOM: UPI | RIGHT: NOT PAID)
-  const renderLeftActions = () => {
-    const isCashPaid = cust.status === 'PAID' && (cust.paymentMode || 'CASH').toUpperCase() === 'CASH';
-    const isUpiPaid = cust.status === 'PAID' && ((cust.paymentMode || '').toUpperCase() === 'UPI' || (cust.paymentMode || '').toUpperCase() === 'ONLINE');
-
-    return (
-      <View style={tw`flex-row mb-2 rounded-l-xl overflow-hidden`}>
-        {/* Vertically split PAID column: Top = CASH, Bottom = UPI */}
-        <View style={tw`flex-col min-w-[100px]`}>
-          {/* Top: CASH Paid Button */}
-          <TouchableOpacity
-            style={tw`flex-1 ${isCashPaid ? 'bg-slate-400 opacity-60' : 'bg-emerald-600'} justify-center items-center px-2.5 border-b border-emerald-700/60`}
-            onPress={() => handleCollect('CASH')}
-            disabled={isActionLoading || isCashPaid}
-          >
-            {isActionLoading ? (
-              <ActivityIndicator color="#ffffff" size="small" />
-            ) : (
-              <Text style={tw`text-white text-[9px] font-extrabold uppercase`}>
-                {isCashPaid ? 'CASH (PAID)' : `CASH (${cust.dueAmount})`}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Bottom: UPI Paid Button */}
-          <TouchableOpacity
-            style={tw`flex-1 ${isUpiPaid ? 'bg-slate-400 opacity-60' : 'bg-indigo-600'} justify-center items-center px-2.5`}
-            onPress={() => handleCollect('UPI')}
-            disabled={isActionLoading || isUpiPaid}
-          >
-            {isActionLoading ? (
-              <ActivityIndicator color="#ffffff" size="small" />
-            ) : (
-              <Text style={tw`text-white text-[9px] font-extrabold uppercase`}>
-                {isUpiPaid ? 'UPI (PAID)' : `UPI (${cust.dueAmount})`}
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* NOT PAID Button */}
-        <TouchableOpacity
-          style={tw`bg-red-500 justify-center items-center px-3 min-w-[75px]`}
-          onPress={handleNotPaidClick}
-          disabled={isActionLoading}
-        >
-          {isActionLoading ? (
-            <ActivityIndicator color="#ffffff" size="small" />
-          ) : (
-            <Text style={tw`text-white text-[9px] font-extrabold uppercase`}>
-              NOT PAID
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-    );
-  };
-
-  // Right actions: Revealed when swiping LEFT (Call / Edit Loan)
-  const renderRightActions = () => (
-    <View style={tw`flex-row mb-2 rounded-r-xl overflow-hidden`}>
-      <TouchableOpacity
-        style={tw`bg-sky-600 justify-center items-center px-3 min-w-[65px]`}
-        onPress={() => handleCall(cust.phone)}
-      >
-        <Phone color="#ffffff" size={16} />
-        <Text style={tw`text-white text-[9px] font-bold mt-1 uppercase`}>CALL</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={tw`bg-emerald-800 justify-center items-center px-3 min-w-[70px]`}
-        onPress={() => {
-          swipeableRef.current?.close();
-          onCollectClick(cust);
-        }}
-      >
-        <Edit color="#ffffff" size={15} />
-        <Text style={tw`text-white text-[9px] font-bold mt-1 text-center uppercase`}>EDIT</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const totalLoan = (cust.loanAmount || 0);
-  const totalPaid = cust.paidAmount !== undefined ? cust.paidAmount : (cust.status === 'PAID' ? cust.collectedAmount : 0);
-  const balance = cust.balanceAmount !== undefined ? cust.balanceAmount : Math.max(0, totalLoan - totalPaid);
-
-  const totalDues = cust.noOfDue || 10;
-  const paidDues = cust.paidDuesCount !== undefined ? cust.paidDuesCount : (cust.status === 'PAID' ? 1 : 0);
-  const durationText = getDaysSinceOpen(cust.openDate);
-
-  const currentWeekDays = useMemo(() => getCurrentWeekDays(), []);
-  const currentWeekRangeLabel = useMemo(() => {
-    const fmt = (ds) => { const p = ds.split('-'); return `${p[2]}/${p[1]}`; };
-    return `Weekly (${fmt(currentWeekDays[0].date)} - ${fmt(currentWeekDays[6].date)})`;
-  }, [currentWeekDays]);
-
-  // Build a date→amount lookup from weeklyCollections
-  const collectionMap = useMemo(() => {
-    const map = {};
-    (cust.weeklyCollections || []).forEach((c) => {
-      if (c.date) map[c.date] = c.amount || c.collectedAmount || 0;
-    });
-    return map;
-  }, [cust.weeklyCollections]);
-
-  return (
-    <Swipeable
-      ref={swipeableRef}
-      onSwipeableWillOpen={() => onSwipeableOpen?.(swipeableRef.current)}
-      renderLeftActions={renderLeftActions}
-      renderRightActions={renderRightActions}
-      friction={3}
-      leftThreshold={10}
-      rightThreshold={10}
-      activeOffsetX={[-25, 25]}
-      failOffsetY={[-15, 15]}
-      overshootLeft={false}
-      overshootRight={false}
-    >
-      <TouchableOpacity
-        activeOpacity={0.9}
-        style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-xl border p-3 mb-2.5 shadow-sm`}
-        onPress={() => onCollectClick(cust)}
-      >
-        {/* Spacious Header Row: AccNo - Name, Full Open Date, Age & Installment Badge */}
-        <View style={tw`flex-row justify-between items-start mb-2`}>
-          <View style={tw`flex-1 mr-2`}>
-            <Text style={tw`text-[15px] font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`} numberOfLines={1}>
-              {cust.accountNo} - {cust.name}
-            </Text>
-
-            <View style={tw`flex-row items-center mt-1 flex-wrap gap-x-3 gap-y-0.5`}>
-              <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Open: {formatDateFull(cust.openDate)}
-              </Text>
-              <Text style={tw`text-xs font-semibold text-amber-600`}>
-                Age: {durationText}
-              </Text>
-              {cust._gpsDistance !== undefined && (
-                <View style={tw`flex-row items-center bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/20`}>
-                  <MapPin color="#f43f5e" size={10} style={tw`mr-0.5`} />
-                  <Text style={tw`text-[10px] font-extrabold text-rose-500`}>
-                    {cust._gpsDistance >= 1000 ? `${(cust._gpsDistance / 1000).toFixed(1)} km` : `${cust._gpsDistance}m`} away
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-
-          <View style={tw`items-end`}>
-            <View style={tw`flex-row items-center gap-1.5 mb-1`}>
-              {/* History Button */}
-              <TouchableOpacity
-                style={tw`w-8 h-8 rounded-full bg-amber-500 justify-center items-center shadow-sm`}
-                onPress={() => onOpenHistoryModal(cust)}
-              >
-                <ReceiptText color="#ffffff" size={14} />
-              </TouchableOpacity>
-
-              {/* GPS Add/Update Button */}
-              <TouchableOpacity
-                style={tw`w-8 h-8 rounded-full justify-center items-center shadow-sm ${extractGpsCoords(cust.areaName || cust.address) ? 'bg-emerald-500' : 'bg-rose-400'
-                  } ${isGpsLoading ? 'opacity-80' : ''}`}
-                disabled={isGpsLoading}
-                onPress={() => {
-                  setIsGpsLoading(true);
-                  onAddGps(cust, () => setIsGpsLoading(false));
-                }}
-              >
-                {isGpsLoading
-                  ? <ActivityIndicator size="small" color="#ffffff" />
-                  : <MapPin color="#ffffff" size={14} />}
-              </TouchableOpacity>
-
-              {/* CALL Symbol Button */}
-              <TouchableOpacity
-                style={tw`w-8 h-8 rounded-full bg-sky-500 justify-center items-center shadow-sm`}
-                onPress={() => handleCall(cust.phone)}
-              >
-                <Phone color="#ffffff" size={14} />
-              </TouchableOpacity>
-            </View>
-            <Text style={tw`text-[11px] font-extrabold text-indigo-600`}>
-              Install: ₹{cust.dueAmount} ({paidDues}/{totalDues})
-            </Text>
-          </View>
-        </View>
-
-        {/* Compact Financial Formula Strip: Total Loan - Total Paid = Balance (+ Paid Today) */}
-        <View style={tw`flex-row justify-between ${isDark ? 'bg-slate-900/60 border-slate-700' : 'bg-slate-50 border-slate-200'} rounded-md py-1.5 px-1.5 my-1.5 border`}>
-
-          <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Balance</Text>
-            <Text style={tw`text-xs font-black text-rose-600`}>
-              {formatCurrency(balance)}
-            </Text>
-          </View>
-
-          <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Paid</Text>
-            <Text style={tw`text-xs font-black text-indigo-600`}>
-              {formatCurrency(totalPaid)}
-            </Text>
-          </View>
-
-          <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Loan</Text>
-            <Text style={tw`text-xs font-black ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-              {formatCurrency(totalLoan)}
-            </Text>
-          </View>
-
-          <View style={tw`flex-1 items-center`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Paid Today</Text>
-            <Text style={tw`text-xs font-black ${cust.collectedAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
-              {cust.collectedAmount > 0 ? formatCurrency(cust.collectedAmount) : '₹0'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Expandable Weekly History Strip Header (Matches MobileCollectionCard.jsx) */}
-        <View style={tw`pt-1 border-t ${isDark ? 'border-white/5' : 'border-slate-100'} flex-row justify-between items-center`}>
-          <TouchableOpacity
-            style={tw`flex-row items-center py-0.5`}
-            onPress={() => setShowWeekly(!showWeekly)}
-          >
-            <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} uppercase mr-1`}>
-              {currentWeekRangeLabel}
-            </Text>
-            <ChevronDown
-              color={isDark ? "#818cf8" : "#4f46e5"}
-              size={12}
-              style={{ transform: [{ rotate: showWeekly ? '180deg' : '0deg' }] }}
-            />
-          </TouchableOpacity>
-
-          <StatusBadge
-            status={cust.status}
-            label={cust.status === 'PAID' ? `PAID (${cust.paymentMode || 'CASH'})` : 'PENDING'}
-          />
-        </View>
-
-        {/* Collapsible 7-Day Current Week Grid (Matches MobileCollectionCard.jsx) */}
-        {showWeekly && (
-          <View style={tw`mt-1.5 p-2 ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-50 border-slate-200'} rounded-lg border`}>
-            <View style={tw`flex-row justify-between items-center`}>
-              {currentWeekDays.map((day, idx) => {
-                const isTodayPaid = day.isToday && cust.collectedAmount > 0;
-                const mapAmt = collectionMap[day.date] || 0;
-                const amt = isTodayPaid ? cust.collectedAmount : mapAmt;
-                const isPaid = amt > 0;
-
-                return (
-                  <View key={idx} style={tw`flex-1 items-center gap-1`}>
-                    <Text style={tw`text-[9px] font-extrabold uppercase ${day.isToday ? 'text-indigo-600 font-black' : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
-                      {day.dayLabel}
-                    </Text>
-                    <View style={tw`w-6 h-6 rounded-full justify-center items-center ${day.isFuture
-                      ? (isDark ? 'bg-slate-800' : 'bg-slate-100')
-                      : isPaid
-                        ? 'bg-indigo-600'
-                        : (isDark ? 'bg-slate-800 border border-rose-900/40' : 'bg-white border border-rose-200')
-                      }`}>
-                      <Text style={tw`text-[8px] font-black ${day.isFuture ? (isDark ? 'text-slate-600' : 'text-slate-300') :
-                        isPaid ? 'text-white' : 'text-rose-500'
-                        }`}>
-                        {day.isFuture ? '-' : isPaid ? `${amt}` : '0'}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-      </TouchableOpacity>
-    </Swipeable>
-  );
-});
+import LineCustomerItem from '../components/LineCustomerItem';
+import LineHeaderFilters from '../components/LineHeaderFilters';
 
 export default function LineDetailsScreen() {
   const navigation = useNavigation();
@@ -354,7 +38,6 @@ export default function LineDetailsScreen() {
   const theme = useAppStore((state) => state.theme);
   const lineCustomers = useAppStore((state) => state.lineCustomers);
   const setLineCustomers = useAppStore((state) => state.setLineCustomers);
-  const demoMode = useAppStore((state) => state.demoMode);
   const loading = useAppStore((state) => state.loading);
   const setLoading = useAppStore((state) => state.setLoading);
   const addCollection = useAppStore((state) => state.addCollection);
@@ -367,7 +50,17 @@ export default function LineDetailsScreen() {
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
   const [curColModalVisible, setCurColModalVisible] = useState(false);
   const [customerMapModalVisible, setCustomerMapModalVisible] = useState(false);
+  const [closeAccountModalVisible, setCloseAccountModalVisible] = useState(false);
   const [activeCustomer, setActiveCustomer] = useState(null);
+
+  const [toastMessage, setToastMessage] = useState(null);
+
+  useEffect(() => {
+    if (toastMessage) {
+      const timer = setTimeout(() => setToastMessage(null), 2500);
+      return () => clearTimeout(timer);
+    }
+  }, [toastMessage]);
 
   const [displayLimit, setDisplayLimit] = useState(150);
 
@@ -377,6 +70,21 @@ export default function LineDetailsScreen() {
   const [gpsNearbyList, setGpsNearbyList] = useState(null); // null = GPS mode off; array = GPS mode on
 
   const flatListRef = useRef(null);
+
+  // Saving overlay - mounted state controls full unmount after fade-out
+  const savingOpacity = useRef(new Animated.Value(0)).current;
+  const [showSavingOverlay, setShowSavingOverlay] = useState(false);
+
+  useEffect(() => {
+    if (loading) {
+      setShowSavingOverlay(true);
+      Animated.timing(savingOpacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+    } else {
+      Animated.timing(savingOpacity, { toValue: 0, duration: 350, useNativeDriver: true }).start(({ finished }) => {
+        if (finished) setShowSavingOverlay(false);
+      });
+    }
+  }, [loading, savingOpacity]);
 
   const handleGpsNearbySearch = useCallback(async () => {
     // If GPS mode is already on, clear it (toggle)
@@ -400,11 +108,11 @@ export default function LineDetailsScreen() {
       });
       const { latitude, longitude } = pos.coords;
 
-      // Ensure line customers are loaded (if initial fetch is still in progress)
+      // Ensure line customers are loaded with full metadata (openDate)
       let listToSearch = allCustomers;
-      if (listToSearch.length === 0) {
+      if (listToSearch.length === 0 || !listToSearch[0]?.openDate) {
         await loadLineData(false);
-        listToSearch = useAppStore.getState().lineCustomers[lineNumber] || [];
+        listToSearch = useAppStore.getState().lineCustomers[lineNumber] || allCustomers;
       }
 
       // Extract all customers with saved GPS coords from any address field
@@ -549,11 +257,26 @@ export default function LineDetailsScreen() {
     setHistoryModalVisible(true);
   }, []);
 
+  const handleCloseClick = useCallback((c) => {
+    Keyboard.dismiss();
+    setActiveCustomer(c);
+    setCloseAccountModalVisible(true);
+  }, []);
+
+  const handleAccountCloseSuccess = useCallback((cust, message, isError = false) => {
+    if (isError) {
+      setToastMessage({ text: message, type: 'error' });
+    } else {
+      setToastMessage({ text: message, type: 'success' });
+      loadLineData(true);
+    }
+  }, [loadLineData]);
+
   const allCustomers = lineCustomers[lineNumber] || [];
 
   // Fetch real live backend data for this line
   const loadLineData = useCallback(async (isRefresh = false) => {
-    if (demoMode || !lineNumber) return;
+    if (!lineNumber) return;
     if (isRefresh) {
       setRefreshing(true);
     } else {
@@ -561,75 +284,141 @@ export default function LineDetailsScreen() {
     }
 
     try {
-      const targetDate = selectedDate || getLocalDateString();
       const [accountsRes, collectionsRes] = await Promise.all([
         fetchAccountsByLine(lineNumber),
-        fetchCollectionsByDate(targetDate, lineNumber),
+        fetchCollectionsByDate(selectedDate || getLocalDateString(), lineNumber),
       ]);
 
-      const accounts = accountsRes?.data || accountsRes || [];
-      const collections = collectionsRes?.data || collectionsRes || [];
+      const extractArray = (res) => {
+        if (Array.isArray(res)) return res;
+        if (Array.isArray(res?.data)) return res.data;
+        if (Array.isArray(res?.data?.data)) return res.data.data;
+        return [];
+      };
 
-      if (Array.isArray(accounts)) {
-        const paidMap = {};
-        collections.forEach((col) => { paidMap[col.accountNo] = col; });
+      const accounts = extractArray(accountsRes);
+      const collections = extractArray(collectionsRes);
+      const getCleanKey = (val) => String(val !== undefined && val !== null ? val : '').trim().toLowerCase();
 
-        const customers = accounts.map((acc) => {
-          const paid = paidMap[acc.accountNo];
-          const loanAmount = (acc.loanAmount || 0) + (acc.interestAmount || 0);
-          const paidAmount = acc.paidAmount || (paid ? paid.collectedAmount : 0);
-          const balanceAmount = acc.balanceAmount !== undefined ? acc.balanceAmount : Math.max(0, loanAmount - paidAmount);
-
-          return {
-            id: acc.id,
-            name: acc.customer?.name || acc.customerName || 'Unknown',
-            accountNo: acc.accountNo,
-            areaName: acc.customer?.address || acc.areaName || '—',
-            lineId: acc.lineNumber,
-            loanAmount,
-            interestAmount: acc.interestAmount || 0,
-            dueAmount: acc.dueAmount || 0,
-            collectedAmount: paid ? paid.collectedAmount : 0,
-            status: paid ? (paid.collectedAmount === 0 ? 'NOT_PAID' : 'PAID') : 'PENDING',
-            phone: acc.customer?.mobileNumber || acc.customer?.phone || '',
-            paymentMode: paid ? paid.paymentMode : undefined,
-            customerCode: acc.customer?.customerCode || acc.customerCode || null,
-            openDate: acc.openDate || acc.createdAt || getLocalDateString(),
-            paidAmount,
-            balanceAmount,
-            noOfDue: acc.noOfDue || 10,
-            noOfDays: acc.noOfDays !== undefined ? acc.noOfDays : undefined,
-            paidDuesCount: acc.paidDuesCount || (acc.dueAmount > 0 ? Math.floor(paidAmount / acc.dueAmount) : (paid ? 1 : 0)),
-            weeklyCollections: acc.weeklyCollections || [],
-          };
+      const paidMap = {};
+      collections.forEach((col) => {
+        const keys = [
+          col.accountNo,
+          col.account_no,
+          col.account?.accountNo,
+          col.loanAccount?.accountNo,
+          col.loanAccountId,
+          col.accountId,
+          col.id,
+        ];
+        keys.forEach((k) => {
+          const cleanK = getCleanKey(k);
+          if (cleanK) paidMap[cleanK] = col;
         });
-        setLineCustomers(lineNumber, customers);
-      }
+      });
+
+      const existingList = useAppStore.getState().lineCustomers[lineNumber] || lineCustomers[lineNumber] || [];
+      const existingMap = {};
+      existingList.forEach((c) => {
+        if (c.id !== undefined && c.id !== null) existingMap[String(c.id)] = c;
+        if (c.accountNo) existingMap[getCleanKey(c.accountNo)] = c;
+      });
+
+      const customers = accounts.map((acc) => {
+        const accIdKey = acc.id !== undefined && acc.id !== null ? String(acc.id) : '';
+        const accNoKey = getCleanKey(acc.accountNo);
+        const existingCust = (accIdKey ? existingMap[accIdKey] : null) || existingMap[accNoKey];
+        const paid = paidMap[accIdKey] || paidMap[accNoKey];
+
+        const loanAmount = acc.totalAmount !== undefined
+          ? Number(acc.totalAmount)
+          : ((Number(acc.loanAmount) || 0) + (Number(acc.interestAmount || acc.interest) || 0));
+
+        const collectedAmount = paid
+          ? Number(paid.collectedAmount !== undefined ? paid.collectedAmount : (paid.collectionAmount || paid.amount || 0))
+          : (existingCust?.collectedAmount !== undefined
+            ? Number(existingCust.collectedAmount)
+            : Number(acc.collectedAmount !== undefined ? acc.collectedAmount : (acc.todayCollected || 0)));
+
+        let status = 'PENDING';
+        if (acc.status === 'PAID' || acc.status === 'CLOSED' || acc.status === 'COMPLETED') {
+          status = 'PAID';
+        } else if (paid) {
+          if (collectedAmount > 0) {
+            status = 'PAID';
+          } else {
+            status = 'NOT_PAID';
+          }
+        } else if (acc.status === 'NOT_PAID' || acc.status === 'NOT PAID') {
+          status = 'NOT_PAID';
+        } else if (existingCust?.status && existingCust.status !== 'PENDING') {
+          status = existingCust.status;
+        } else if (collectedAmount > 0) {
+          status = 'PAID';
+        } else if (acc.status) {
+          status = acc.status;
+        }
+
+        const paymentMode = paid ? paid.paymentMode : (existingCust?.paymentMode || acc.paymentMode || undefined);
+        const paidAmount = Number(acc.paidAmount !== undefined ? acc.paidAmount : (acc.totalPaid || acc.paid || (collectedAmount > 0 ? collectedAmount : (existingCust?.paidAmount || 0))));
+        const balanceAmount = acc.balanceAmount !== undefined ? Number(acc.balanceAmount) : Math.max(0, loanAmount - paidAmount);
+        const dueAmount = Number(acc.dueAmount || acc.installmentAmount || acc.due || 0);
+        const openDate = acc.openDate || acc.open_date || acc.startDate || acc.loanDate || acc.createdAt || acc.customer?.openDate || acc.customer?.createdAt || existingCust?.openDate || getLocalDateString();
+        const calculatedTotalDues = (dueAmount > 0 && loanAmount > 0) ? Math.round(loanAmount / dueAmount) : Number(acc.noOfDue || 10);
+        const calculatedPaidDues = (dueAmount > 0 && paidAmount > 0) ? Math.floor(paidAmount / dueAmount) : (status === 'PAID' || collectedAmount > 0 ? 1 : 0);
+
+        return {
+          id: acc.id,
+          name: acc.customer?.name || acc.customerName || acc.name || 'Unknown',
+          accountNo: acc.accountNo || '',
+          areaName: acc.customer?.address || acc.areaName || acc.address || '—',
+          lineId: acc.lineNumber || lineNumber,
+          loanAmount,
+          interestAmount: Number(acc.interestAmount || acc.interest || 0),
+          dueAmount,
+          collectedAmount,
+          status,
+          phone: acc.customer?.mobileNumber || acc.customer?.phone || acc.phone || acc.mobileNumber || '',
+          paymentMode,
+          customerCode: acc.customer?.customerCode || acc.customerCode || null,
+          openDate,
+          paidAmount,
+          balanceAmount,
+          noOfDue: calculatedTotalDues,
+          noOfDays: acc.noOfDays !== undefined ? acc.noOfDays : undefined,
+          paidDuesCount: calculatedPaidDues,
+          weeklyCollections: acc.collections || acc.weeklyCollections || existingCust?.weeklyCollections || [],
+          collections: acc.collections || acc.weeklyCollections || existingCust?.collections || [],
+        };
+      });
+
+      setLineCustomers(lineNumber, customers);
     } catch (err) {
       console.error('LineDetailsScreen fetch error:', err);
     } finally {
       setFetching(false);
       setRefreshing(false);
     }
-  }, [demoMode, lineNumber, setLineCustomers]);
+  }, [lineNumber, setLineCustomers]);
 
   useEffect(() => {
-    loadLineData(false);
-  }, [loadLineData]);
+    if (lineNumber) {
+      loadLineData(false);
+    }
+  }, [lineNumber, selectedDate]);
 
   const filteredCustomers = useMemo(() => {
     let sourceList = gpsNearbyList !== null ? gpsNearbyList : allCustomers;
+    const q = String(searchQuery || '').toLowerCase().trim();
 
-    return sourceList.filter((cust) => {
-      const q = String(searchQuery || '').toLowerCase().trim();
-
-      const name = String(cust.name || '').toLowerCase();
+    const filtered = sourceList.filter((cust) => {
       const accountNo = String(cust.accountNo || '').toLowerCase();
+      const name = String(cust.name || '').toLowerCase();
 
       const matchesSearch =
         !q ||
-        name.includes(q) ||
-        accountNo.includes(q);
+        accountNo.includes(q) ||
+        name.includes(q);
 
       const isPaid = cust.status === 'PAID' || Number(cust.collectedAmount || 0) > 0;
       const isNotPaid = cust.status === 'NOT_PAID' || cust.status === 'NOT PAID';
@@ -645,6 +434,42 @@ export default function LineDetailsScreen() {
       }
 
       return matchesSearch && matchesTab;
+    });
+
+    if (!q) return filtered;
+
+    // Rank search results: Exact accountNo first (e.g. 95 at top rank 1), then prefix, then partial (195, 295)
+    return [...filtered].sort((a, b) => {
+      const accA = String(a.accountNo || '').toLowerCase();
+      const accB = String(b.accountNo || '').toLowerCase();
+      const nameA = String(a.name || '').toLowerCase();
+      const nameB = String(b.name || '').toLowerCase();
+
+      const getMatchRank = (acc, name) => {
+        if (acc === q) return 1;          // Rank 1: Exact accountNo match (e.g. 95)
+        if (acc.startsWith(q)) return 2;   // Rank 2: AccountNo starts with q (e.g. 950)
+        if (name === q) return 3;         // Rank 3: Exact name match
+        if (name.startsWith(q)) return 4;  // Rank 4: Name starts with q
+        if (acc.includes(q)) return 5;     // Rank 5: AccountNo contains q (e.g. 195, 295)
+        if (name.includes(q)) return 6;    // Rank 6: Name contains q
+        return 7;
+      };
+
+      const rankA = getMatchRank(accA, nameA);
+      const rankB = getMatchRank(accB, nameB);
+
+      if (rankA !== rankB) {
+        return rankA - rankB;
+      }
+
+      // Same rank tier tie-breaker: nearest GPS distance if GPS mode is active
+      if (a._gpsDistance !== undefined && b._gpsDistance !== undefined) {
+        return a._gpsDistance - b._gpsDistance;
+      }
+      if (a._gpsDistance !== undefined) return -1;
+      if (b._gpsDistance !== undefined) return 1;
+
+      return 0;
     });
   }, [allCustomers, searchQuery, filterTab, gpsNearbyList]);
 
@@ -694,18 +519,65 @@ export default function LineDetailsScreen() {
     }
   }, [displayLimit, filteredCustomers.length]);
 
+  const updateCustomerCollectionState = useCallback((cust, amount, mode) => {
+    addCollection(lineNumber, amount, mode, cust);
+    const newStatus = amount === 0 ? 'NOT_PAID' : 'PAID';
+
+    // 1. Explicitly update standard mode lineCustomers array in state to trigger instant tab transition
+    const currentStoreList = useAppStore.getState().lineCustomers[lineNumber] || [];
+    if (currentStoreList.length > 0) {
+      const updatedStoreList = currentStoreList.map((c) => {
+        if (c.id === cust.id || (c.accountNo && String(c.accountNo) === String(cust.accountNo))) {
+          const newPaidAmount = (Number(c.paidAmount) || 0) + amount;
+          const newBalanceAmount = Math.max(0, (Number(c.loanAmount) || 0) - newPaidAmount);
+          const newDueAmount = Number(c.dueAmount || 0);
+          const newPaidDuesCount = newDueAmount > 0 && newPaidAmount > 0
+            ? Math.floor(newPaidAmount / newDueAmount)
+            : (newStatus === 'PAID' ? 1 : 0);
+          return {
+            ...c,
+            status: newStatus,
+            collectedAmount: amount,
+            paymentMode: mode,
+            paidAmount: newPaidAmount,
+            balanceAmount: newBalanceAmount,
+            paidDuesCount: newPaidDuesCount,
+          };
+        }
+        return c;
+      });
+      setLineCustomers(lineNumber, updatedStoreList);
+    }
+
+    // 2. Explicitly update GPS mode nearby array if GPS mode is active
+    setGpsNearbyList((prev) => {
+      if (!prev) return null;
+      return prev.map((c) => {
+        if (c.id === cust.id || (c.accountNo && String(c.accountNo) === String(cust.accountNo))) {
+          const newPaidAmount = (Number(c.paidAmount) || 0) + amount;
+          const newBalanceAmount = Math.max(0, (Number(c.loanAmount) || 0) - newPaidAmount);
+          const newDueAmount = Number(c.dueAmount || 0);
+          const newPaidDuesCount = newDueAmount > 0 && newPaidAmount > 0
+            ? Math.floor(newPaidAmount / newDueAmount)
+            : (newStatus === 'PAID' ? 1 : 0);
+          return {
+            ...c,
+            status: newStatus,
+            collectedAmount: amount,
+            paymentMode: mode,
+            paidAmount: newPaidAmount,
+            balanceAmount: newBalanceAmount,
+            paidDuesCount: newPaidDuesCount,
+          };
+        }
+        return c;
+      });
+    });
+  }, [lineNumber, addCollection, setLineCustomers]);
+
   // Quick Pay Handler (Directly saves due amount with selected payment mode on swipe button press)
   const handleQuickPay = useCallback(async (cust, amount, mode = 'CASH') => {
     setLoading(true);
-    if (demoMode) {
-      setTimeout(() => {
-        addCollection(lineNumber, amount, mode, cust);
-        setLoading(false);
-        Alert.alert('Collection Saved', `Recorded ₹${amount} (${mode}) payment for ${cust.name}.`);
-      }, 300);
-      return;
-    }
-
     try {
       const payload = {
         loanAccountId: cust.id,
@@ -715,32 +587,22 @@ export default function LineDetailsScreen() {
         paymentMode: mode,
       };
       const res = await recordCollectionRequest(payload);
-      if (res && res.statusCode === 200) {
-        addCollection(lineNumber, amount, mode, cust);
-        // Alert.alert('Saved', `₹${amount} recorded for ${cust.name}.`);
-        loadLineData(true);
+      if (res && (res.statusCode === 200 || res.success || res.status === 200 || res.id)) {
+        updateCustomerCollectionState(cust, amount, mode);
+        setToastMessage({ text: `₹${amount} (${mode}) saved for ${cust.name}`, type: 'success' });
       } else {
-        Alert.alert('Error', res?.message || 'Save failed');
+        setToastMessage({ text: res?.message || 'Save failed. Please retry.', type: 'error' });
       }
     } catch (err) {
-      Alert.alert('Save Failed', err.response?.data?.message || err.message || 'API error');
+      setToastMessage({ text: err.response?.data?.message || err.message || 'API call failed. Please retry.', type: 'error' });
     } finally {
       setLoading(false);
     }
-  }, [demoMode, lineNumber, addCollection, loadLineData, setLoading]);
+  }, [selectedDate, updateCustomerCollectionState, setLoading]);
 
   // Direct Not Paid Handler (Directly saves 0 amount while staying on current tab)
   const handleMarkNotPaid = useCallback(async (cust) => {
     setLoading(true);
-    if (demoMode) {
-      setTimeout(() => {
-        addCollection(lineNumber, 0, 'CASH', cust);
-        setLoading(false);
-        Alert.alert('Not Paid Entry', `${cust.name} marked as NOT PAID (₹0).`);
-      }, 300);
-      return;
-    }
-
     try {
       const payload = {
         loanAccountId: cust.id,
@@ -750,31 +612,21 @@ export default function LineDetailsScreen() {
         paymentMode: 'CASH',
       };
       const res = await recordCollectionRequest(payload);
-      if (res && res.statusCode === 200) {
-        addCollection(lineNumber, 0, 'CASH', cust);
-        loadLineData(true);
+      if (res && (res.statusCode === 200 || res.success || res.status === 200 || res.id)) {
+        updateCustomerCollectionState(cust, 0, 'CASH');
+        setToastMessage({ text: `${cust.name} marked as NOT PAID`, type: 'success' });
       } else {
-        Alert.alert('Error', res?.message || 'Save failed');
+        setToastMessage({ text: res?.message || 'Save failed. Please retry.', type: 'error' });
       }
     } catch (err) {
-      Alert.alert('Save Failed', err.response?.data?.message || err.message || 'API error');
+      setToastMessage({ text: err.response?.data?.message || err.message || 'API call failed. Please retry.', type: 'error' });
     } finally {
       setLoading(false);
     }
-  }, [demoMode, lineNumber, addCollection, loadLineData, setLoading]);
+  }, [selectedDate, updateCustomerCollectionState, setLoading]);
 
   const handleSaveCollection = async (amountNum, mode) => {
     setLoading(true);
-    if (demoMode) {
-      setTimeout(() => {
-        addCollection(lineNumber, amountNum, mode, activeCustomer);
-        setLoading(false);
-        setCollectionModalVisible(false);
-        Alert.alert('Collection Saved', 'Receipt logged offline successfully!');
-      }, 500);
-      return;
-    }
-
     try {
       const payload = {
         loanAccountId: activeCustomer.id,
@@ -784,25 +636,26 @@ export default function LineDetailsScreen() {
         paymentMode: mode,
       };
       const res = await recordCollectionRequest(payload);
-      if (res && res.statusCode === 200) {
-        addCollection(lineNumber, amountNum, mode, activeCustomer);
+      if (res && (res.statusCode === 200 || res.success || res.status === 200 || res.id)) {
+        updateCustomerCollectionState(activeCustomer, amountNum, mode);
         setCollectionModalVisible(false);
-        loadLineData(true);
+        setToastMessage({ text: `Collection ₹${amountNum} (${mode}) saved for ${activeCustomer.name}`, type: 'success' });
       } else {
-        Alert.alert('Error', res.message || 'Post failed');
+        setToastMessage({ text: res?.message || 'Save failed. Please retry.', type: 'error' });
       }
     } catch (err) {
-      Alert.alert('Save Collection Failed', err.response?.data?.message || err.message || 'API error.');
+      setToastMessage({ text: err.response?.data?.message || err.message || 'API call failed. Please retry.', type: 'error' });
     } finally {
       setLoading(false);
     }
   };
 
   const renderItem = useCallback(({ item }) => (
-    <CustomerItem
+    <LineCustomerItem
       cust={item}
       onOpenCustomer={handleOpenCustomer}
       onCollectClick={handleCollectClick}
+      onCloseClick={handleCloseClick}
       onQuickPay={handleQuickPay}
       onMarkNotPaid={handleMarkNotPaid}
       onOpenHistoryModal={handleOpenHistoryModal}
@@ -810,7 +663,7 @@ export default function LineDetailsScreen() {
       isDark={isDark}
       onSwipeableOpen={handleSwipeableOpen}
     />
-  ), [handleOpenCustomer, handleCollectClick, handleQuickPay, handleMarkNotPaid, handleOpenHistoryModal, handleAddGps, isDark, handleSwipeableOpen]);
+  ), [handleOpenCustomer, handleCollectClick, handleCloseClick, handleQuickPay, handleMarkNotPaid, handleOpenHistoryModal, handleAddGps, isDark, handleSwipeableOpen]);
 
   const keyExtractor = useCallback((item) => String(item.id || item.accountNo), []);
 
@@ -822,80 +675,19 @@ export default function LineDetailsScreen() {
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <View style={tw`flex-1 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
-        {/* Search & Filters */}
-        <View style={tw`${isDark ? 'bg-slate-800 border-b border-slate-700' : 'bg-white border-b border-slate-200'} p-3`}>
-          <View style={tw`flex-row items-center gap-2 mb-2.5`}>
-            <View style={tw`flex-1 flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-2.5 h-[38px]`}>
-              <Search color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-1.5`} />
-              <TextInput
-                style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-[13px]`}
-                placeholder="Search by name or A/C no..."
-                placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                returnKeyType="done"
-                onSubmitEditing={Keyboard.dismiss}
-              />
-              {!!searchQuery && (
-                <TouchableOpacity onPress={() => { setSearchQuery(''); Keyboard.dismiss(); }} style={tw`p-1 ml-1`}>
-                  <XCircle color={isDark ? "#94a3b8" : "#64748b"} size={16} />
-                </TouchableOpacity>
-              )}
-            </View>
-
-
-
-            {/* GPS Nearby Search Icon Button */}
-            <TouchableOpacity
-              style={tw`w-[38px] h-[38px] rounded-lg border justify-center items-center ${gpsNearbyList !== null
-                ? 'border-rose-500 bg-rose-500'
-                : (isDark ? 'border-rose-900/50 bg-rose-950/40' : 'border-rose-200 bg-rose-50')
-                }`}
-              onPress={() => { Keyboard.dismiss(); handleGpsNearbySearch(); }}
-              disabled={isLocating}
-            >
-              {isLocating
-                ? <ActivityIndicator size="small" color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} />
-                : <MapPin color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} size={18} />}
-            </TouchableOpacity>
-
-            {/* Current Date Collection Summary Icon Button */}
-            <TouchableOpacity
-              style={tw`w-[38px] h-[38px] rounded-lg border border-emerald-200 bg-emerald-50 ${isDark ? 'border-emerald-900/50 bg-emerald-950/40' : ''} justify-center items-center`}
-              onPress={() => { Keyboard.dismiss(); setCurColModalVisible(true); }}
-            >
-              <Banknote color="#10b981" size={18} />
-            </TouchableOpacity>
-
-
-            {/* Customer Map View Icon Button */}
-            <TouchableOpacity
-              style={tw`w-[38px] h-[38px] rounded-lg border border-indigo-200 bg-indigo-50 ${isDark ? 'border-indigo-900/50 bg-indigo-950/40' : ''} justify-center items-center`}
-              onPress={() => { Keyboard.dismiss(); setCustomerMapModalVisible(true); }}
-            >
-              <Map color="#6366f1" size={18} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={tw`flex-row justify-between`}>
-            {['ALL', 'COLLECT', 'PAID', 'NOT PAID'].map((tab) => {
-              const isSelected = filterTab === tab;
-              const count = tabCounts[tab] || 0;
-
-              return (
-                <TouchableOpacity
-                  key={tab}
-                  style={tw`flex-1 items-center py-1.5 rounded-md ${isSelected ? (isDark ? 'bg-indigo-500/15' : 'bg-indigo-50') : ''}`}
-                  onPress={() => { Keyboard.dismiss(); setFilterTab(tab); }}
-                >
-                  <Text style={tw`text-[11px] ${isSelected ? 'text-indigo-500 font-bold' : (isDark ? 'text-slate-400' : 'text-slate-500')} font-semibold`}>
-                    {tab} <Text style={tw`text-[10px] ${isSelected ? 'text-indigo-600 font-extrabold' : (isDark ? 'text-slate-500' : 'text-slate-400')}`}>({count})</Text>
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
+        <LineHeaderFilters
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          gpsNearbyList={gpsNearbyList}
+          handleGpsNearbySearch={handleGpsNearbySearch}
+          isLocating={isLocating}
+          setCurColModalVisible={setCurColModalVisible}
+          setCustomerMapModalVisible={setCustomerMapModalVisible}
+          filterTab={filterTab}
+          setFilterTab={setFilterTab}
+          tabCounts={tabCounts}
+          isDark={isDark}
+        />
 
         {/* ── GPS Mode Banner ── */}
         {gpsNearbyList !== null && (
@@ -912,21 +704,11 @@ export default function LineDetailsScreen() {
           </View>
         )}
 
-        {(loading || (fetching && allCustomers.length > 0)) && (
-          <View style={tw`flex-row items-center justify-center py-1.5 px-4 ${loading
-            ? (isDark ? 'bg-emerald-900/60 border-b border-emerald-700/40' : 'bg-emerald-50 border-b border-emerald-200')
-            : (isDark ? 'bg-indigo-900/40 border-b border-indigo-700/30' : 'bg-indigo-50 border-b border-indigo-200')
-            }`}>
-            <ActivityIndicator
-              size="small"
-              color={loading ? '#10b981' : (isDark ? '#818cf8' : '#4f46e5')}
-            />
-            <Text style={tw`ml-2 text-[11px] font-bold ${loading
-              ? (isDark ? 'text-emerald-300' : 'text-emerald-700')
-              : (isDark ? 'text-indigo-300' : 'text-indigo-600')
-              }`}>
-              {loading ? 'Saving payment...' : 'Syncing data...'}
-            </Text>
+        {/* Fetching refresh banner (non-animated, top strip) */}
+        {(fetching && allCustomers.length > 0 && !loading) && (
+          <View style={tw`flex-row items-center justify-center py-1.5 px-4 ${isDark ? 'bg-indigo-900/40 border-b border-indigo-700/30' : 'bg-indigo-50 border-b border-indigo-200'}`}>
+            <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
+            <Text style={tw`ml-2 text-[11px] font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>Syncing data...</Text>
           </View>
         )}
 
@@ -1011,6 +793,43 @@ export default function LineDetailsScreen() {
           title={`Line #${lineNumber} Customer Map`}
           isDark={isDark}
         />
+
+        <CloseAccountModal
+          visible={closeAccountModalVisible}
+          customer={activeCustomer}
+          selectedDate={selectedDate}
+          onClose={() => setCloseAccountModalVisible(false)}
+          onSuccess={handleAccountCloseSuccess}
+          theme={theme}
+        />
+
+        {!!toastMessage && (
+          <View style={tw`absolute bottom-6 left-4 right-4 ${toastMessage.type === 'error' ? 'bg-rose-950/95 border-rose-500/50' : 'bg-slate-900/95 dark:bg-indigo-600 border-emerald-500/30'} px-4 py-3 rounded-xl shadow-lg flex-row items-center gap-2.5 z-50 border`}>
+            {toastMessage.type === 'error' ? (
+              <XCircle color="#f43f5e" size={18} />
+            ) : (
+              <CheckCircle color="#10b981" size={18} />
+            )}
+            <Text style={tw`text-white text-xs font-extrabold flex-1`}>
+              {toastMessage.text || toastMessage}
+            </Text>
+          </View>
+        )}
+        {/* Centered animated "Saving payment..." overlay — fully unmounts after fade-out */}
+        {showSavingOverlay && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              tw`absolute inset-0 items-center justify-center z-50`,
+              { opacity: savingOpacity },
+            ]}
+          >
+            <View style={tw`${isDark ? 'bg-slate-800 border-slate-600' : 'bg-white border-slate-200'} border rounded-2xl px-8 py-5 items-center`}>
+              <ActivityIndicator size="large" color="#10b981" />
+              <Text style={tw`mt-3 text-sm font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Saving payment...</Text>
+            </View>
+          </Animated.View>
+        )}
       </View>
     </TouchableWithoutFeedback>
   );

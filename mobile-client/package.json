@@ -9,6 +9,7 @@
     "axios": "^1.18.1",
     "expo": "~57.0.10",
     "expo-build-properties": "~57.0.8",
+    "expo-local-authentication": "~57.0.2",
     "expo-location": "~57.0.7",
     "expo-speech-recognition": "^56.0.1",
     "expo-status-bar": "~57.0.1",

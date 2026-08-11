@@ -125,18 +125,18 @@ export const MOCK_LINES = [
 
 export const MOCK_LINE_CUSTOMERS = {
   1: [
-    { id: 101, name: 'Ramesh Kumar', accountNo: 'LA-10024', areaName: 'Main Bazaar', lineId: 1, loanAmount: 25000, dueAmount: 500, collectedAmount: 500, status: 'PAID', phone: '9876543210', paymentMode: 'CASH' },
-    { id: 102, name: 'Sanjay Dutt', accountNo: 'LA-10036', areaName: 'Gandhi Nagar', lineId: 1, loanAmount: 15000, dueAmount: 300, collectedAmount: 0, status: 'PENDING', phone: '9812345678' },
-    { id: 103, name: 'Anil Gupta', accountNo: 'LA-10018', areaName: 'Station Road', lineId: 1, loanAmount: 20000, dueAmount: 350, collectedAmount: 350, status: 'PAID', phone: '9922334455', paymentMode: 'CASH' },
-    { id: 104, name: 'Meena Kumari', accountNo: 'LA-10052', areaName: 'Temple Street', lineId: 1, loanAmount: 30000, dueAmount: 600, collectedAmount: 0, status: 'PENDING', phone: '9898989898' },
-    { id: 105, name: 'Sunil Verma', accountNo: 'LA-10064', areaName: 'Main Bazaar', lineId: 1, loanAmount: 10000, dueAmount: 200, collectedAmount: 0, status: 'PENDING', phone: '9777666555' },
+    { id: 101, name: 'Ramesh Kumar', accountNo: 'LA-10024', areaName: 'Main Bazaar', lineId: 1, loanAmount: 25000, dueAmount: 500, collectedAmount: 500, status: 'PAID', phone: '9876543210', paymentMode: 'CASH', openDate: '2026-06-01' },
+    { id: 102, name: 'Sanjay Dutt', accountNo: 'LA-10036', areaName: 'Gandhi Nagar', lineId: 1, loanAmount: 15000, dueAmount: 300, collectedAmount: 0, status: 'PENDING', phone: '9812345678', openDate: '2026-06-10' },
+    { id: 103, name: 'Anil Gupta', accountNo: 'LA-10018', areaName: 'Station Road', lineId: 1, loanAmount: 20000, dueAmount: 350, collectedAmount: 350, status: 'PAID', phone: '9922334455', paymentMode: 'CASH', openDate: '2026-05-15' },
+    { id: 104, name: 'Meena Kumari', accountNo: 'LA-10052', areaName: 'Temple Street', lineId: 1, loanAmount: 30000, dueAmount: 600, collectedAmount: 0, status: 'PENDING', phone: '9898989898', openDate: '2026-06-20' },
+    { id: 105, name: 'Sunil Verma', accountNo: 'LA-10064', areaName: 'Main Bazaar', lineId: 1, loanAmount: 10000, dueAmount: 200, collectedAmount: 0, status: 'PENDING', phone: '9777666555', openDate: '2026-07-01' },
   ],
   2: [
-    { id: 201, name: 'Priya Sharma', accountNo: 'LA-10041', areaName: 'Market Yard', lineId: 2, loanAmount: 50000, dueAmount: 1000, collectedAmount: 1000, status: 'PAID', phone: '9555666777', paymentMode: 'UPI' },
-    { id: 202, name: 'Rajesh Kanna', accountNo: 'LA-10045', areaName: 'Subhash Road', lineId: 2, loanAmount: 20000, dueAmount: 400, collectedAmount: 0, status: 'PENDING', phone: '9444111222' },
+    { id: 201, name: 'Priya Sharma', accountNo: 'LA-10041', areaName: 'Market Yard', lineId: 2, loanAmount: 50000, dueAmount: 1000, collectedAmount: 1000, status: 'PAID', phone: '9555666777', paymentMode: 'UPI', openDate: '2026-05-01' },
+    { id: 202, name: 'Rajesh Kanna', accountNo: 'LA-10045', areaName: 'Subhash Road', lineId: 2, loanAmount: 20000, dueAmount: 400, collectedAmount: 0, status: 'PENDING', phone: '9444111222', openDate: '2026-06-15' },
   ],
   3: [
-    { id: 301, name: 'Vijay Mallya', accountNo: 'LA-10099', areaName: 'King Road', lineId: 3, loanAmount: 100000, dueAmount: 2000, collectedAmount: 0, status: 'PENDING', phone: '9000000001' },
+    { id: 301, name: 'Vijay Mallya', accountNo: 'LA-10099', areaName: 'King Road', lineId: 3, loanAmount: 100000, dueAmount: 2000, collectedAmount: 0, status: 'PENDING', phone: '9000000001', openDate: '2026-04-01' },
   ]
 };
 

@@ -1,48 +1,38 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Text, View, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, StatusBar } from 'react-native';
-import { Smartphone, Lock, Eye, EyeOff } from 'lucide-react-native';
+import { Smartphone, Lock, Eye, EyeOff, Fingerprint } from 'lucide-react-native';
+import * as LocalAuthentication from 'expo-local-authentication';
 import tw from 'twrnc';
 import useAppStore from '../../../store/useAppStore';
 import { configureApiClient, loginRequest, fetchProfileRequest, fetchLinesRequest } from '../../../services/api/apiClient';
 
 export default function LoginScreen() {
-  const { apiUrl, setApiUrl, setToken, setUser, setClientId, demoMode, setDemoMode, setLines, setLoading, loading } = useAppStore();
-  const [identifier, setIdentifier] = useState('');
+  const { apiUrl, setApiUrl, setToken, setUser, setClientId, setLines, setLoading, loading, biometricsEnabled, savedCredentials, setSavedCredentials } = useAppStore();
+  const [identifier, setIdentifier] = useState(savedCredentials?.identifier || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = async () => {
-
-    if (demoMode) {
-      setLoading(true);
-      setTimeout(() => {
-        setToken('demo-token-123456');
-        setUser({ name: 'Alexander Collector', email: 'alex@microfinance.com', role: 'EMPLOYEE' });
-        setClientId(1);
-        setLoading(false);
-      }, 600);
-      return;
-    }
-
-    if (!identifier || !password) {
+  const executeLogin = useCallback(async (loginId, loginPass) => {
+    if (!loginId || !loginPass) {
       Alert.alert('Validation Error', 'Username/Email and Password are required.');
       return;
     }
 
     setLoading(true);
     try {
-      const result = await loginRequest(identifier, password);
+      const result = await loginRequest(loginId, loginPass);
       if (result && result.statusCode === 200) {
         const { accessToken } = result.data;
         configureApiClient(apiUrl, accessToken);
         setToken(accessToken);
+        setSavedCredentials({ identifier: loginId, password: loginPass });
 
         const profile = await fetchProfileRequest(accessToken);
         if (profile && profile.statusCode === 200) {
           setUser(profile.data);
           setClientId(profile.data.clientId || 1);
         } else {
-          setUser({ name: 'Field Employee', email: identifier, role: 'EMPLOYEE' });
+          setUser({ name: 'Field Employee', email: loginId, role: 'EMPLOYEE' });
         }
 
         // Fetch lines after login
@@ -62,7 +52,50 @@ export default function LoginScreen() {
     } finally {
       setLoading(false);
     }
+  }, [apiUrl, setToken, setUser, setClientId, setLines, setLoading, setSavedCredentials]);
+
+  const handleLogin = () => {
+    executeLogin(identifier, password);
   };
+
+  const handleBiometricLogin = useCallback(async () => {
+    if (!savedCredentials?.identifier || !savedCredentials?.password) {
+      Alert.alert('No Saved Fingerprint', 'Please log in with password first to register your fingerprint.');
+      return;
+    }
+
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+
+      if (!hasHardware || !isEnrolled) {
+        Alert.alert('Biometrics Unavailable', 'Fingerprint or Face ID is not set up on this device.');
+        return;
+      }
+
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Fingerprint Login for Loan App',
+        fallbackLabel: 'Use Password',
+      });
+
+      if (result.success) {
+        setIdentifier(savedCredentials.identifier);
+        executeLogin(savedCredentials.identifier, savedCredentials.password);
+      }
+    } catch (err) {
+      Alert.alert('Biometric Error', err.message || 'Fingerprint authentication failed.');
+    }
+  }, [savedCredentials, executeLogin]);
+
+  // Auto-prompt Fingerprint on screen mount if enabled and credentials saved
+  useEffect(() => {
+    if (biometricsEnabled && savedCredentials?.identifier && savedCredentials?.password) {
+      const timer = setTimeout(() => {
+        handleBiometricLogin();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [biometricsEnabled, savedCredentials, handleBiometricLogin]);
 
   return (
     <KeyboardAvoidingView
@@ -120,35 +153,36 @@ export default function LoginScreen() {
           </View>
 
           {/* API URL */}
-          <Text style={tw`text-xs text-slate-500 font-semibold mt-3 mb-1.5`}>Server URL</Text>
+          {/* <Text style={tw`text-xs text-slate-500 font-semibold mt-3 mb-1.5`}>Server URL</Text>
           <TextInput
             style={tw`bg-slate-100 border border-slate-200 rounded-lg px-3 h-[46px] text-slate-600 text-xs`}
             value={apiUrl}
             onChangeText={setApiUrl}
             autoCapitalize="none"
             editable={!loading}
-          />
-
-          {/* Demo Mode Toggle */}
-          <TouchableOpacity
-            style={tw`flex-row items-center justify-between mt-3 mb-1`}
-            onPress={() => setDemoMode(!demoMode)}
-          >
-            <Text style={tw`text-xs text-slate-500`}>Demo / Offline Mode</Text>
-            <View style={tw`w-10 h-5 rounded-full ${demoMode ? 'bg-amber-400' : 'bg-slate-300'} justify-center px-0.5`}>
-              <View style={tw`w-4 h-4 rounded-full bg-white shadow-sm ${demoMode ? 'self-end' : 'self-start'}`} />
-            </View>
-          </TouchableOpacity>
+          /> */}
 
           {loading ? (
             <ActivityIndicator size="large" color="#818cf8" style={tw`my-3`} />
           ) : (
-            <TouchableOpacity
-              style={tw`bg-indigo-600 rounded-lg h-12 justify-center items-center mt-4 flex-row shadow-sm`}
-              onPress={handleLogin}
-            >
-              <Text style={tw`text-white text-[15px] font-bold`}>Sign In</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity
+                style={tw`bg-indigo-600 rounded-lg h-12 justify-center items-center mt-4 flex-row shadow-sm`}
+                onPress={handleLogin}
+              >
+                <Text style={tw`text-white text-[15px] font-bold`}>Sign In</Text>
+              </TouchableOpacity>
+
+              {biometricsEnabled && savedCredentials?.identifier && (
+                <TouchableOpacity
+                  style={tw`bg-indigo-50 border border-indigo-200 rounded-lg h-12 justify-center items-center mt-2.5 flex-row gap-2`}
+                  onPress={handleBiometricLogin}
+                >
+                  <Fingerprint color="#4f46e5" size={20} />
+                  <Text style={tw`text-indigo-600 text-sm font-bold`}>Sign In with Fingerprint</Text>
+                </TouchableOpacity>
+              )}
+            </>
           )}
         </View>
 

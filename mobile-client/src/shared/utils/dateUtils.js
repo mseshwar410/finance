@@ -18,7 +18,13 @@ export const getLocalDateString = (date = new Date()) => {
 export const formatDateFull = (dateStr) => {
   if (!dateStr) return '—';
   try {
-    const d = new Date(dateStr);
+    const str = String(dateStr).trim();
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+      const [, y, m, d] = isoMatch;
+      return `${d}/${m}/${y}`;
+    }
+    const d = new Date(str);
     if (isNaN(d.getTime())) return String(dateStr);
     const day = String(d.getDate()).padStart(2, '0');
     const month = String(d.getMonth() + 1).padStart(2, '0');
@@ -41,18 +47,25 @@ export const getDaysSinceOpen = (openDateStr) => {
   let d = 0;
   if (openDateStr) {
     try {
-      const start = new Date(openDateStr);
-      const now = new Date();
-      now.setHours(0, 0, 0, 0);
+      const str = String(openDateStr).trim();
+      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      let start;
+      if (isoMatch) {
+        const [, y, m, day] = isoMatch;
+        start = new Date(Number(y), Number(m) - 1, Number(day));
+      } else {
+        start = new Date(str);
+      }
       if (!isNaN(start.getTime())) {
+        start.setHours(0, 0, 0, 0);
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
         d = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
       }
     } catch (_) { }
   }
   const w = Math.floor(d / 7);
-  // If it's been at least a week, count today as a full day
   if (w >= 1) d += 1;
-  // Recalculate weeks after possible addition
   const weeks = Math.floor(d / 7);
 
   return `${d}D | ${weeks}W`;

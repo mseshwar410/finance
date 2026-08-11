@@ -13,7 +13,6 @@ export default function VouchersScreen() {
   const cashCounts = useAppStore((state) => state.cashCounts);
   const setCashCounts = useAppStore((state) => state.setCashCounts);
   const dashboard = useAppStore((state) => state.dashboard);
-  const demoMode = useAppStore((state) => state.demoMode);
   const loading = useAppStore((state) => state.loading);
   const setLoading = useAppStore((state) => state.setLoading);
   const addVoucher = useAppStore((state) => state.addVoucher);
@@ -38,16 +37,6 @@ export default function VouchersScreen() {
     }
 
     setLoading(true);
-    if (demoMode) {
-      setTimeout(() => {
-        addVoucher({ id: Date.now(), categoryName: expenseCategory, amount: amountNum, description: expenseDesc, date: getLocalDateString() });
-        setExpenseAmount('');
-        setExpenseDesc('');
-        setLoading(false);
-        Alert.alert('Success', 'Expense voucher saved locally.');
-      }, 500);
-      return;
-    }
 
     try {
       const res = await addVoucherRequest({ amount: amountNum, description: expenseDesc, lineNumber: parseInt(expenseLine), categoryId: 1 });

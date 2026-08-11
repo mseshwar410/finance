@@ -15,11 +15,13 @@ const useAppStore = create((set, get) => ({
   token: null,
   user: null,
   clientId: null,
-  demoMode: false,
   apiUrl: process.env.EXPO_PUBLIC_API_URL,
+  biometricsEnabled: false,
+  savedCredentials: null,
 
   setApiUrl: (url) => set({ apiUrl: url }),
-  setDemoMode: (val) => set({ demoMode: val }),
+  setBiometricsEnabled: (enabled) => set({ biometricsEnabled: enabled }),
+  setSavedCredentials: (savedCredentials) => set({ savedCredentials }),
 
   setToken: (token) => {
     const { apiUrl } = get();
@@ -33,7 +35,15 @@ const useAppStore = create((set, get) => ({
   logout: () => {
     const { apiUrl } = get();
     configureApiClient(apiUrl, null);
-    set({ token: null, user: null, clientId: null });
+    set({
+      token: null,
+      user: null,
+      clientId: null,
+      lines: [],
+      lineCustomers: {},
+      vouchers: [],
+      dashboard: INITIAL_DASHBOARD,
+    });
   },
 
   // ─── Theme ──────────────────────────────────────────────────────────────────
@@ -65,7 +75,56 @@ const useAppStore = create((set, get) => ({
 
   addCollection: (lineId, amountNum, mode, customer) =>
     set((state) => {
-      const list = state.lineCustomers[lineId] || [];
+      const targetKey = Object.keys(state.lineCustomers).find((k) => String(k) === String(lineId)) || lineId;
+      const list = state.lineCustomers[targetKey] || state.lineCustomers[lineId] || [];
+      const newStatus = amountNum === 0 ? 'NOT_PAID' : 'PAID';
+
+      const matchCust = (c) => {
+        if (!c || !customer) return false;
+        const cId = c.id !== undefined && c.id !== null ? String(c.id).trim() : '';
+        const targetId = customer.id !== undefined && customer.id !== null ? String(customer.id).trim() : '';
+        if (cId && targetId && cId === targetId) return true;
+
+        const cAcc = c.accountNo !== undefined && c.accountNo !== null ? String(c.accountNo).trim().toLowerCase() : '';
+        const targetAcc = customer.accountNo !== undefined && customer.accountNo !== null ? String(customer.accountNo).trim().toLowerCase() : '';
+        if (cAcc && targetAcc && cAcc === targetAcc) return true;
+
+        return false;
+      };
+
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      const updatedList = list.map((c) => {
+        if (!matchCust(c)) return c;
+
+        const newPaidAmount = (Number(c.paidAmount) || 0) + amountNum;
+        const newBalanceAmount = Math.max(0, (Number(c.loanAmount) || 0) - newPaidAmount);
+        const dueAmount = Number(c.dueAmount || 0);
+        const newPaidDuesCount = dueAmount > 0 ? Math.floor(newPaidAmount / dueAmount) : (newStatus === 'PAID' ? 1 : 0);
+
+        const newCollection = {
+          id: Date.now(),
+          collectionDate: todayStr,
+          collectionAmount: c.dueAmount,
+          collectedAmount: amountNum,
+          paymentMode: mode,
+        };
+
+        const updatedCollections = [newCollection, ...(c.collections || c.weeklyCollections || [])];
+
+        return {
+          ...c,
+          status: newStatus,
+          collectedAmount: amountNum,
+          paymentMode: mode,
+          paidAmount: newPaidAmount,
+          balanceAmount: newBalanceAmount,
+          paidDuesCount: newPaidDuesCount,
+          collections: updatedCollections,
+          weeklyCollections: updatedCollections,
+        };
+      });
+
       return {
         dashboard: {
           ...state.dashboard,
@@ -75,13 +134,12 @@ const useAppStore = create((set, get) => ({
         },
         lineCustomers: {
           ...state.lineCustomers,
-          [lineId]: list.map((c) =>
-            c.id === customer.id ? { ...c, status: 'PAID', collectedAmount: amountNum, paymentMode: mode } : c
-          ),
+          [targetKey]: updatedList,
+          [lineId]: updatedList,
         },
         lines: state.lines.map((l) =>
-          l.lineNumber === lineId
-            ? { ...l, collectedCount: (l.collectedCount || 0) + 1, totalCollected: (l.totalCollected || 0) + amountNum }
+          String(l.lineNumber) === String(lineId)
+            ? { ...l, collectedCount: (l.collectedCount || 0) + (amountNum > 0 ? 1 : 0), totalCollected: (l.totalCollected || 0) + amountNum }
             : l
         ),
       };

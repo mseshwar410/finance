@@ -24,7 +24,7 @@ const Tab = createBottomTabNavigator();
 const LinesStack = createStackNavigator();
 
 // ─── Shared custom header ─────────────────────────────────────────────────────
-function AppHeader({ title, showBack, navigation, isDark, demoMode }) {
+function AppHeader({ title, showBack, navigation, isDark }) {
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -47,10 +47,10 @@ function AppHeader({ title, showBack, navigation, isDark, demoMode }) {
         {title}
       </Text>
 
-      <View style={tw`flex-row items-center px-2 py-1 rounded-xl ${demoMode ? 'bg-amber-500/15' : 'bg-emerald-500/15'}`}>
-        <View style={tw`w-1.5 h-1.5 rounded-full mr-1.5 ${demoMode ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-        <Text style={tw`text-[10px] font-bold ${demoMode ? 'text-amber-500' : 'text-emerald-500'}`}>
-          {demoMode ? 'DEMO' : 'LIVE'}
+      <View style={tw`flex-row items-center px-2 py-1 rounded-xl bg-emerald-500/15`}>
+        <View style={tw`w-1.5 h-1.5 rounded-full mr-1.5 bg-emerald-500`} />
+        <Text style={tw`text-[10px] font-bold text-emerald-500`}>
+          LIVE
         </Text>
       </View>
     </View>
@@ -60,7 +60,6 @@ function AppHeader({ title, showBack, navigation, isDark, demoMode }) {
 // ─── Lines stack (with back-button headers) ───────────────────────────────────
 function LinesStackNavigator() {
   const theme = useAppStore((state) => state.theme);
-  const demoMode = useAppStore((state) => state.demoMode);
   const isDark = theme === 'dark';
 
   const todayStr = getLocalDateString();
@@ -75,15 +74,14 @@ function LinesStackNavigator() {
           const lineTitle = route.params?.name || (route.params?.lineNumber ? `Line #${route.params.lineNumber}` : 'Due Sheet');
           const title =
             route.name === 'LinesList' ? 'Collection Lines'
-            : route.name === 'LineDetails' ? `${lineTitle} (${dateTag})`
-            : 'Borrower Profile';
+              : route.name === 'LineDetails' ? `${lineTitle} (${dateTag})`
+                : 'Borrower Profile';
           return (
             <AppHeader
               title={title}
               showBack={showBack}
               navigation={navigation}
               isDark={isDark}
-              demoMode={demoMode}
             />
           );
         },
@@ -98,7 +96,6 @@ function LinesStackNavigator() {
 // ─── Main bottom tabs ─────────────────────────────────────────────────────────
 function MainTabs() {
   const theme = useAppStore((state) => state.theme);
-  const demoMode = useAppStore((state) => state.demoMode);
   const isDark = theme === 'dark';
   const insets = useSafeAreaInsets();
 
@@ -117,7 +114,7 @@ function MainTabs() {
 
   // Titles for each tab's header
   const tabTitles = {
-    Home: 'FinServ Dashboard',
+    Home: 'Varavu Dashboard',
     Lines: 'Collection Lines',
     Vouchers: 'Vouchers & Drawer',
     Profile: 'Collector Settings',
@@ -132,7 +129,6 @@ function MainTabs() {
             showBack={false}
             navigation={navigation}
             isDark={isDark}
-            demoMode={demoMode}
           />
         ),
         tabBarStyle,
