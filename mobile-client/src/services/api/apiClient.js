@@ -7,12 +7,13 @@ let currentBaseUrl = process.env.EXPO_PUBLIC_API_URL;
 let currentToken = null;
 
 export const configureApiClient = (url, token = null) => {
-  currentBaseUrl = url;
+  const targetUrl = url || process.env.EXPO_PUBLIC_API_URL;
+  currentBaseUrl = targetUrl;
   currentToken = token;
   clientInstance = axios.create({
-    baseURL: `${url}/api/v1`,
+    baseURL: `${targetUrl}/api/v1`,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
-    timeout: 8000
+    timeout: 30000
   });
 
   // API Call Debug Logging Interceptors

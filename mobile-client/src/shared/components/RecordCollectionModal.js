@@ -51,7 +51,17 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
           style={tw`flex-1 justify-center items-center bg-black/60 px-4`}
         >
           <TouchableWithoutFeedback>
-            <View style={tw`w-[86%] max-w-xs ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'} rounded-2xl p-4 shadow-2xl`}>
+            <View style={tw`w-[86%] max-w-xs ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'} rounded-2xl p-4 shadow-2xl overflow-hidden relative`}>
+
+              {/* Centered saving payment overlay when saving */}
+              {loading && (
+                <View style={tw`absolute inset-0 ${isDark ? 'bg-slate-900/95' : 'bg-white/95'} items-center justify-center z-50 p-4`}>
+                  <ActivityIndicator size="large" color="#10b981" />
+                  <Text style={tw`mt-3 text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                    Saving payment...
+                  </Text>
+                </View>
+              )}
 
               {/* Header Row */}
               <View style={tw`flex-row justify-between items-start mb-3`}>
@@ -65,7 +75,8 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
                 </View>
                 <TouchableOpacity
                   onPress={onClose}
-                  style={tw`w-6 h-6 rounded-full ${isDark ? 'bg-rose-950/80 border border-rose-800/60' : 'bg-rose-100'} justify-center items-center`}
+                  disabled={loading}
+                  style={tw`w-6 h-6 rounded-full ${isDark ? 'bg-rose-950/80 border border-rose-800/60' : 'bg-rose-100'} justify-center items-center ${loading ? 'opacity-40' : ''}`}
                 >
                   <X color={isDark ? '#f87171' : '#e11d48'} size={13} />
                 </TouchableOpacity>
@@ -115,7 +126,6 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
                     placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
                     autoFocus={true}
                     showSoftInputOnFocus={true}
-                    selectTextOnFocus={true}
                     returnKeyType="done"
                     onSubmitEditing={handleSubmit}
                     multiline={false}
@@ -166,9 +176,9 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
 
               {/* Action Button */}
               {loading ? (
-                <View style={tw`items-center py-2.5`}>
-                  <ActivityIndicator size="small" color="#818cf8" />
-                  <Text style={tw`text-[10px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-1`}>Saving...</Text>
+                <View style={tw`w-full h-10 rounded-xl justify-center items-center flex-row gap-2 ${isDark ? 'bg-slate-800 border border-slate-700' : 'bg-emerald-50 border border-emerald-200'}`}>
+                  <ActivityIndicator size="small" color="#10b981" />
+                  <Text style={tw`text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Saving payment...</Text>
                 </View>
               ) : (
                 <TouchableOpacity

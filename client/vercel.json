@@ -15,7 +15,7 @@
     "rewrites": [
         {
             "source": "/api/:path*",
-            "destination": "https://fin-ser-08-2026.up.railway.app/api/:path*"
+            "destination": "https://fin-ser-09-2026.up.railway.app/api/:path*"
         },
         {
             "source": "/(.*)",

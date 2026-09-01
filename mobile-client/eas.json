@@ -17,7 +17,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://fin-ser-08-2026.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://fin-ser-09-2026.up.railway.app"
       }
     },
     "production": {
@@ -26,7 +26,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://fin-ser-08-2026.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://fin-ser-09-2026.up.railway.app"
       }
     }
   },

@@ -7,10 +7,16 @@ import useAppStore from '../../../store/useAppStore';
 import { configureApiClient, loginRequest, fetchProfileRequest, fetchLinesRequest } from '../../../services/api/apiClient';
 
 export default function LoginScreen() {
-  const { apiUrl, setApiUrl, setToken, setUser, setClientId, setLines, setLoading, loading, biometricsEnabled, savedCredentials, setSavedCredentials } = useAppStore();
+  const { apiUrl, setApiUrl, setToken, setUser, setClientId, setLines, setLoading, loading, biometricsEnabled, setBiometricsEnabled, savedCredentials, setSavedCredentials } = useAppStore();
   const [identifier, setIdentifier] = useState(savedCredentials?.identifier || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (savedCredentials?.identifier && !identifier) {
+      setIdentifier(savedCredentials.identifier);
+    }
+  }, [savedCredentials]);
 
   const executeLogin = useCallback(async (loginId, loginPass) => {
     if (!loginId || !loginPass) {
@@ -26,6 +32,7 @@ export default function LoginScreen() {
         configureApiClient(apiUrl, accessToken);
         setToken(accessToken);
         setSavedCredentials({ identifier: loginId, password: loginPass });
+        setBiometricsEnabled(true);
 
         const profile = await fetchProfileRequest(accessToken);
         if (profile && profile.statusCode === 200) {
@@ -48,11 +55,11 @@ export default function LoginScreen() {
       }
     } catch (error) {
       const errMsg = error.response?.data?.message || error.message || `Unable to connect to server at ${apiUrl}.`;
-      Alert.alert('Login Connection Failed', errMsg);
+      Alert.alert('Login Connection Failed', String(errMsg));
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, setToken, setUser, setClientId, setLines, setLoading, setSavedCredentials]);
+  }, [apiUrl, setToken, setUser, setClientId, setLines, setLoading, setSavedCredentials, setBiometricsEnabled]);
 
   const handleLogin = () => {
     executeLogin(identifier, password);
@@ -74,7 +81,7 @@ export default function LoginScreen() {
       }
 
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Fingerprint Login for Loan App',
+        promptMessage: 'Fingerprint Login for வரவு',
         fallbackLabel: 'Use Password',
       });
 
@@ -99,18 +106,20 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={tw`flex-1 bg-slate-50`}
     >
       <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
-      <ScrollView contentContainerStyle={tw`p-6 pb-10 flex-grow justify-center`}>
-        {/* Logo Block */}
-        <View style={tw`items-center mb-8`}>
-          <View style={tw`w-[90px] h-[90px] rounded-full bg-indigo-50 border border-indigo-200 justify-center items-center mb-4`}>
-            <Smartphone color="#4f46e5" size={48} />
+      <ScrollView
+        contentContainerStyle={tw`px-5 pt-12 pb-36 flex-grow`}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Enhanced Header Title */}
+        <View style={tw`items-center mt-4 mb-6`}>
+          <View style={tw`px-6 py-2 rounded-full bg-indigo-50 border border-indigo-100 justify-center items-center shadow-sm`}>
+            <Text style={tw`text-2xl font-extrabold text-indigo-600 tracking-wider`}>வரவு</Text>
           </View>
-          <Text style={tw`text-[26px] font-bold text-slate-800`}>Welcome Back</Text>
-          {/* <Text style={tw`text-sm text-slate-500 mt-1.5`}>Loan Management System</Text> */}
         </View>
 
         {/* Form Card */}
@@ -184,12 +193,6 @@ export default function LoginScreen() {
               )}
             </>
           )}
-        </View>
-
-        {/* Footer */}
-        <View style={tw`items-center mt-8`}>
-          <Text style={tw`text-xs text-slate-500`}>Secure Multi-tenant Platform</Text>
-          <Text style={tw`text-[10px] text-slate-400 mt-1`}>Ver 2.0.0 (React Navigation)</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

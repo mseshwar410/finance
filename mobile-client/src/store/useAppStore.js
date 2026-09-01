@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureApiClient } from '../services/api/apiClient';
 
 const INITIAL_DASHBOARD = {
@@ -10,18 +12,20 @@ const INITIAL_DASHBOARD = {
   overdueCount: 0,
 };
 
-const useAppStore = create((set, get) => ({
-  // ─── Auth ───────────────────────────────────────────────────────────────────
-  token: null,
-  user: null,
-  clientId: null,
-  apiUrl: process.env.EXPO_PUBLIC_API_URL,
-  biometricsEnabled: false,
-  savedCredentials: null,
+const useAppStore = create(
+  persist(
+    (set, get) => ({
+      // ─── Auth ───────────────────────────────────────────────────────────────────
+      token: null,
+      user: null,
+      clientId: null,
+      apiUrl: process.env.EXPO_PUBLIC_API_URL,
+      biometricsEnabled: false,
+      savedCredentials: null,
 
-  setApiUrl: (url) => set({ apiUrl: url }),
-  setBiometricsEnabled: (enabled) => set({ biometricsEnabled: enabled }),
-  setSavedCredentials: (savedCredentials) => set({ savedCredentials }),
+      setApiUrl: (url) => set({ apiUrl: url }),
+      setBiometricsEnabled: (enabled) => set({ biometricsEnabled: enabled }),
+      setSavedCredentials: (savedCredentials) => set({ savedCredentials }),
 
   setToken: (token) => {
     const { apiUrl } = get();
@@ -170,6 +174,24 @@ const useAppStore = create((set, get) => ({
   // ─── Loading ─────────────────────────────────────────────────────────────────
   loading: false,
   setLoading: (loading) => set({ loading }),
-}));
+}),
+  {
+    name: 'varavu-app-storage',
+    storage: createJSONStorage(() => AsyncStorage),
+    partialize: (state) => ({
+      biometricsEnabled: state.biometricsEnabled,
+      savedCredentials: state.savedCredentials,
+      token: state.token,
+      user: state.user,
+      clientId: state.clientId,
+    }),
+    onRehydrateStorage: () => (state) => {
+      const activeUrl = process.env.EXPO_PUBLIC_API_URL || state?.apiUrl;
+      if (activeUrl) {
+        configureApiClient(activeUrl, state?.token || null);
+      }
+    },
+  }
+));
 
 export default useAppStore;
