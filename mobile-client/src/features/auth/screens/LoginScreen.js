@@ -194,6 +194,15 @@ export default function LoginScreen() {
             </>
           )}
         </View>
+
+        {/* API Endpoint Info at Bottom of Page */}
+        <View style={tw`mt-6 items-center px-4 py-3 bg-white rounded-xl border border-slate-200 shadow-sm`}>
+          <Text style={tw`text-xs text-slate-400 font-semibold tracking-wide uppercase`}>API Server Endpoint</Text>
+          <Text style={tw`text-xs text-indigo-600 font-mono mt-1 text-center`}>
+            {apiUrl ? `${apiUrl}/api/v1` : 'Not Configured'}
+          </Text>
+
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
