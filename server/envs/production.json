@@ -103,7 +103,7 @@
     "database": {
         "sql": {
             "connectionLimit": 10,
-            "host": "varavu-varavu092026.g.aivencloud.com",
+            "host": "varavu-varavu092026.a.aivencloud.com",
             "port": 17505,
             "username": "avnadmin",
             "password": "AVNS_LUtj2rH5UATUPT_4YZV",
