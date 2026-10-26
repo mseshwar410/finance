@@ -527,38 +527,14 @@ export default function LineDetailsScreen() {
   };
 
   const updateCustomerCollectionState = useCallback((cust, amount, mode) => {
+    // addCollection already correctly updates lineCustomers in the Zustand store
+    // (paidAmount, balanceAmount, status, collectedAmount, paymentMode, paidDuesCount)
+    // Do NOT re-read and re-apply the amount from the store after this call — that
+    // would cause a double-deduction (balance shown as too low on first render).
     addCollection(lineNumber, amount, mode, cust);
     const newStatus = amount === 0 ? 'NOT_PAID' : 'PAID';
 
-    // 1. Explicitly update standard mode lineCustomers array in state to trigger instant tab transition
-    const currentStoreList = useAppStore.getState().lineCustomers[lineNumber] || [];
-    if (currentStoreList.length > 0) {
-      const updatedStoreList = currentStoreList.map((c) => {
-        const isMatch = String(c.id) === String(cust.id) ||
-          (c.accountNo !== undefined && c.accountNo !== null && String(c.accountNo) === String(cust.accountNo));
-        if (isMatch) {
-          const newPaidAmount = (Number(c.paidAmount) || 0) + amount;
-          const newBalanceAmount = Math.max(0, (Number(c.loanAmount) || 0) - newPaidAmount);
-          const newDueAmount = Number(c.dueAmount || 0);
-          const newPaidDuesCount = newDueAmount > 0 && newPaidAmount > 0
-            ? Math.floor(newPaidAmount / newDueAmount)
-            : (newStatus === 'PAID' ? 1 : 0);
-          return {
-            ...c,
-            status: newStatus,
-            collectedAmount: amount,
-            paymentMode: mode,
-            paidAmount: newPaidAmount,
-            balanceAmount: newBalanceAmount,
-            paidDuesCount: newPaidDuesCount,
-          };
-        }
-        return c;
-      });
-      setLineCustomers(lineNumber, updatedStoreList);
-    }
-
-    // 2. Explicitly update GPS mode nearby array if GPS mode is active
+    // Explicitly update GPS mode nearby array if GPS mode is active
     setGpsNearbyList((prev) => {
       if (!prev) return null;
       return prev.map((c) => {
@@ -584,7 +560,7 @@ export default function LineDetailsScreen() {
         return c;
       });
     });
-  }, [lineNumber, addCollection, setLineCustomers]);
+  }, [lineNumber, addCollection]);
 
   // Quick Pay Handler (Directly saves due amount with selected payment mode on swipe button press)
   const handleQuickPay = useCallback(async (cust, amount, mode = 'CASH') => {
