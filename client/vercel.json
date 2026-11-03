@@ -15,7 +15,7 @@
     "rewrites": [
         {
             "source": "/api/:path*",
-            "destination": "https://loan-management-qk98.onrender.com*"
+            "destination": "https://loan-management-qk98.onrender.com/:path*"
         },
         {
             "source": "/(.*)",
