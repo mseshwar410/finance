@@ -103,10 +103,10 @@
     "database": {
         "sql": {
             "connectionLimit": 10,
-            "host": "mysql-20003e99-varavu-varavu102026.l.aivencloud.com",
-            "port": 21312,
+            "host": "varavu112026-finserdeveloper-5937.j.aivencloud.com",
+            "port": 25383,
             "username": "avnadmin",
-            "password": "AVNS_-lO1I-Sy_TaOGsAgK7L",
+            "password": "AVNS_3xbRk0U5Gz1YzytrlnF",
             "database": "ak_dev",
             "allowSeed": false,
             "performance": {
