@@ -217,6 +217,13 @@ model Line {
   thittamType   String   @db.VarChar(150) // thittam scheme type
   weeklyDay     String?  @db.VarChar(50)
 
+  // Default parameters for line
+  interestPerHundred Float?   @default(0)
+  processingFee      Float?   @default(0)
+  noOfDues           Int?     @default(100)
+  overdueDays        Int?     @default(100)
+  status             Status   @default(ACTIVE)
+
   createdBy     Int?
   updatedBy     Int?
   createdByUser SuperAdmin? @relation("LineCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)

@@ -76,7 +76,7 @@ export class AuthService {
 
         // Generate tokens
         const payload = { sub: superAdmin.id, email: superAdmin.email, role, uniqueCode, companyName };
-        const accessToken = this.jwtService.sign(payload, { expiresIn: '3h' });
+        const accessToken = this.jwtService.sign(payload, { expiresIn: '24h' });
         const refreshToken = this.jwtService.sign(payload, { expiresIn: '24h' });
 
         return {
@@ -290,7 +290,7 @@ export class AuthService {
             }
 
             const newPayload = { sub: superAdmin.id, email: superAdmin.email, role, uniqueCode, companyName };
-            const accessToken = this.jwtService.sign(newPayload, { expiresIn: '3h' });
+            const accessToken = this.jwtService.sign(newPayload, { expiresIn: '24h' });
             const newRefreshToken = this.jwtService.sign(newPayload, { expiresIn: '24h' });
 
             return {
@@ -338,12 +338,22 @@ export class AuthService {
         const client = user.clients[0] || user.client || null;
         const subscription = client?.subscription || null;
 
+        const isDbSuperAdmin = user.role?.code === 'SUPER_ADMIN';
+        let resolvedRole = isDbSuperAdmin ? 'super_admin' : user.role?.code.toLowerCase() || 'admin';
+        if (user.clients.length > 0 || user.clientId) {
+            if (!isDbSuperAdmin) {
+                resolvedRole = user.role?.code.toLowerCase() || 'admin';
+            }
+        } else if (!user.role && user.clients.length === 0) {
+            resolvedRole = 'super_admin';
+        }
+
         return {
             id: user.id,
             name: user.name,
             email: user.email,
             phone: user.phone || 'N/A',
-            role: user.role?.code.toLowerCase() || 'user',
+            role: resolvedRole,
             createdAt: user.createdAt,
             client: client
                 ? {

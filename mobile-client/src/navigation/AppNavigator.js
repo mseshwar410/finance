@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { LayoutDashboard, Route, Receipt, User, ArrowLeft, Building } from 'lucide-react-native';
+import { ArrowLeft, Building, Calendar, Filter, Home, MapPin, Receipt, Route, Settings } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import tw from 'twrnc';
 import useAppStore from '../store/useAppStore';
@@ -14,18 +14,48 @@ import LoginScreen from '../features/auth/screens/LoginScreen';
 
 // Feature screens
 import DashboardScreen from '../features/dashboard/screens/DashboardScreen';
+import AccountManagementScreen from '../features/accounts/screens/AccountManagementScreen';
+import OpenAccountScreen from '../features/accounts/screens/OpenAccountScreen';
+import LineManagementScreen from '../features/lines/screens/LineManagementScreen';
+import LineSettingsScreen from '../features/lines/screens/LineSettingsScreen';
 import LinesScreen from '../features/lines/screens/LinesScreen';
 import LineDetailsScreen from '../features/lines/screens/LineDetailsScreen';
 import VouchersScreen from '../features/vouchers/screens/VouchersScreen';
+import AddressScreen from '../features/address/screens/AddressScreen';
 import ProfileScreen from '../features/profile/screens/ProfileScreen';
 
 const AuthStack = createStackNavigator();
 const Tab = createBottomTabNavigator();
+const HomeStack = createStackNavigator();
 const LinesStack = createStackNavigator();
 
 // ─── Shared custom header ─────────────────────────────────────────────────────
-function AppHeader({ title, showBack, navigation, isDark }) {
+function AppHeader({ title, showBack, navigation, isDark, isHome, isLineDetails, isFilterActive }) {
   const insets = useSafeAreaInsets();
+  const todayLabel = formatDateFull(getLocalDateString());
+
+  if (isHome) {
+    return (
+      <View
+        style={[
+          tw`bg-white border-b border-slate-200 px-4 pb-3 flex-row items-center justify-between`,
+          { paddingTop: insets.top + 8 },
+        ]}
+      >
+        <View style={tw`w-20`} />
+        <Text style={tw`text-[20px] font-extrabold tracking-tight text-slate-700`}>
+          varavu
+        </Text>
+        <View style={tw`flex-row items-center justify-end w-24`}>
+          <Calendar color="#475569" size={14} />
+          <Text style={tw`text-[12px] font-semibold text-slate-600 ml-1`} numberOfLines={1}>
+            {todayLabel}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View
       style={[
@@ -47,13 +77,70 @@ function AppHeader({ title, showBack, navigation, isDark }) {
         {title}
       </Text>
 
-      <View style={tw`flex-row items-center px-2 py-1 rounded-xl bg-emerald-500/15`}>
-        <View style={tw`w-1.5 h-1.5 rounded-full mr-1.5 bg-emerald-500`} />
-        <Text style={tw`text-[10px] font-bold text-emerald-500`}>
-          LIVE
-        </Text>
-      </View>
+      {isLineDetails ? (
+        <TouchableOpacity
+          onPress={() => navigation?.setParams?.({ openFilterTick: Date.now() })}
+          style={tw`p-1.5 rounded-xl ${
+            isFilterActive
+              ? 'bg-indigo-600'
+              : isDark
+              ? 'bg-slate-700/70'
+              : 'bg-slate-100'
+          }`}
+          activeOpacity={0.75}
+        >
+          <Filter color={isFilterActive ? '#ffffff' : isDark ? '#cbd5e1' : '#475569'} size={17} />
+        </TouchableOpacity>
+      ) : (
+        <View style={tw`flex-row items-center px-2 py-1 rounded-xl bg-emerald-500/15`}>
+          <View style={tw`w-1.5 h-1.5 rounded-full mr-1.5 bg-emerald-500`} />
+          <Text style={tw`text-[10px] font-bold text-emerald-500`}>
+            LIVE
+          </Text>
+        </View>
+      )}
     </View>
+  );
+}
+
+// ─── Home stack (Dashboard + Account Management sub-screens) ──────────────────
+function HomeStackNavigator() {
+  const theme = useAppStore((state) => state.theme);
+  const isDark = theme === 'dark';
+
+  return (
+    <HomeStack.Navigator
+      screenOptions={({ route, navigation }) => ({
+        header: () => {
+          const isHome = route.name === 'DashboardHome';
+          const title =
+            route.name === 'AccountManagement'
+              ? 'Account Management'
+              : route.name === 'OpenAccount'
+              ? 'Open Account'
+              : route.name === 'LineManagement'
+              ? 'Line Management'
+              : route.name === 'LineSettings'
+              ? 'Line Settings'
+              : 'varavu';
+          return (
+            <AppHeader
+              title={title}
+              showBack={!isHome}
+              navigation={navigation}
+              isDark={isDark}
+              isHome={isHome}
+            />
+          );
+        },
+      })}
+    >
+      <HomeStack.Screen name="DashboardHome" component={DashboardScreen} />
+      <HomeStack.Screen name="AccountManagement" component={AccountManagementScreen} />
+      <HomeStack.Screen name="OpenAccount" component={OpenAccountScreen} />
+      <HomeStack.Screen name="LineManagement" component={LineManagementScreen} />
+      <HomeStack.Screen name="LineSettings" component={LineSettingsScreen} />
+    </HomeStack.Navigator>
   );
 }
 
@@ -82,6 +169,8 @@ function LinesStackNavigator() {
               showBack={showBack}
               navigation={navigation}
               isDark={isDark}
+              isLineDetails={route.name === 'LineDetails'}
+              isFilterActive={Boolean(route.params?.isLoanFilterActive)}
             />
           );
         },
@@ -114,8 +203,9 @@ function MainTabs() {
 
   // Titles for each tab's header
   const tabTitles = {
-    Home: 'Varavu Dashboard',
+    Home: 'varavu',
     Lines: 'Collection Lines',
+    Address: 'Address Book',
     Vouchers: 'Vouchers & Drawer',
     Profile: 'Collector Settings',
   };
@@ -129,6 +219,7 @@ function MainTabs() {
             showBack={false}
             navigation={navigation}
             isDark={isDark}
+            isHome={route.name === 'Home'}
           />
         ),
         tabBarStyle,
@@ -136,17 +227,19 @@ function MainTabs() {
         tabBarInactiveTintColor: inactiveColor,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
         tabBarIcon: ({ color }) => {
-          if (route.name === 'Home') return <LayoutDashboard color={color} size={22} />;
+          if (route.name === 'Home') return <Home color={color} size={22} />;
           if (route.name === 'Lines') return <Route color={color} size={22} />;
+          if (route.name === 'Address') return <MapPin color={color} size={22} />;
           if (route.name === 'Vouchers') return <Receipt color={color} size={22} />;
-          if (route.name === 'Profile') return <User color={color} size={22} />;
+          if (route.name === 'Profile') return <Settings color={color} size={22} />;
         },
       })}
     >
-      <Tab.Screen name="Home" component={DashboardScreen} />
+      <Tab.Screen name="Home" component={HomeStackNavigator} options={{ headerShown: false }} />
       <Tab.Screen name="Lines" component={LinesStackNavigator} options={{ headerShown: false }} />
+      <Tab.Screen name="Address" component={AddressScreen} />
       <Tab.Screen name="Vouchers" component={VouchersScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Settings' }} />
     </Tab.Navigator>
   );
 }

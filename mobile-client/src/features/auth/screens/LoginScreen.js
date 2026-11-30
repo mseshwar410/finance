@@ -1,16 +1,27 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Text, View, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, StatusBar } from 'react-native';
-import { Smartphone, Lock, Eye, EyeOff, Fingerprint } from 'lucide-react-native';
+import { Smartphone, Lock, Eye, EyeOff, Fingerprint, Wifi, WifiOff, RefreshCw } from 'lucide-react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import tw from 'twrnc';
 import useAppStore from '../../../store/useAppStore';
-import { configureApiClient, loginRequest, fetchProfileRequest, fetchLinesRequest } from '../../../services/api/apiClient';
+import { configureApiClient, loginRequest, fetchProfileRequest, fetchLinesRequest, formatApiErrorMessage, checkServerConnectivity } from '../../../services/api/apiClient';
 
 export default function LoginScreen() {
   const { apiUrl, setApiUrl, setToken, setUser, setClientId, setLines, setLoading, loading, biometricsEnabled, setBiometricsEnabled, savedCredentials, setSavedCredentials } = useAppStore();
   const [identifier, setIdentifier] = useState(savedCredentials?.identifier || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [serverStatus, setServerStatus] = useState({ checking: true, ok: false, error: null });
+
+  const testConnection = useCallback(async () => {
+    setServerStatus((prev) => ({ ...prev, checking: true }));
+    const result = await checkServerConnectivity(apiUrl);
+    setServerStatus({ checking: false, ok: result.ok, error: result.error });
+  }, [apiUrl]);
+
+  useEffect(() => {
+    testConnection();
+  }, [testConnection]);
 
   useEffect(() => {
     if (savedCredentials?.identifier && !identifier) {
@@ -54,8 +65,8 @@ export default function LoginScreen() {
         Alert.alert('Login Failure', result.message || 'Check your credentials.');
       }
     } catch (error) {
-      const errMsg = error.response?.data?.message || error.message || `Unable to connect to server at ${apiUrl}.`;
-      Alert.alert('Login Connection Failed', String(errMsg));
+      const errMsg = formatApiErrorMessage(error, apiUrl);
+      Alert.alert('Login Connection Failed', errMsg);
     } finally {
       setLoading(false);
     }
@@ -195,13 +206,26 @@ export default function LoginScreen() {
           )}
         </View>
 
-        {/* API Endpoint Info at Bottom of Page */}
-        <View style={tw`mt-6 items-center px-4 py-3 bg-white rounded-xl border border-slate-200 shadow-sm`}>
-          <Text style={tw`text-xs text-slate-400 font-semibold tracking-wide uppercase`}>API Server Endpoint</Text>
-          <Text style={tw`text-xs text-indigo-600 font-mono mt-1 text-center`}>
+        {/* API Endpoint Info & Live Connection Status */}
+        <View style={tw`mt-6 px-4 py-3 bg-white rounded-xl border border-slate-200 shadow-sm`}>
+          <View style={tw`flex-row justify-between items-center mb-1`}>
+            <Text style={tw`text-[10px] text-slate-400 font-extrabold tracking-wider uppercase`}>Server Endpoint</Text>
+            <TouchableOpacity onPress={testConnection} style={tw`flex-row items-center gap-1 py-0.5 px-1.5`}>
+              <RefreshCw color="#6366f1" size={11} style={serverStatus.checking ? tw`opacity-50` : {}} />
+              <Text style={tw`text-[10px] font-bold text-indigo-600`}>Check</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={tw`text-xs text-slate-700 font-mono text-center my-0.5`}>
             {apiUrl ? `${apiUrl}/api/v1` : 'Not Configured'}
           </Text>
 
+          <View style={tw`mt-2 flex-row justify-center items-center gap-1.5 py-1 px-2.5 rounded-lg ${serverStatus.ok ? 'bg-emerald-50 border border-emerald-200' : serverStatus.checking ? 'bg-amber-50 border border-amber-200' : 'bg-rose-50 border border-rose-200'}`}>
+            <View style={tw`w-2 h-2 rounded-full ${serverStatus.ok ? 'bg-emerald-500' : serverStatus.checking ? 'bg-amber-500' : 'bg-rose-500'}`} />
+            <Text style={tw`text-[11px] font-bold ${serverStatus.ok ? 'text-emerald-700' : serverStatus.checking ? 'text-amber-700' : 'text-rose-700'}`}>
+              {serverStatus.checking ? 'Verifying connection...' : serverStatus.ok ? 'Server Active & Reachable' : 'Server Offline / Unreachable'}
+            </Text>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

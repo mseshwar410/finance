@@ -25,9 +25,12 @@ export default function CashCounter({ cashCounts, setCashCounts, targetBalance, 
           <Text style={tw`text-[13px] ${isDark ? 'text-slate-400' : 'text-slate-500'} mx-2`}>×</Text>
           <TextInput
             style={tw`${isDark ? 'bg-slate-900/40 border-slate-700 text-slate-50' : 'bg-slate-100 border-slate-200 text-slate-800'} border rounded w-[60px] h-[30px] text-center text-[13px]`}
-            keyboardType="numeric"
+            keyboardType="number-pad"
             value={cashCounts[denom]?.toString() || '0'}
-            onChangeText={(val) => setCashCounts(prev => ({ ...prev, [denom]: val }))}
+            onChangeText={(val) => {
+              const digits = (val || '').replace(/[^0-9]/g, '');
+              setCashCounts(prev => ({ ...prev, [denom]: digits }));
+            }}
             placeholder="0"
             placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
           />

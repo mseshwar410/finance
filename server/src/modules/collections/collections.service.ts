@@ -20,8 +20,8 @@ export class CollectionsService {
     }
 
     private normalizeDate(dateStr: string): Date {
-        // Trim and clean input
-        const clean = dateStr.trim();
+        // Trim, clean input and normalize separators
+        const clean = dateStr.trim().replace(/\//g, '-');
         const parts = clean.split('-');
         let parsedDate: Date;
 
@@ -65,6 +65,10 @@ export class CollectionsService {
 
         if (!loanAccount) {
             throw new BadRequestException('Loan account not found');
+        }
+
+        if (loanAccount.status === 'CLOSED') {
+            throw new BadRequestException('Cannot record or edit payments for a closed account');
         }
 
         const collection = await this.prisma.executeTransaction(
@@ -113,6 +117,7 @@ export class CollectionsService {
                 });
 
                 let runningTotalPaid = 0;
+                let updatedCol = col;
                 const totalLoan = loanAccount.loanAmount + loanAccount.interestAmount;
                 for (const c of collections) {
                     runningTotalPaid += c.collectedAmount;
@@ -122,6 +127,9 @@ export class CollectionsService {
                             where: { id: c.id },
                             data: { balanceAmount }
                         });
+                    }
+                    if (c.id === col.id) {
+                        updatedCol = { ...col, balanceAmount };
                     }
                 }
 
@@ -134,7 +142,7 @@ export class CollectionsService {
                     }
                 });
 
-                return col;
+                return updatedCol;
             },
             {
                 maxWait: 5000,
@@ -185,7 +193,8 @@ export class CollectionsService {
 
         const whereClause: any = {
             clientId,
-            collectionDate: parsedDate
+            collectionDate: parsedDate,
+            deletedAt: null
         };
 
         if (lineNumber !== undefined && lineNumber !== null) {
@@ -219,16 +228,18 @@ export class CollectionsService {
 
         return collections.map(col => ({
             id: col.id,
+            loanAccountId: col.loanAccountId,
             collectionDate: col.collectionDate,
             createdAt: col.createdAt,
             collectionAmount: col.collectionAmount,
             collectedAmount: col.collectedAmount,
+            amount: col.collectedAmount,
             balanceAmount: col.balanceAmount,
             paymentMode: col.paymentMode,
-            accountNo: col.loanAccount.accountNo,
-            customerName: col.loanAccount.customer?.name || '',
-            lineNumber: col.loanAccount.lineNumber,
-            status: col.loanAccount.status
+            accountNo: col.loanAccount?.accountNo,
+            customerName: col.loanAccount?.customer?.name || '',
+            lineNumber: col.loanAccount?.lineNumber,
+            status: col.loanAccount?.status
         }));
     }
 
@@ -282,8 +293,12 @@ export class CollectionsService {
 
         // Check if all requested accounts exist
         for (const id of accountIds) {
-            if (!loanAccountMap.has(id)) {
+            const acc = loanAccountMap.get(id);
+            if (!acc) {
                 throw new BadRequestException(`Loan account ID ${id} not found`);
+            }
+            if (acc.status === 'CLOSED') {
+                throw new BadRequestException(`Cannot record or edit payments for closed account #${acc.accountNo}`);
             }
         }
 

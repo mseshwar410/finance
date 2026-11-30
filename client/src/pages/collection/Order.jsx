@@ -347,7 +347,7 @@ export default function CollectionOrder() {
                     {/* Account Info */}
                     <div className="grid grid-cols-2 gap-2 bg-slate-50/50 border border-slate-100 rounded-xl p-3">
                       <div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{t('customer-id') || 'Account No'}</div>
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{t('account-number') || 'Account No'}</div>
                         <div className="font-mono font-bold text-slate-800 text-sm mt-0.5">{item.accountNumber}</div>
                       </div>
                       <div className="min-w-0">

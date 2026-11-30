@@ -179,7 +179,7 @@
         "basicJWT": {
             "name": "basicJWT",
             "secret": "your-production-jwt-secret",
-            "expiresIn": "1h"
+            "expiresIn": "24h"
         }
     },
     "payloadValidation": {

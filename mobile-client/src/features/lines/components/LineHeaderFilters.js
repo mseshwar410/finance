@@ -1,12 +1,14 @@
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Keyboard } from 'react-native';
-import { Search, XCircle, MapPin, Banknote, Map } from 'lucide-react-native';
+import { Search, XCircle, MapPin, Banknote, Map as MapIcon } from 'lucide-react-native';
 import tw from 'twrnc';
+import useTranslation from '../../../locales';
 
 export default function LineHeaderFilters({
   searchQuery,
   setSearchQuery,
   gpsNearbyList,
+  isGpsActive,
   handleGpsNearbySearch,
   isLocating,
   setCurColModalVisible,
@@ -16,6 +18,8 @@ export default function LineHeaderFilters({
   tabCounts,
   isDark,
 }) {
+  const { t } = useTranslation();
+  const isGpsOn = isGpsActive !== undefined ? Boolean(isGpsActive) : gpsNearbyList !== null;
   return (
     <View style={tw`${isDark ? 'bg-slate-800 border-b border-slate-700' : 'bg-white border-b border-slate-200'} p-3`}>
       <View style={tw`flex-row items-center gap-2 mb-2.5`}>
@@ -23,7 +27,7 @@ export default function LineHeaderFilters({
           <Search color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-1.5`} />
           <TextInput
             style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-[13px]`}
-            placeholder="Search by name or A/C no..."
+            placeholder={t('lines.searchPlaceholder')}
             placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -39,7 +43,7 @@ export default function LineHeaderFilters({
 
         {/* GPS Nearby Search Icon Button */}
         <TouchableOpacity
-          style={tw`w-[38px] h-[38px] rounded-lg border justify-center items-center ${gpsNearbyList !== null
+          style={tw`w-[38px] h-[38px] rounded-lg border justify-center items-center ${isGpsOn
             ? 'border-rose-500 bg-rose-500'
             : (isDark ? 'border-rose-900/50 bg-rose-950/40' : 'border-rose-200 bg-rose-50')
             }`}
@@ -47,8 +51,8 @@ export default function LineHeaderFilters({
           disabled={isLocating}
         >
           {isLocating
-            ? <ActivityIndicator size="small" color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} />
-            : <MapPin color={gpsNearbyList !== null ? '#fff' : '#f43f5e'} size={18} />}
+            ? <ActivityIndicator size="small" color={isGpsOn ? '#fff' : '#f43f5e'} />
+            : <MapPin color={isGpsOn ? '#fff' : '#f43f5e'} size={18} />}
         </TouchableOpacity>
 
         {/* Current Date Collection Summary Icon Button */}
@@ -64,23 +68,32 @@ export default function LineHeaderFilters({
           style={tw`w-[38px] h-[38px] rounded-lg border border-indigo-200 bg-indigo-50 ${isDark ? 'border-indigo-900/50 bg-indigo-950/40' : ''} justify-center items-center`}
           onPress={() => { Keyboard.dismiss(); setCustomerMapModalVisible(true); }}
         >
-          <Map color="#6366f1" size={18} />
+          <MapIcon color="#6366f1" size={18} />
         </TouchableOpacity>
       </View>
 
       <View style={tw`flex-row justify-between`}>
-        {['ALL', 'COLLECT', 'PAID', 'NOT PAID'].map((tab) => {
-          const isSelected = filterTab === tab;
-          const count = tabCounts[tab] || 0;
+        {[
+          { key: 'ALL', label: t('lines.filterAll') },
+          { key: 'COLLECT', label: t('lines.filterCollect') },
+          { key: 'PAID', label: t('lines.filterPaid') },
+          { key: 'NOT PAID', label: t('lines.filterNotPaid') },
+          { key: 'CLOSED', label: t('lines.filterClosed') },
+        ].map((tab) => {
+          const isSelected = filterTab === tab.key;
+          const count = tabCounts[tab.key] || 0;
 
           return (
             <TouchableOpacity
-              key={tab}
-              style={tw`flex-1 items-center py-1.5 rounded-md ${isSelected ? (isDark ? 'bg-indigo-500/15' : 'bg-indigo-50') : ''}`}
-              onPress={() => { Keyboard.dismiss(); setFilterTab(tab); }}
+              key={tab.key}
+              style={tw`flex-1 items-center justify-center py-1.5 px-0.5 rounded-md ${isSelected ? (isDark ? 'bg-indigo-500/15' : 'bg-indigo-50') : ''}`}
+              onPress={() => { Keyboard.dismiss(); setFilterTab(tab.key); }}
             >
-              <Text style={tw`text-[11px] ${isSelected ? 'text-indigo-500 font-bold' : (isDark ? 'text-slate-400' : 'text-slate-500')} font-semibold`}>
-                {tab} <Text style={tw`text-[10px] ${isSelected ? 'text-indigo-600 font-extrabold' : (isDark ? 'text-slate-500' : 'text-slate-400')}`}>({count})</Text>
+              <Text
+                style={tw`text-[10px] sm:text-[11px] ${isSelected ? 'text-indigo-500 font-bold' : (isDark ? 'text-slate-400' : 'text-slate-500')} font-semibold text-center`}
+                numberOfLines={1}
+              >
+                {tab.label} <Text style={tw`text-[9px] sm:text-[10px] ${isSelected ? 'text-indigo-600 font-extrabold' : (isDark ? 'text-slate-500' : 'text-slate-400')}`}>({count})</Text>
               </Text>
             </TouchableOpacity>
           );

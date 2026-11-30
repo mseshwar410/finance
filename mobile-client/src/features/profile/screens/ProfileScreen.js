@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Text, View, ScrollView, TouchableOpacity, Alert, Animated } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { LogOut, Sun, Moon, Fingerprint, CheckCircle, XCircle } from 'lucide-react-native';
+import { LogOut, Sun, Moon, Fingerprint, CheckCircle, XCircle, Languages } from 'lucide-react-native';
 import tw from 'twrnc';
 import useAppStore from '../../../store/useAppStore';
+import useTranslation from '../../../locales';
 
 export default function ProfileScreen() {
   const user = useAppStore((state) => state.user);
@@ -15,6 +16,7 @@ export default function ProfileScreen() {
   const setBiometricsEnabled = useAppStore((state) => state.setBiometricsEnabled);
   const logout = useAppStore((state) => state.logout);
   const isDark = theme === 'dark';
+  const { t, language, setLanguage } = useTranslation();
 
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -91,39 +93,73 @@ export default function ProfileScreen() {
 
       {/* App Display & Security Settings */}
       <View style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-2xl border p-4 mb-4 shadow-sm`}>
-        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>App & Security Configurations</Text>
+        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>
+          {t('profile.appConfig')}
+        </Text>
 
-        <View style={tw`flex-row justify-between items-center py-2.5 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-          <View>
-            <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>App Visual Theme</Text>
-            <Text style={tw`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'} mt-0.5`}>Toggle light or dark interface colors</Text>
+        {/* Dynamic Language Switcher (Tamil / English) */}
+        <View style={tw`flex-row justify-between items-center py-2.5 min-h-[46px] border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+          <View style={tw`flex-row items-center gap-2`}>
+            <Languages color="#6366f1" size={17} />
+            <Text style={[tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`, { includeFontPadding: false, textAlignVertical: 'center' }]}>
+              {t('profile.language')}
+            </Text>
           </View>
-          <TouchableOpacity
-            onPress={() => setTheme(isDark ? 'light' : 'dark')}
-            style={tw`flex-row items-center gap-1.5 px-3 py-1.5 rounded-lg ${isDark ? 'bg-slate-700' : 'bg-slate-100'} border ${isDark ? 'border-slate-600' : 'border-slate-200'}`}
-          >
-            {isDark ? (
-              <>
-                <Moon color="#818cf8" size={14} />
-                <Text style={tw`text-xs font-bold text-indigo-400`}>Dark Theme</Text>
-              </>
-            ) : (
-              <>
-                <Sun color="#d97706" size={14} />
-                <Text style={tw`text-xs font-bold text-amber-700`}>Light Theme</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          <View style={tw`flex-row rounded-xl p-0.5 ${isDark ? 'bg-slate-700' : 'bg-slate-100'} border ${isDark ? 'border-slate-600' : 'border-slate-200'}`}>
+            <TouchableOpacity
+              onPress={() => setLanguage('en')}
+              style={tw`w-[66px] h-[28px] items-center justify-center rounded-lg ${language === 'en' ? 'bg-indigo-600 shadow-sm' : ''}`}
+            >
+              <Text style={[tw`text-[11px] font-bold ${language === 'en' ? 'text-white' : (isDark ? 'text-slate-300' : 'text-slate-600')}`, { includeFontPadding: false, textAlignVertical: 'center', lineHeight: 15 }]}>
+                English
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setLanguage('ta')}
+              style={tw`w-[66px] h-[28px] items-center justify-center rounded-lg ${language === 'ta' ? 'bg-indigo-600 shadow-sm' : ''}`}
+            >
+              <Text style={[tw`text-[11px] font-bold ${language === 'ta' ? 'text-white' : (isDark ? 'text-slate-300' : 'text-slate-600')}`, { includeFontPadding: false, textAlignVertical: 'center', lineHeight: 15 }]}>
+                தமிழ்
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Fingerprint / Biometric Switch with Smooth Animation */}
-        <View style={tw`flex-row justify-between items-center py-2.5`}>
-          <View style={tw`flex-1 mr-3`}>
-            <View style={tw`flex-row items-center gap-1.5`}>
-              <Fingerprint color="#6366f1" size={16} />
-              <Text style={tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>Fingerprint / Biometric Login</Text>
-            </View>
-            <Text style={tw`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'} mt-0.5`}>Enable quick fingerprint login for next time</Text>
+        {/* Display Theme Switcher ('திரை அமைப்பு') */}
+        <View style={tw`flex-row justify-between items-center py-2.5 min-h-[46px] border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+          <View style={tw`flex-row items-center gap-2`}>
+            {isDark ? <Moon color="#818cf8" size={17} /> : <Sun color="#d97706" size={17} />}
+            <Text style={[tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`, { includeFontPadding: false, textAlignVertical: 'center' }]}>
+              {t('profile.themeTitle')}
+            </Text>
+          </View>
+          <View style={tw`flex-row rounded-xl p-0.5 ${isDark ? 'bg-slate-700' : 'bg-slate-100'} border ${isDark ? 'border-slate-600' : 'border-slate-200'}`}>
+            <TouchableOpacity
+              onPress={() => setTheme('light')}
+              style={tw`w-[66px] h-[28px] items-center justify-center rounded-lg ${!isDark ? 'bg-amber-500 shadow-sm' : ''}`}
+            >
+              <Text style={[tw`text-[11px] font-bold ${!isDark ? 'text-white' : (isDark ? 'text-slate-300' : 'text-slate-600')}`, { includeFontPadding: false, textAlignVertical: 'center', lineHeight: 15 }]}>
+                {t('profile.lightTheme')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setTheme('dark')}
+              style={tw`w-[66px] h-[28px] items-center justify-center rounded-lg ${isDark ? 'bg-indigo-600 shadow-sm' : ''}`}
+            >
+              <Text style={[tw`text-[11px] font-bold ${isDark ? 'text-white' : (isDark ? 'text-slate-300' : 'text-slate-600')}`, { includeFontPadding: false, textAlignVertical: 'center', lineHeight: 15 }]}>
+                {t('profile.darkTheme')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Fingerprint Login Switch with Smooth Animation */}
+        <View style={tw`flex-row justify-between items-center py-2.5 min-h-[46px]`}>
+          <View style={tw`flex-row items-center gap-2`}>
+            <Fingerprint color="#6366f1" size={17} />
+            <Text style={[tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`, { includeFontPadding: false, textAlignVertical: 'center' }]}>
+              {t('profile.biometrics')}
+            </Text>
           </View>
           <TouchableOpacity
             activeOpacity={0.8}
@@ -162,13 +198,15 @@ export default function ProfileScreen() {
 
       {/* Connection Details */}
       <View style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-2xl border p-4 mb-4 shadow-sm`}>
-        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>Connection Configurations</Text>
+        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>
+          {t('profile.systemInfo')}
+        </Text>
 
         {[
-          { label: 'Backend Server URL', value: apiUrl, extra: '' },
-          { label: 'Multi-tenant Client ID', value: `Tenant #${clientId || 1}`, extra: '' },
-          { label: 'Operating Mode', value: 'Live Rest API Server', extra: 'text-emerald-500' },
-          { label: 'Client Application Version', value: '2.0.0 (React Navigation)', extra: '' },
+          { label: t('profile.apiServerUrl'), value: apiUrl, extra: '' },
+          { label: t('profile.organization'), value: `Tenant #${clientId || 1}`, extra: '' },
+          { label: t('profile.employeeRole'), value: user?.role || t('profile.fieldEmployee'), extra: 'text-emerald-500' },
+          { label: t('profile.appVersion'), value: '2.0.0 (React Navigation)', extra: '' },
         ].map((row, i, arr) => (
           <View key={row.label} style={tw`flex-row justify-between py-2.5 ${i < arr.length - 1 ? `border-b ${isDark ? 'border-white/5' : 'border-slate-100'}` : ''}`}>
             <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{row.label}</Text>
@@ -188,7 +226,7 @@ export default function ProfileScreen() {
         onPress={logout}
       >
         <LogOut color="#ffffff" size={18} style={tw`mr-1.5`} />
-        <Text style={tw`text-white font-bold text-sm`}>Logout Session</Text>
+        <Text style={tw`text-white font-bold text-sm`}>{t('profile.logout')}</Text>
       </TouchableOpacity>
 
       {/* Floating Toast Popup Notification */}

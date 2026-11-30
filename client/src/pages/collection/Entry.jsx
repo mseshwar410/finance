@@ -792,7 +792,7 @@ export default function CollectionEntry() {
                       </FieldWrapper>
 
                       {/* Account No */}
-                      <FieldWrapper label={t('customer-id') || 'Account No'} icon={CreditCard} required error={errors.accountNo} id="account-no-input">
+                      <FieldWrapper label={t('account-number') || 'Account Number'} icon={CreditCard} required error={errors.accountNo} id="account-no-input">
                         <div className="flex gap-2">
                           <input
                             id="account-no-input"

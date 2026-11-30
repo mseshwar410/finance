@@ -41,34 +41,61 @@ export const formatDateFull = (dateStr) => {
 export const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
 
 /**
- * Computes days and weeks elapsed since loan open date
+ * Computes elapsed duration since loan open date.
+ * For Tamil: uses suffixes 'நா' (days), 'வா' (weeks), and 'வ' (years).
+ * For English: uses suffixes 'D' (days), 'W' (weeks), and 'Y' (years).
+ * Values are separated by a vertical bar '|', omitting units that are zero.
  */
-export const getDaysSinceOpen = (openDateStr) => {
-  let d = 0;
-  if (openDateStr) {
-    try {
-      const str = String(openDateStr).trim();
-      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      let start;
-      if (isoMatch) {
-        const [, y, m, day] = isoMatch;
-        start = new Date(Number(y), Number(m) - 1, Number(day));
-      } else {
-        start = new Date(str);
-      }
-      if (!isNaN(start.getTime())) {
-        start.setHours(0, 0, 0, 0);
-        const now = new Date();
-        now.setHours(0, 0, 0, 0);
-        d = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
-      }
-    } catch (_) { }
-  }
-  const w = Math.floor(d / 7);
-  if (w >= 1) d += 1;
-  const weeks = Math.floor(d / 7);
+export const getDaysSinceOpen = (openDateStr, lang = 'ta') => {
+  const language = typeof lang === 'string' && (lang === 'en' || lang === 'ta') ? lang : 'ta';
+  if (!openDateStr) return '—';
 
-  return `${d}D | ${weeks}W`;
+  let d = 0;
+  try {
+    const str = String(openDateStr).trim();
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    let start;
+    if (isoMatch) {
+      const [, y, m, day] = isoMatch;
+      start = new Date(Number(y), Number(m) - 1, Number(day));
+    } else {
+      start = new Date(str);
+    }
+    if (!isNaN(start.getTime())) {
+      start.setHours(0, 0, 0, 0);
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      d = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
+    } else {
+      return '—';
+    }
+  } catch (_) {
+    return '—';
+  }
+
+  const w = Math.floor(d / 7);
+  let totalDays = d;
+  if (w >= 1) totalDays += 1;
+  const weeks = Math.floor(totalDays / 7);
+  const years = Math.floor(totalDays / 365);
+
+  const isTamil = language === 'ta';
+  const daySuffix = isTamil ? 'நா' : 'D';
+  const weekSuffix = isTamil ? 'வா' : 'W';
+  const yearSuffix = isTamil ? 'வ' : 'Y';
+
+  const parts = [];
+  if (totalDays > 0 || (weeks === 0 && years === 0)) {
+    parts.push(`${totalDays}${daySuffix}`);
+  }
+  if (weeks > 0) {
+    parts.push(`${weeks}${weekSuffix}`);
+  }
+  if (years > 0) {
+    parts.push(`${years}${yearSuffix}`);
+  }
+
+  return parts.length > 0 ? parts.join(' | ') : `0${daySuffix}`;
 };
 
 /**

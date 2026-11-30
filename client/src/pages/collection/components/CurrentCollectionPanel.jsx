@@ -162,7 +162,7 @@ export default function CurrentCollectionPanel({
                 onClick={() => handleSort('accountNo')}
                 className="flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider flex-1 text-left min-w-0"
               >
-                {t('customer-id') || 'ACCOUNT NO'} {getSortIcon('accountNo')}
+                {t('account-number') || 'ACCOUNT NO'} {getSortIcon('accountNo')}
               </button>
               <button
                 type="button"

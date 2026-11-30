@@ -104,13 +104,11 @@ export default function ThittamReport() {
   const calculatedSums = useMemo(() => {
     if (!values) return { totalCredit: 0, totalDebit: 0, debitMinusCredit: 0, closingBalance: 0, totalCollection: 0 };
 
-    // 1. Total Credit
+    // 1. Total Credit (excludes non-cash account plus adjustments to match cash tally)
     const totalCredit =
       (values.openingBalance || 0) +
       (values.currentCollection || 0) +
       (values.overdueCollection || 0) +
-      (values.currentAccountPlus || 0) +
-      (values.overdueAccountPlus || 0) +
       (values.interestAmount || 0) +
       (values.processingFee || 0) +
       (values.lvCreditAmt || 0) +
@@ -118,24 +116,22 @@ export default function ThittamReport() {
       (values.linePlus || 0) +
       (values.employeeCreditAmt || 0);
 
-    // 2. Total Debit
+    // 2. Total Debit (includes Cash In Hand and excludes non-cash account minus adjustments)
     const totalDebit =
       (values.employeeDebitAmt || 0) +
       (values.chitFund || 0) +
-      (values.currentAccountMinus || 0) +
-      (values.overdueAccountMinus || 0) +
       (values.totalLoanAmount || 0) +
       (values.expenses || 0) +
       (values.lvDebitAmount || 0) +
       (values.lineReturn || 0) +
-      (values.lineMinus || 0);
+      (values.lineMinus || 0) +
+      (values.cashInHand || 0);
 
-    // 3. Debit Amt - Credit Amt + Cash In Hand
-    const debitMinusCredit = totalDebit - totalCredit + (values.cashInHand || 0);
+    // 3. Debit Amt - Credit Amt (naturally 0 when Cash In Hand reconciles the day)
+    const debitMinusCredit = totalDebit - totalCredit;
 
-
-    // 4. Closing Balance
-    const closingBalance = (values.openingBalance || 0) + totalCredit - totalDebit;
+    // 4. Closing Balance (naturally 0 when Total Credit == Total Debit with Cash In Hand included)
+    const closingBalance = totalCredit - totalDebit;
 
     // 5. Total Collection (Current + Overdue)
     const totalCollection = values.totalCollection || 0;

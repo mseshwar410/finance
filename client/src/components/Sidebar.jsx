@@ -37,16 +37,21 @@ export default function Sidebar({ isMobile = false, onToggle }) {
   ];
 
   const getMenuData = () => {
-    if (user.role === "superadmin" || user.role === "super_admin") return superadminMenu;
-    if (user.role === "admin") return menuData;
-    return employeeMenu;
+    const role = (user?.role || "").toLowerCase();
+    if (role === "superadmin" || role === "super_admin") return superadminMenu;
+    if (role === "employee") return employeeMenu;
+    return menuData;
   };
+
+  const isSuperAdminOrEmployee = (() => {
+    const role = (user?.role || "").toLowerCase();
+    return role === "superadmin" || role === "super_admin" || role === "employee";
+  })();
 
   // ------------------- DESKTOP -------------------
   const DesktopSidebar = (
-    <aside className={`hidden lg:flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-gray-200/60 dark:border-slate-800/80 shadow-xl transition-all duration-300 ease-in-out backdrop-blur-sm ${
-      isCollapsed ? 'w-16' : 'w-72'
-    }`}>
+    <aside className={`hidden lg:flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-gray-200/60 dark:border-slate-800/80 shadow-xl transition-all duration-300 ease-in-out backdrop-blur-sm ${isCollapsed ? 'w-16' : 'w-72'
+      }`}>
 
       {/* Branding Header */}
       <div className="flex-shrink-0 px-4 py-5 border-b border-slate-100/80 dark:border-slate-800/80 bg-white dark:bg-slate-900">
@@ -77,7 +82,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
       <div className="flex-1 overflow-hidden" style={{ height: 'calc(100vh - 140px)' }}>
         <ScrollArea className="h-full px-3 py-4">
           {/* ADMIN ACCORDION */}
-          {user.role === "admin" ? (
+          {!isSuperAdminOrEmployee ? (
             <Accordion type="single" collapsible className="w-full space-y-1">
               {getMenuData().map((group, index) => {
                 const IconComponent = group.icon;
@@ -89,10 +94,9 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                       key={index}
                       to={group.link}
                       className={({ isActive }) =>
-                        `flex items-center px-3 py-3 font-medium rounded-xl transition-all duration-200 ${
-                          isActive
-                            ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                            : "text-gray-700 dark:text-slate-300 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-100 hover:shadow-md"
+                        `flex items-center px-3 py-3 font-medium rounded-xl transition-all duration-200 ${isActive
+                          ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                          : "text-gray-700 dark:text-slate-300 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-100 hover:shadow-md"
                         } ${isCollapsed ? 'justify-center px-2' : 'gap-3'}`
                       }
                     >
@@ -109,9 +113,8 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                 // Otherwise render as AccordionItem with sub-items
                 return (
                   <AccordionItem key={index} value={`group-${index}`} className="border-none">
-                    <AccordionTrigger className={`px-3 py-3 font-medium flex items-center hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 rounded-xl transition-all duration-200 text-gray-700 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 border-none shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer ${
-                      isCollapsed ? 'justify-center px-2' : ''
-                    }`}>
+                    <AccordionTrigger className={`px-3 py-3 font-medium flex items-center hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 rounded-xl transition-all duration-200 text-gray-700 dark:text-slate-300 hover:text-gray-900 dark:hover:text-slate-100 border-none shadow-sm hover:shadow-md no-underline hover:no-underline focus:no-underline active:no-underline decoration-none hover:decoration-none focus:decoration-none active:decoration-none underline-transparent hover:underline-transparent focus:underline-transparent active:underline-transparent group cursor-pointer ${isCollapsed ? 'justify-center px-2' : ''
+                      }`}>
                       <span className={`flex items-center ${isCollapsed ? '' : 'gap-3'}`}>
                         <div className="w-9 h-9 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 dark:from-blue-950/30 dark:via-indigo-950/30 dark:to-purple-950/30 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/50 dark:border-slate-800 group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
                           <IconComponent size={17} className="text-blue-600 dark:text-blue-400" />
@@ -130,10 +133,9 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                               key={i}
                               to={item.link}
                               className={({ isActive }) =>
-                                `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
-                                  isActive
-                                    ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                                    : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
+                                `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${isActive
+                                  ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                                  : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
                                 }`
                               }
                             >
@@ -157,10 +159,9 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                   to={item.link}
                   end={item.link === '/superadmin' || item.link === '/'} // Only exact match for dashboards
                   className={({ isActive }) =>
-                    `flex items-center px-3 py-3 rounded-xl transition-all duration-200 ${
-                      isActive
-                        ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                        : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
+                    `flex items-center px-3 py-3 rounded-xl transition-all duration-200 ${isActive
+                      ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                      : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
                     } ${isCollapsed ? 'justify-center px-2' : 'gap-3'}`
                   }
                   title={isCollapsed ? item.label : ''}
@@ -182,9 +183,8 @@ export default function Sidebar({ isMobile = false, onToggle }) {
       <div className="flex-shrink-0 px-4 py-3 border-t border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-900/50">
         <Button
           onClick={logout}
-          className={`w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white transition-all duration-200 hover:shadow-lg ${
-            isCollapsed ? 'px-2 py-2' : 'px-4 py-2.5'
-          } rounded-lg`}
+          className={`w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white transition-all duration-200 hover:shadow-lg ${isCollapsed ? 'px-2 py-2' : 'px-4 py-2.5'
+            } rounded-lg`}
           title={isCollapsed ? t('logout') : ''}
         >
           <LogOut size={16} />
@@ -225,7 +225,7 @@ export default function Sidebar({ isMobile = false, onToggle }) {
         {/* Scrollable Menu Content - Fixed Height */}
         <div className="flex-1 overflow-hidden" style={{ height: 'calc(100vh - 140px)' }}>
           <ScrollArea className="h-full px-3 py-4">
-            {user.role === "admin" ? (
+            {!isSuperAdminOrEmployee ? (
               <Accordion type="single" collapsible className="w-full space-y-1">
                 {getMenuData().map((group, i) => {
                   const IconComponent = group.icon;
@@ -238,10 +238,9 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                         to={group.link}
                         onClick={() => setOpen(false)}
                         className={({ isActive }) =>
-                          `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
-                            isActive
-                              ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                              : "text-gray-700 dark:text-slate-300 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-100 hover:shadow-md"
+                          `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${isActive
+                            ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                            : "text-gray-700 dark:text-slate-300 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-100 hover:shadow-md"
                           }`
                         }
                       >
@@ -273,10 +272,9 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                               to={item.link}
                               onClick={() => setOpen(false)}
                               className={({ isActive }) =>
-                                `flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${
-                                  isActive
-                                    ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                                    : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
+                                `flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${isActive
+                                  ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                                  : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
                                 }`
                               }
                             >
@@ -299,10 +297,9 @@ export default function Sidebar({ isMobile = false, onToggle }) {
                     end={item.link === '/superadmin' || item.link === '/'} // Only exact match for dashboard
                     onClick={() => setOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
-                        isActive
-                          ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
-                          : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
+                      `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${isActive
+                        ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 text-white shadow-lg"
+                        : "text-gray-600 dark:text-slate-400 hover:bg-gradient-to-r hover:from-blue-50/50 dark:hover:from-slate-800/50 hover:to-indigo-50/50 dark:hover:to-indigo-950/20 hover:text-gray-900 dark:hover:text-slate-200 hover:shadow-sm"
                       }`
                     }
                   >

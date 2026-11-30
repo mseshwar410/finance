@@ -166,6 +166,71 @@ function AccountFormContent({ handleBack }) {
     }
   }, [lineNo, accountType, setValue, getValues, clearErrors]);
 
+  // Auto-populate line default settings when a line is selected for a NEW account
+  const lastLoanAmountForCalcRef = useRef(null);
+
+  useEffect(() => {
+    if (accountType === 'NEW') {
+      lastLoanAmountForCalcRef.current = null;
+      if (selectedLineObj) {
+        if (selectedLineObj.noOfDues !== null && selectedLineObj.noOfDues !== undefined) {
+          setValue('noOfDue', String(selectedLineObj.noOfDues), { shouldValidate: true });
+        }
+        if (selectedLineObj.overdueDays !== null && selectedLineObj.overdueDays !== undefined) {
+          setValue('overDueDays', String(selectedLineObj.overdueDays), { shouldValidate: true });
+        }
+        const currentLoan = parseFloat(getValues('loanAmount')) || 0;
+        if (currentLoan > 0) {
+          if (selectedLineObj.interestPerHundred !== null && selectedLineObj.interestPerHundred !== undefined) {
+            const interestRate = Number(selectedLineObj.interestPerHundred);
+            if (interestRate >= 0) {
+              const calculatedInterest = Math.round((currentLoan / 100) * interestRate);
+              setValue('interestAmount', String(calculatedInterest), { shouldValidate: true });
+            }
+          }
+          if (selectedLineObj.processingFee !== null && selectedLineObj.processingFee !== undefined) {
+            const procRate = Number(selectedLineObj.processingFee);
+            if (procRate >= 0) {
+              const calculatedProc = Math.round((currentLoan / 100) * procRate);
+              setValue('processingAmount', String(calculatedProc), { shouldValidate: true });
+            }
+          }
+          lastLoanAmountForCalcRef.current = String(currentLoan);
+        } else {
+          setValue('processingAmount', '', { shouldValidate: true });
+        }
+      }
+    }
+  }, [lineNo, selectedLineObj, accountType, setValue, getValues]);
+
+  // Recalculate default interest & processing fee whenever loanAmount changes for NEW account, while still allowing manual edits
+  useEffect(() => {
+    if (accountType === 'NEW' && selectedLineObj) {
+      const currentLoan = loanAmount ? parseFloat(loanAmount) : 0;
+      if (currentLoan > 0 && lastLoanAmountForCalcRef.current !== loanAmount) {
+        lastLoanAmountForCalcRef.current = loanAmount;
+        if (selectedLineObj.interestPerHundred !== null && selectedLineObj.interestPerHundred !== undefined) {
+          const interestRate = Number(selectedLineObj.interestPerHundred);
+          if (interestRate >= 0) {
+            const calculatedInterest = Math.round((currentLoan / 100) * interestRate);
+            setValue('interestAmount', String(calculatedInterest), { shouldValidate: true });
+          }
+        }
+        if (selectedLineObj.processingFee !== null && selectedLineObj.processingFee !== undefined) {
+          const procRate = Number(selectedLineObj.processingFee);
+          if (procRate >= 0) {
+            const calculatedProc = Math.round((currentLoan / 100) * procRate);
+            setValue('processingAmount', String(calculatedProc), { shouldValidate: true });
+          }
+        }
+      } else if (!loanAmount && lastLoanAmountForCalcRef.current !== loanAmount) {
+        lastLoanAmountForCalcRef.current = loanAmount;
+        setValue('interestAmount', '', { shouldValidate: true });
+        setValue('processingAmount', '', { shouldValidate: true });
+      }
+    }
+  }, [loanAmount, selectedLineObj, accountType, setValue]);
+
   // Reset fields on account type change
   useEffect(() => {
     setValue('customerId', '');
@@ -595,6 +660,7 @@ function AccountFormContent({ handleBack }) {
               name="lineNo"
               label={t('line-number')}
               disabled={accountType === 'NEW' ? !customerDetails : false}
+              onlyActive={true}
               compact
               required
             />

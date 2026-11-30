@@ -1,30 +1,37 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { Text, View, TouchableOpacity, Linking, Alert, ActivityIndicator } from 'react-native';
-import { Phone, Edit, ChevronDown, MapPin, MapPinOff, ReceiptText, AlertTriangle } from 'lucide-react-native';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
+import { Phone, Edit, ChevronDown, MapPin, MapPinOff, ReceiptText, AlertTriangle, RotateCcw, PlusCircle } from 'lucide-react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import tw from 'twrnc';
 import StatusBadge from '../../../shared/components/StatusBadge';
 import { formatDateFull, formatCurrency, getDaysSinceOpen, getCurrentWeekDays } from '../../../shared/utils/dateUtils';
 import { extractGpsCoords } from '../../../shared/utils/mapUtils';
+import useTranslation from '../../../locales';
 
-const LineCustomerItem = React.memo(({
+const LineCustomerItem = ({
   cust,
+  filterTab,
   onOpenCustomer,
   onCollectClick,
   onCloseClick,
+  onReopenClick,
+  onRenewalClick,
   onQuickPay,
   onMarkNotPaid,
   onOpenHistoryModal,
   onAddGps,
   isDark,
   onSwipeableOpen,
+  onSwipeableClose,
 }) => {
+  const { t, language } = useTranslation();
   const swipeableRef = useRef(null);
   const [showWeekly, setShowWeekly] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [isGpsLoading, setIsGpsLoading] = useState(false);
 
   const handlePhoneCall = (phone) => {
+    swipeableRef.current?.close();
     if (phone) {
       Linking.openURL(`tel:${phone}`).catch(() => {
         Alert.alert('Call Customer', `Calling ${phone}`);
@@ -56,11 +63,13 @@ const LineCustomerItem = React.memo(({
 
   // Left actions: Revealed when swiping RIGHT
   const renderLeftActions = () => {
+    if (cust.isClosed) return null;
+
     const isCashPaid = cust.status === 'PAID' && (cust.paymentMode || 'CASH').toUpperCase() === 'CASH';
     const isUpiPaid = cust.status === 'PAID' && ((cust.paymentMode || '').toUpperCase() === 'UPI' || (cust.paymentMode || '').toUpperCase() === 'ONLINE');
 
     return (
-      <View style={tw`flex-row mb-2 rounded-l-xl overflow-hidden`}>
+      <View style={[tw`flex-row h-full rounded-l-xl overflow-hidden`, { zIndex: 1, elevation: 0 }]}>
         <View style={tw`flex-col min-w-[100px]`}>
           <TouchableOpacity
             style={tw`flex-1 ${isCashPaid ? 'bg-slate-400 opacity-60' : 'bg-emerald-600'} justify-center items-center px-2.5 border-b border-emerald-700/60`}
@@ -71,7 +80,7 @@ const LineCustomerItem = React.memo(({
               <ActivityIndicator color="#ffffff" size="small" />
             ) : (
               <Text style={tw`text-white text-[9px] font-extrabold uppercase`}>
-                {isCashPaid ? 'CASH (PAID)' : `CASH (${cust.dueAmount})`}
+                {isCashPaid ? t('lines.cashPaid') : `${t('lines.cashDue')} (${cust.dueAmount})`}
               </Text>
             )}
           </TouchableOpacity>
@@ -85,7 +94,7 @@ const LineCustomerItem = React.memo(({
               <ActivityIndicator color="#ffffff" size="small" />
             ) : (
               <Text style={tw`text-white text-[9px] font-extrabold uppercase`}>
-                {isUpiPaid ? 'UPI (PAID)' : `UPI (${cust.dueAmount})`}
+                {isUpiPaid ? t('lines.upiPaid') : `${t('lines.upiDue')} (${cust.dueAmount})`}
               </Text>
             )}
           </TouchableOpacity>
@@ -100,7 +109,7 @@ const LineCustomerItem = React.memo(({
             <ActivityIndicator color="#ffffff" size="small" />
           ) : (
             <Text style={tw`text-white text-[9px] font-extrabold uppercase`}>
-              NOT PAID
+              {t('lines.notPaid')}
             </Text>
           )}
         </TouchableOpacity>
@@ -109,31 +118,81 @@ const LineCustomerItem = React.memo(({
   };
 
   // Right actions: Revealed when swiping LEFT
-  const renderRightActions = () => (
-    <View style={tw`flex-row mb-2 rounded-r-xl overflow-hidden`}>
-      <TouchableOpacity
-        style={tw`bg-emerald-800 justify-center items-center px-3 min-w-[70px]`}
-        onPress={() => {
-          swipeableRef.current?.close();
-          onCollectClick(cust);
-        }}
-      >
-        <Edit color="#ffffff" size={15} />
-        <Text style={tw`text-white text-[9px] font-bold mt-1 text-center uppercase`}>EDIT</Text>
-      </TouchableOpacity>
+  const renderRightActions = () => {
+    if (cust.isClosed) {
+      return (
+        <View style={[tw`flex-row h-full rounded-r-xl overflow-hidden`, { zIndex: 1, elevation: 0 }]}>
+          <View style={tw`flex-col min-w-[85px]`}>
+            {/* Top Half: REOPEN */}
+            <TouchableOpacity
+              style={tw`flex-1 bg-amber-600 justify-center items-center px-3 border-b border-amber-700/60`}
+              onPress={() => {
+                swipeableRef.current?.close();
+                if (onReopenClick) {
+                  onReopenClick(cust);
+                } else {
+                  onCloseClick?.(cust);
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <RotateCcw color="#ffffff" size={13} />
+              <Text style={tw`text-white text-[9px] font-black uppercase mt-0.5`}>
+                {t('lines.reopen') || 'REOPEN'}
+              </Text>
+            </TouchableOpacity>
 
-      <TouchableOpacity
-        style={tw`bg-rose-700 justify-center items-center px-3 min-w-[70px]`}
-        onPress={() => {
-          swipeableRef.current?.close();
-          onCloseClick?.(cust);
-        }}
-      >
-        <AlertTriangle color="#ffffff" size={15} />
-        <Text style={tw`text-white text-[9px] font-bold mt-1 text-center uppercase`}>CLOSE</Text>
-      </TouchableOpacity>
-    </View>
-  );
+            {/* Bottom Half: RENEWAL */}
+            <TouchableOpacity
+              style={tw`flex-1 bg-teal-600 justify-center items-center px-3`}
+              onPress={() => {
+                swipeableRef.current?.close();
+                if (onRenewalClick) {
+                  onRenewalClick(cust);
+                } else {
+                  onCloseClick?.(cust);
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <PlusCircle color="#ffffff" size={13} />
+              <Text style={tw`text-white text-[9px] font-black uppercase mt-0.5`}>
+                {t('lines.renewalBadge') || 'RENEWAL'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={[tw`flex-row h-full rounded-r-xl overflow-hidden`, { zIndex: 1, elevation: 0 }]}>
+        <TouchableOpacity
+          style={tw`bg-emerald-800 justify-center items-center px-3 min-w-[70px]`}
+          onPress={() => {
+            swipeableRef.current?.close();
+            onCollectClick(cust);
+          }}
+        >
+          <Edit color="#ffffff" size={15} />
+          <Text style={tw`text-white text-[9px] font-bold mt-1 text-center uppercase`}>{t('lines.edit')}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={tw`bg-rose-700 justify-center items-center px-3 min-w-[70px]`}
+          onPress={() => {
+            swipeableRef.current?.close();
+            onCloseClick?.(cust);
+          }}
+        >
+          <AlertTriangle color="#ffffff" size={15} />
+          <Text style={tw`text-white text-[9px] font-bold mt-1 text-center uppercase`}>
+            {t('lines.close')}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   const totalLoan = (cust.loanAmount || 0);
   const totalPaid = cust.paidAmount !== undefined ? cust.paidAmount : (cust.status === 'PAID' ? cust.collectedAmount : 0);
@@ -145,7 +204,12 @@ const LineCustomerItem = React.memo(({
     : (cust.status === 'PAID' || cust.collectedAmount > 0 ? 1 : 0);
   const paidDues = (cust.paidDuesCount !== undefined && cust.paidDuesCount > 0) ? cust.paidDuesCount : calculatedPaidDues;
   const openDate = cust.openDate || cust.open_date || cust.startDate || cust.loanDate || cust.createdAt || cust.customer?.openDate || cust.customer?.createdAt;
-  const durationText = getDaysSinceOpen(openDate, cust.noOfDays);
+  const durationText = getDaysSinceOpen(openDate, language);
+
+  const isClosed = cust.isClosed || cust.accountStatus === 'CLOSED';
+  const isTransitioningToday = Boolean(cust.isTransitioningToday);
+  const isNewlyOpenedToday = Boolean(cust.isNewlyOpenedToday);
+  const isPaid = cust.status === 'PAID' || Number(cust.collectedAmount || 0) > 0;
 
   const currentWeekDays = useMemo(() => getCurrentWeekDays(), []);
   const currentWeekRangeLabel = useMemo(() => {
@@ -170,40 +234,87 @@ const LineCustomerItem = React.memo(({
   return (
     <Swipeable
       ref={swipeableRef}
+      containerStyle={[
+        tw`mb-2.5 rounded-xl overflow-hidden`,
+        { zIndex: 1 },
+        cust.isClosed
+          ? (isDark ? tw`bg-slate-800` : tw`bg-slate-100`)
+          : (isDark ? tw`bg-slate-800` : tw`bg-white`),
+      ]}
+      childrenContainerStyle={[
+        tw`rounded-xl overflow-hidden`,
+        { zIndex: 10, elevation: 3 },
+        cust.isClosed
+          ? (isDark ? tw`bg-slate-800` : tw`bg-slate-100`)
+          : (isDark ? tw`bg-slate-800` : tw`bg-white`),
+      ]}
+      onSwipeableOpenStartDrag={() => onSwipeableOpen?.(swipeableRef.current)}
       onSwipeableWillOpen={() => onSwipeableOpen?.(swipeableRef.current)}
+      onSwipeableClose={() => onSwipeableClose?.(swipeableRef.current)}
       renderLeftActions={renderLeftActions}
       renderRightActions={renderRightActions}
-      friction={3}
-      leftThreshold={10}
-      rightThreshold={10}
-      activeOffsetX={[-25, 25]}
-      failOffsetY={[-15, 15]}
+      friction={2}
+      leftThreshold={40}
+      rightThreshold={40}
       overshootLeft={false}
       overshootRight={false}
     >
       <TouchableOpacity
         activeOpacity={0.9}
-        style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-xl border p-3 mb-2.5 shadow-sm`}
-        onPress={() => onCollectClick(cust)}
+        style={[
+          tw`rounded-xl border p-3 shadow-sm`,
+          cust.isClosed
+            ? (isDark ? tw`bg-slate-800 border-slate-700` : tw`bg-slate-100 border-slate-300`)
+            : (isDark ? tw`bg-slate-800 border-slate-700` : tw`bg-white border-slate-200`),
+          isClosed
+            ? (isDark ? tw`border-l-4 border-l-slate-400` : tw`border-l-4 border-l-slate-500`)
+            : isNewlyOpenedToday
+              ? (isDark ? tw`border-l-4 border-l-emerald-400` : tw`border-l-4 border-l-emerald-500`)
+              : null,
+          { zIndex: 10 },
+        ]}
+        onPress={() => {
+          swipeableRef.current?.close();
+          if (cust.isClosed) {
+            onOpenHistoryModal(cust);
+          } else {
+            onCollectClick(cust);
+          }
+        }}
       >
         <View style={tw`flex-row justify-between items-start mb-2`}>
           <View style={tw`flex-1 mr-2`}>
-            <Text style={tw`text-[15px] font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`} numberOfLines={1}>
-              {cust.accountNo} - {cust.name}
-            </Text>
+            <View style={tw`flex-row items-center gap-1.5 flex-1 flex-wrap`}>
+              <Text style={tw`text-[15px] font-extrabold ${cust.isClosed ? (isDark ? 'text-slate-400' : 'text-slate-600') : (isDark ? 'text-slate-100' : 'text-slate-900')} flex-shrink`} numberOfLines={1}>
+                {cust.accountNo} - {cust.name}
+              </Text>
+              {isClosed ? (
+                <View style={tw`bg-slate-200 dark:bg-slate-700/80 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600`}>
+                  <Text style={tw`text-[9px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide`}>
+                    {t('lines.closedBadge')}
+                  </Text>
+                </View>
+              ) : isNewlyOpenedToday ? (
+                <View style={tw`bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-700`}>
+                  <Text style={tw`text-[9px] font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wide`}>
+                    {t('lines.newBadge') || 'NEW'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
 
             <View style={tw`flex-row items-center mt-1 flex-wrap gap-x-3 gap-y-0.5`}>
               <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Open: {formatDateFull(openDate)}
+                {t('lines.date')}: {formatDateFull(openDate)}
               </Text>
-              <Text style={tw`text-xs font-semibold text-amber-600`}>
-                Age: {durationText}
+              <Text style={tw`text-xs font-semibold ${cust.isClosed ? 'text-slate-400' : 'text-amber-600'}`}>
+                {t('lines.age')}: {durationText}
               </Text>
               {cust._gpsDistance !== undefined && (
                 <View style={tw`flex-row items-center bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/20`}>
                   <MapPin color="#f43f5e" size={10} style={tw`mr-0.5`} />
                   <Text style={tw`text-[10px] font-extrabold text-rose-500`}>
-                    {cust._gpsDistance >= 1000 ? `${(cust._gpsDistance / 1000).toFixed(1)} km` : `${cust._gpsDistance}m`} away
+                    {cust._gpsDistance >= 1000 ? `${(cust._gpsDistance / 1000).toFixed(1)} km` : `${cust._gpsDistance}m`} {t('lines.away')}
                   </Text>
                 </View>
               )}
@@ -214,7 +325,10 @@ const LineCustomerItem = React.memo(({
             <View style={tw`flex-row items-center gap-1.5 mb-1`}>
               <TouchableOpacity
                 style={tw`w-8 h-8 rounded-full bg-amber-500 justify-center items-center shadow-sm`}
-                onPress={() => onOpenHistoryModal(cust)}
+                onPress={() => {
+                  swipeableRef.current?.close();
+                  onOpenHistoryModal(cust);
+                }}
               >
                 <ReceiptText color="#ffffff" size={14} />
               </TouchableOpacity>
@@ -226,6 +340,7 @@ const LineCustomerItem = React.memo(({
                   <TouchableOpacity
                     disabled={isGpsLoading}
                     onPress={() => {
+                      swipeableRef.current?.close();
                       setIsGpsLoading(true);
                       onAddGps(cust, () => setIsGpsLoading(false));
                     }}
@@ -248,63 +363,98 @@ const LineCustomerItem = React.memo(({
               </TouchableOpacity>
             </View>
             <Text style={tw`text-[11px] font-extrabold text-indigo-600`}>
-              Install: ₹{cust.dueAmount} ({paidDues}/{totalDues})
+              {t('lines.install')}: ₹{cust.dueAmount} ({paidDues}/{totalDues})
             </Text>
           </View>
         </View>
 
-        <View style={tw`flex-row justify-between ${isDark ? 'bg-slate-900/60 border-slate-700' : 'bg-slate-50 border-slate-200'} rounded-md py-1.5 px-1.5 my-1.5 border`}>
+        <View style={tw`flex-row justify-between ${cust.isClosed ? (isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300') : (isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-50 border-slate-200')} rounded-md py-1.5 px-1.5 my-1.5 border`}>
           <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Balance</Text>
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>{t('lines.balance')}</Text>
             <Text style={tw`text-xs font-black text-rose-600`}>
               {formatCurrency(balance)}
             </Text>
           </View>
 
           <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Paid</Text>
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>{t('lines.totalPaid')}</Text>
             <Text style={tw`text-xs font-black text-indigo-600`}>
               {formatCurrency(totalPaid)}
             </Text>
           </View>
 
           <View style={tw`flex-1 items-center border-r ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Total Loan</Text>
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>{t('lines.totalLoan')}</Text>
             <Text style={tw`text-xs font-black ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
               {formatCurrency(totalLoan)}
             </Text>
           </View>
 
           <View style={tw`flex-1 items-center`}>
-            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>Paid Today</Text>
+            <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase`}>{t('lines.paidToday')}</Text>
             <Text style={tw`text-xs font-black ${cust.collectedAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
               {cust.collectedAmount > 0 ? formatCurrency(cust.collectedAmount) : '₹0'}
             </Text>
           </View>
         </View>
 
-        <View style={tw`pt-1 border-t ${isDark ? 'border-white/5' : 'border-slate-100'} flex-row justify-between items-center`}>
-          <TouchableOpacity
-            style={tw`flex-row items-center py-0.5`}
-            onPress={() => setShowWeekly(!showWeekly)}
-          >
-            <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} uppercase mr-1`}>
-              {currentWeekRangeLabel}
-            </Text>
-            <ChevronDown
-              color={isDark ? "#818cf8" : "#4f46e5"}
-              size={12}
-              style={{ transform: [{ rotate: showWeekly ? '180deg' : '0deg' }] }}
-            />
-          </TouchableOpacity>
+        <View style={tw`pt-1 flex-row justify-between items-center min-h-[26px]`}>
+          {!isClosed ? (
+            <TouchableOpacity
+              style={tw`flex-row items-center py-0.5`}
+              onPress={() => {
+                swipeableRef.current?.close();
+                setShowWeekly(!showWeekly);
+              }}
+            >
+              <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} uppercase mr-1`}>
+                {currentWeekRangeLabel}
+              </Text>
+              <ChevronDown
+                color={isDark ? "#818cf8" : "#4f46e5"}
+                size={12}
+                style={{ transform: [{ rotate: showWeekly ? '180deg' : '0deg' }] }}
+              />
+            </TouchableOpacity>
+          ) : (
+            <View style={tw`flex-row items-center py-0.5`}>
+              <Text style={tw`text-[10px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                {cust.closedDate ? `${t('lines.closedDateLabel')}: ${formatDateFull(cust.closedDate)}` : t('lines.closedBadge')}
+              </Text>
+            </View>
+          )}
 
-          <StatusBadge
-            status={cust.status}
-            label={cust.status === 'PAID' ? `PAID (${cust.paymentMode || 'CASH'})` : 'PENDING'}
-          />
+          <View style={tw`flex-row items-center gap-1.5`}>
+            {isPaid ? (
+              <StatusBadge
+                status="PAID"
+                label={`${t('lines.paidBadge')} (${cust.paymentMode || 'CASH'})`}
+              />
+            ) : isClosed ? (
+              <View style={tw`flex-row items-center gap-1.5`}>
+                <StatusBadge
+                  status="CLOSED"
+                  label={t('lines.closedBadge')}
+                />
+              </View>
+            ) : (
+              <View style={tw`flex-row items-center gap-1.5`}>
+                {isNewlyOpenedToday && (
+                  <StatusBadge
+                    status="NEW"
+                    label={t('lines.newBadge')}
+                  />
+                )}
+                <StatusBadge
+                  status={cust.status}
+                  label={cust.status === 'NOT PAID' ? t('lines.notPaid') : t('lines.pendingBadge')}
+                />
+              </View>
+            )}
+          </View>
         </View>
 
-        {showWeekly && (
+        {!isClosed && showWeekly && (
           <View style={tw`mt-1.5 p-2 ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-50 border-slate-200'} rounded-lg border`}>
             <View style={tw`flex-row justify-between items-center`}>
               {currentWeekDays.map((day, idx) => {
@@ -337,6 +487,35 @@ const LineCustomerItem = React.memo(({
       </TouchableOpacity>
     </Swipeable>
   );
-});
+};
 
-export default LineCustomerItem;
+const areEqual = (prevProps, nextProps) => {
+  if (prevProps.isDark !== nextProps.isDark) return false;
+  if (prevProps.filterTab !== nextProps.filterTab) return false;
+
+  const prev = prevProps.cust;
+  const next = nextProps.cust;
+  if (prev === next) return true;
+  if (!prev || !next) return false;
+
+  return (
+    prev.id === next.id &&
+    prev.accountNo === next.accountNo &&
+    prev.status === next.status &&
+    prev.collectedAmount === next.collectedAmount &&
+    prev.paymentMode === next.paymentMode &&
+    prev.paidAmount === next.paidAmount &&
+    prev.balanceAmount === next.balanceAmount &&
+    prev.dueAmount === next.dueAmount &&
+    prev.paidDuesCount === next.paidDuesCount &&
+    prev.isClosed === next.isClosed &&
+    prev.isRenewed === next.isRenewed &&
+    prev._gpsDistance === next._gpsDistance &&
+    prev.areaName === next.areaName &&
+    prev.address === next.address &&
+    prev.collections === next.collections &&
+    prev.weeklyCollections === next.weeklyCollections
+  );
+};
+
+export default React.memo(LineCustomerItem, areEqual);

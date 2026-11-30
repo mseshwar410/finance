@@ -77,6 +77,21 @@ export class AccountsController {
         return this.accountsService.checkCustomer(customerCode, clientId);
     }
 
+    @Patch('customer/:customerCode/credit-limit')
+    async updateCustomerCreditLimit(
+        @Param('customerCode') customerCode: string,
+        @Body() body: { creditLimit: number | string },
+        @Request() req: RequestX
+    ) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+        const parsedLimit = typeof body.creditLimit === 'string' ? Number.parseFloat(body.creditLimit) : body.creditLimit;
+        if (parsedLimit === undefined || parsedLimit === null || isNaN(parsedLimit) || parsedLimit < 0) {
+            throw new BadRequestException('A valid non-negative credit limit is required');
+        }
+        return this.accountsService.updateCustomerCreditLimit(customerCode, parsedLimit, Number.parseInt(superAdminId));
+    }
+
     @Get('check-availability')
     async checkAvailability(
         @Query('accountNo') accountNo: string,
@@ -198,6 +213,26 @@ export class AccountsController {
             body.discount,
             body.penalty,
             body.closedDate
+        );
+    }
+
+    @Patch(':id/reopen')
+    async reopenAccount(
+        @Param('id') id: string,
+        @Request() req: RequestX
+    ) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+
+        const clientId = await this.accountsService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+
+        return this.accountsService.reopenAccount(
+            clientId,
+            Number.parseInt(id, 10),
+            Number.parseInt(superAdminId)
         );
     }
 

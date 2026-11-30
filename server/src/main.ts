@@ -119,9 +119,34 @@ class App {
         if (appConfig.plugins.cors.enabled) {
             corePlugins.push(
                 this.app.register(fastifyCors, {
-                    origin: appConfig.plugins.cors.origin, // Allowed domains for CORS requests
-                    credentials: appConfig.plugins.cors.credentials, // Allow credentials in CORS requests
-                    methods: appConfig.plugins.cors.methods // Allowed HTTP methods
+                    origin: (origin: string, cb: (err: Error | null, allow?: boolean) => void) => {
+                        // Allow requests with no origin (mobile apps, Postman, curl)
+                        if (!origin) {
+                            return cb(null, true);
+                        }
+                        // Allow configured origins
+                        const allowedOrigins = Array.isArray(appConfig.plugins.cors.origin)
+                            ? appConfig.plugins.cors.origin
+                            : [appConfig.plugins.cors.origin];
+                        if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+                            return cb(null, true);
+                        }
+                        // Allow localhost and local LAN IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x) on any port
+                        if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/.test(origin)) {
+                            return cb(null, true);
+                        }
+                        // Allow railway / vercel / render domains
+                        if (/\.railway\.app$|\.vercel\.app$|\.onrender\.com$/.test(origin)) {
+                            return cb(null, true);
+                        }
+                        // In development mode, allow any origin
+                        if (appConfig.server.mode === 'development') {
+                            return cb(null, true);
+                        }
+                        return cb(null, false);
+                    },
+                    credentials: appConfig.plugins.cors.credentials,
+                    methods: appConfig.plugins.cors.methods
                 })
             );
         }

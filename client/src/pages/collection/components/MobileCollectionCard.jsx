@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Phone, Calendar, Wallet, CreditCard, Clock, CheckCircle2, User, Activity, Search, Hash, ChevronDown, X, ReceiptText, Banknote, MapPin } from 'lucide-react';
 import dayjs from 'dayjs';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { toast } from 'sonner';
 import { AddressMapPin } from '~/components/ui/AddressMapPin';
 import { extractGpsCoords, renderAddressWithGpsLink } from '~/utils/mapUtils';
@@ -506,13 +507,61 @@ export default function MobileCollectionCard({
               <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
                 <Calendar size={13} className="text-slate-500" />
               </div>
-              <input
-                type="date"
-                disabled={isSearching}
-                value={collectionDate ? collectionDate.format('YYYY-MM-DD') : ''}
-                onChange={(e) => onCollectionDateChange?.(e.target.value ? dayjs(e.target.value) : null)}
-                className="flex-1 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 focus:border-violet-400 transition-all"
-              />
+              <div className="flex-1 min-w-0">
+                <DatePicker
+                  value={collectionDate ? dayjs(collectionDate) : null}
+                  format="DD/MM/YYYY"
+                  disabled={isSearching}
+                  onChange={(v) => onCollectionDateChange?.(v)}
+                  slotProps={{
+                    textField: {
+                      size: 'small',
+                      fullWidth: true,
+                      placeholder: 'DD/MM/YYYY',
+                      sx: {
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: '0.75rem',
+                          height: '34px',
+                          backgroundColor: '#ffffff',
+                          fontFamily: 'inherit',
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          color: '#1e293b',
+                          '& fieldset': {
+                            borderColor: '#e2e8f0',
+                            borderRadius: '0.75rem',
+                            transition: 'all 200ms ease',
+                          },
+                          '&:hover fieldset': { borderColor: '#a78bfa' },
+                          '&.Mui-focused fieldset': {
+                            borderColor: '#a78bfa',
+                            borderWidth: '1px',
+                          },
+                          '&.Mui-focused': {
+                            boxShadow: '0 0 0 2px rgba(167, 139, 250, 0.4)',
+                          },
+                          '&.Mui-disabled': {
+                            backgroundColor: '#f8fafc',
+                            '& fieldset': { borderColor: '#e2e8f0 !important' },
+                          },
+                        },
+                        '& .MuiInputBase-input': {
+                          padding: '4px 10px',
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          color: '#1e293b',
+                          fontFamily: 'inherit',
+                        },
+                        '& .MuiInputAdornment-root .MuiIconButton-root': {
+                          padding: '2px',
+                          marginRight: '2px',
+                          color: '#64748b',
+                        },
+                      },
+                    },
+                  }}
+                />
+              </div>
             </div>
           </div>
         )}

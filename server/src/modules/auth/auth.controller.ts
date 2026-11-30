@@ -27,9 +27,10 @@ export class AuthController {
             path: '/'
         });
 
-        // Return only access token in response (interceptor will wrap it)
+        // Return tokens in response (interceptor will wrap it)
         return {
-            accessToken: tokens.accessToken
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken
         };
     }
 
@@ -49,8 +50,12 @@ export class AuthController {
 
     @HttpCode(200)
     @Post('refresh')
-    async refreshToken(@Request() req: RequestX, @Res({ passthrough: true }) reply: FastifyReply) {
-        const refreshToken = req.cookies?.refreshToken;
+    async refreshToken(
+        @Request() req: RequestX,
+        @Body() body: { refreshToken?: string },
+        @Res({ passthrough: true }) reply: FastifyReply
+    ) {
+        const refreshToken = req.cookies?.refreshToken || body?.refreshToken;
         if (!refreshToken) {
             return reply.status(401).send({ message: 'Refresh token not found' });
         }
@@ -66,9 +71,10 @@ export class AuthController {
             path: '/'
         });
 
-        // Return only access token (interceptor will wrap it)
+        // Return tokens (interceptor will wrap it)
         return {
-            accessToken: tokens.accessToken
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken
         };
     }
 

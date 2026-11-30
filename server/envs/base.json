@@ -31,9 +31,22 @@
         },
         "cors": {
             "enabled": true,
-            "origin": ["http://localhost:5173", "http://localhost:5174"],
+            "origin": [
+                "http://localhost:5173",
+                "http://localhost:5174",
+                "http://localhost:8081",
+                "http://192.168.1.35:5173",
+                "http://192.168.1.35:8081"
+            ],
             "credentials": true,
-            "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            "methods": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+            ]
         },
         "cookies": {
             "enabled": true
@@ -66,14 +79,20 @@
             "enabled": true,
             "max": 100,
             "timeWindow": "1 minute",
-            "allowList": ["127.0.0.1"],
+            "allowList": [
+                "127.0.0.1"
+            ],
             "ban": 1,
             "skipOnError": true,
             "addHeaders": true
         },
         "compression": {
             "enabled": true,
-            "encodings": ["gzip", "deflate", "br"],
+            "encodings": [
+                "gzip",
+                "deflate",
+                "br"
+            ],
             "threshold": 1024,
             "zlibLevel": 6,
             "chunkSize": 1024,
@@ -143,7 +162,10 @@
     },
     "gracefulShutdown": {
         "enabled": true,
-        "signals": ["SIGTERM", "SIGINT"],
+        "signals": [
+            "SIGTERM",
+            "SIGINT"
+        ],
         "logShutdown": true
     },
     "auth": {
@@ -155,7 +177,7 @@
         "basicJWT": {
             "name": "basicJWT",
             "secret": "cm4l37kx000010cl42l2d3jck",
-            "expiresIn": "5h"
+            "expiresIn": "24h"
         }
     },
     "payloadValidation": {

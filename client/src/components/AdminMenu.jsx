@@ -79,6 +79,7 @@ export const useAdminMenu = () => {
         { label: t("line-holiday"), link: "/line/holiday" },
         { label: t("line-open"), link: "/line/open" },
         { label: t("line-control"), link: "/line/control" },
+        { label: t("line-settings"), link: "/line/settings" },
       ],
     },
     {

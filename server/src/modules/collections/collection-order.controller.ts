@@ -24,18 +24,14 @@ export class CollectionOrderController {
         return accounts.map(acc => ({
             id: acc.id,
             accountNumber: acc.accountNo,
-
             order: acc.collectionOrder,
-            customerName: acc.customer.name,
+            customerName: acc.customer?.name || '',
             lineNumber: acc.lineNumber,
             status: acc.status,
-
             weeklyDay: acc.weeklyDay,
-            address: acc.customer.address,
-
-            phone: acc.customer.phone || acc.customer.mobileNumber || '',
-
-            customerCode: acc.customer.customerCode
+            address: acc.customer?.address || '',
+            phone: acc.customer?.phone || acc.customer?.mobileNumber || '',
+            customerCode: acc.customer?.customerCode || null
         }));
     }
 

@@ -16,17 +16,19 @@ export default function LineSelect({
   className = '',
   icon: Icon,
   compact = false,
+  onlyActive = false,
   ...props
 }) {
   const { data: dbLines, isLoading } = useGetLinesQuery(undefined, { skip: disabled });
 
   const rawLines = dbLines?.data || dbLines;
-  const lineOptions = Array.isArray(rawLines)
-    ? rawLines.map((l) => ({
-        value: String(l.lineNumber),
-        label: `${l.lineName} (${l.lineNumber})`,
-      }))
+  const filteredLines = Array.isArray(rawLines)
+    ? rawLines.filter((l) => !onlyActive || (l.status || 'ACTIVE') === 'ACTIVE')
     : [];
+  const lineOptions = filteredLines.map((l) => ({
+    value: String(l.lineNumber),
+    label: `${l.lineName} (${l.lineNumber})`,
+  }));
 
   let field = { value, onChange };
   let hasError = !!error;

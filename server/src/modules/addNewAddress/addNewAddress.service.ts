@@ -212,4 +212,34 @@ export class AddNewAddressService {
             success: true
         };
     }
+
+    async updateCreditLimit(id: string, creditLimit: number, superAdminId?: number) {
+        const customer = await this.prisma.customer.findFirst({
+            where: {
+                OR: [
+                    { customerCode: id },
+                    ...(Number.isInteger(Number(id)) ? [{ id: Number(id) }] : [])
+                ]
+            }
+        });
+
+        if (!customer) {
+            throw new NotFoundException('Customer record not found');
+        }
+
+        const updatedCustomer = await this.prisma.customer.update({
+            where: { id: customer.id },
+            data: {
+                creditLimit,
+                updatedBy: superAdminId ?? null
+            }
+        });
+
+        return {
+            id: updatedCustomer.customerCode,
+            customerCode: updatedCustomer.customerCode,
+            creditLimit: updatedCustomer.creditLimit,
+            success: true
+        };
+    }
 }

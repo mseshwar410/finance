@@ -14,6 +14,29 @@ export class ConfigReader {
         const env = process.env.NODE_ENV;
 
         try {
+            // Load .env file if present
+            const envFilePath = fs.existsSync(path.resolve(process.cwd(), '.env'))
+                ? path.resolve(process.cwd(), '.env')
+                : path.resolve(__dirname, '../../../.env');
+            if (fs.existsSync(envFilePath)) {
+                const content = fs.readFileSync(envFilePath, 'utf8');
+                for (const line of content.split('\n')) {
+                    const trimmed = line.trim();
+                    if (!trimmed || trimmed.startsWith('#')) continue;
+                    const eqIdx = trimmed.indexOf('=');
+                    if (eqIdx !== -1) {
+                        const key = trimmed.slice(0, eqIdx).trim();
+                        let val = trimmed.slice(eqIdx + 1).trim();
+                        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+                            val = val.slice(1, -1);
+                        }
+                        if (process.env[key] === undefined) {
+                            process.env[key] = val;
+                        }
+                    }
+                }
+            }
+
             // Use cached config if available (for testing/hot reload scenarios)
             const cacheKey = `${env}_config`;
             if (ConfigReader.configCache.has(cacheKey)) {
@@ -47,6 +70,21 @@ export class ConfigReader {
             } else if (process.env.PORT) {
                 // If PORT is specified (e.g. cloud environments like Render), default host to '0.0.0.0' to accept external traffic
                 mergedConfigs.server.host = '0.0.0.0';
+            }
+
+            // Database overrides from environment variables
+            if (process.env.DB_HOST || process.env.DB_PORT || process.env.DB_USERNAME || process.env.DB_PASSWORD || process.env.DB_DATABASE) {
+                if (!mergedConfigs.database) {
+                    mergedConfigs.database = {} as any;
+                }
+                if (!mergedConfigs.database.sql) {
+                    mergedConfigs.database.sql = {} as any;
+                }
+                if (process.env.DB_HOST) mergedConfigs.database.sql.host = process.env.DB_HOST;
+                if (process.env.DB_PORT) mergedConfigs.database.sql.port = Number(process.env.DB_PORT);
+                if (process.env.DB_USERNAME) mergedConfigs.database.sql.username = process.env.DB_USERNAME;
+                if (process.env.DB_PASSWORD) mergedConfigs.database.sql.password = process.env.DB_PASSWORD;
+                if (process.env.DB_DATABASE) mergedConfigs.database.sql.database = process.env.DB_DATABASE;
             }
 
             // Validate and initialize the configuration

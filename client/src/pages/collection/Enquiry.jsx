@@ -346,7 +346,7 @@ export default function CollectionEnquiry() {
                           
                           <th className="p-4 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('accountNo')}>
                             <div className="flex items-center gap-1">
-                              {t('customer-id') || 'Account No'} <ArrowUpDown size={12} className="no-print" />
+                              {t('account-number') || 'Account No'} <ArrowUpDown size={12} className="no-print" />
                             </div>
                           </th>
 

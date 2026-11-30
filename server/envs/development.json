@@ -11,7 +11,7 @@
             "port": 3306,
             "username": "root",
             "password": "Pass@123",
-            "database": "ak_dev",
+            "database": "loan_db",
             "allowSeed": false
         }
     },

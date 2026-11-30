@@ -221,7 +221,7 @@ export class ClientsService {
             isImpersonated: true
         };
 
-        const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
+        const accessToken = this.jwtService.sign(payload, { expiresIn: '24h' });
 
         return {
             accessToken

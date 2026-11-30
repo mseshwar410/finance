@@ -23,7 +23,7 @@ export default function HistoryModal({
   const subtitle = (
     <>
       <span className="text-slate-500 dark:text-slate-400">
-        {t('customer-id') || 'Account'}: {accountDetails?.accountNo} ({accountDetails?.customerName})
+        {t('account-number') || 'Account'}: {accountDetails?.accountNo} ({accountDetails?.customerName})
       </span>
       {historyList && historyList.length > 0 && (
         <>

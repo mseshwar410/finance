@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal, View, Text, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
 import { X, ReceiptText, Banknote, CreditCard } from 'lucide-react-native';
 import tw from 'twrnc';
@@ -9,10 +9,14 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
   const isDark = theme === 'dark';
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
+  const isFetchingRef = useRef(false);
+
+  const targetId = customer?.id || customer?.accountNo;
 
   useEffect(() => {
-    const targetId = customer?.id || customer?.accountNo;
     if (visible && targetId) {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
       setLoading(true);
       fetchCollectionsByAccount(targetId)
         .then((res) => {
@@ -40,9 +44,12 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
             setHistory([]);
           }
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          isFetchingRef.current = false;
+          setLoading(false);
+        });
     }
-  }, [visible, customer]);
+  }, [visible, targetId]);
 
   if (!customer) return null;
 
@@ -61,9 +68,18 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
                 <ReceiptText color={isDark ? "#94a3b8" : "#64748b"} size={22} />
               </View>
               <View style={tw`flex-1`}>
-                <Text style={tw`text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                  {customer.accountNo}   {customer.name}
-                </Text>
+                <View style={tw`flex-row items-center gap-1.5 flex-wrap`}>
+                  <Text style={tw`text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                    {customer.accountNo} - {customer.name}
+                  </Text>
+                  {(customer.isClosed || customer.accountStatus === 'CLOSED') && (
+                    <View style={tw`bg-slate-500/20 border border-slate-500/40 px-1.5 py-0.5 rounded`}>
+                      <Text style={tw`text-[9px] font-black text-slate-400 uppercase`}>
+                        CLOSED (Read-only)
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'} font-semibold mt-0.5`} numberOfLines={1}>
                   ID: {customer.accountNo}  • <Text style={tw`text-emerald-600 font-extrabold`}>Total Paid: {formatCurrency(totalPaid)}</Text>
                 </Text>

@@ -58,11 +58,18 @@ export class ThittamService {
             throw new Error('Invalid date format');
         }
 
+        const nextDayDate = new Date(parsedDate.getTime() + 24 * 60 * 60 * 1000);
+
         const accounts = await this.prisma.loanAccount.findMany({
-            where: { clientId, lineNumber },
+            where: { clientId, lineNumber, deletedAt: null },
             include: {
                 customer: true,
-                collections: true
+                collections: {
+                    where: {
+                        deletedAt: null,
+                        collectionDate: { lt: nextDayDate }
+                    }
+                }
             },
             orderBy: [{ collectionOrder: 'asc' }, { accountNo: 'asc' }]
         });
@@ -70,9 +77,14 @@ export class ThittamService {
         const collections = await this.prisma.collection.findMany({
             where: {
                 clientId,
-                collectionDate: parsedDate,
+                deletedAt: null,
+                collectionDate: {
+                    gte: parsedDate,
+                    lt: nextDayDate
+                },
                 loanAccount: {
-                    lineNumber: lineNumber
+                    lineNumber: lineNumber,
+                    deletedAt: null
                 }
             },
             include: {
@@ -205,134 +217,18 @@ export class ThittamService {
             }
         };
 
-        const selectedDateStr = dateStr; // Format: YYYY-MM-DD
+        const selectedDateStr = toYYYYMMDD(parsedDate); // Normalized YYYY-MM-DD
 
-        // --- Historical calculations for Opening Balance (pre-selectedDateStr) ---
-        const histCollectionsSum = await this.prisma.collection.aggregate({
-            where: {
-                clientId,
-                collectionDate: { lt: parsedDate },
-                loanAccount: { lineNumber }
-            },
-            _sum: { collectedAmount: true }
-        });
-        const totalHistCollections = histCollectionsSum._sum.collectedAmount || 0;
-
-        const histLoansOpened = await this.prisma.loanAccount.findMany({
+        // Opening Balance = exact CashInHand of the previous day (most recent CashInHand prior to parsedDate)
+        const prevCashInHand = await this.prisma.cashInHand.findFirst({
             where: {
                 clientId,
                 lineNumber,
-                openDate: { lt: parsedDate }
+                date: { lt: parsedDate }
             },
-            select: {
-                loanAmount: true,
-                interestAmount: true,
-                processingAmount: true
-            }
+            orderBy: { date: 'desc' }
         });
-        const totalHistLoanAmount = histLoansOpened.reduce((sum, l) => sum + (l.loanAmount || 0), 0);
-        const totalHistInterestAmount = histLoansOpened.reduce((sum, l) => sum + (l.interestAmount || 0), 0);
-        const totalHistProcessingFee = histLoansOpened.reduce((sum, l) => sum + (l.processingAmount || 0), 0);
-
-        const histClosedAccounts = await this.prisma.loanAccount.findMany({
-            where: {
-                clientId,
-                lineNumber,
-                status: 'CLOSED',
-                closedDate: { lt: parsedDate }
-            },
-            include: {
-                collections: true
-            }
-        });
-        let histAccountPlus = 0;
-        let histAccountMinus = 0;
-        histClosedAccounts.forEach(acc => {
-            const totalloan = (acc.loanAmount || 0) + (acc.interestAmount || 0);
-            const paidAmount = acc.collections.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
-            if (paidAmount > totalloan) {
-                histAccountPlus += (paidAmount - totalloan);
-            } else if (paidAmount < totalloan) {
-                histAccountMinus += (totalloan - paidAmount);
-            }
-        });
-
-        const histVouchers = await this.prisma.voucher.findMany({
-            where: {
-                clientId,
-                voucherDate: { lt: parsedDate },
-                OR: [
-                    { lineNumber: lineNumber },
-                    { category: 'EMPLOYEE_VOUCHER' }
-                ]
-            },
-            select: {
-                voucherType: true,
-                category: true,
-                amount: true
-            }
-        });
-        let histLvCredit = 0;
-        let histInvestment = 0;
-        let histLinePlus = 0;
-        let histExpenses = 0;
-        let histEmployeePayment = 0;
-        let histEmployeeReceipt = 0;
-        let histLineReturn = 0;
-        let histLineMinus = 0;
-        let histLvDebit = 0;
-
-        histVouchers.forEach(v => {
-            const amt = Number(v.amount);
-            if (v.voucherType === 'RECEIPT') {
-                if (v.category === 'LINE_VOUCHER') histLvCredit += amt;
-                else if (v.category === 'LINE_INVESTMENT_VOUCHER') histInvestment += amt;
-                else if (v.category === 'LINE_PLUS_VOUCHER') histLinePlus += amt;
-                else if (v.category === 'EMPLOYEE_VOUCHER') histEmployeeReceipt += amt;
-            } else if (v.voucherType === 'PAYMENT') {
-                if (v.category === 'EXPENSE_VOUCHER') histExpenses += amt;
-                else if (v.category === 'EMPLOYEE_VOUCHER') histEmployeePayment += amt;
-                else if (v.category === 'LINE_RETURN_VOUCHER') histLineReturn += amt;
-                else if (v.category === 'LINE_MINUS_VOUCHER') histLineMinus += amt;
-                else if (v.category === 'LINE_VOUCHER') histLvDebit += amt;
-            }
-        });
-
-        const histChitEntries = await this.prisma.chitEntry.findMany({
-            where: {
-                paidDate: { lt: parsedDate },
-                chit: {
-                    orgId: clientId,
-                    lineNo: lineNumber.toString()
-                }
-            },
-            select: {
-                dueAmount: true
-            }
-        });
-        const totalHistChits = histChitEntries.reduce((sum, e) => sum + (e.dueAmount || 0), 0);
-
-        const totalHistCredit =
-            totalHistCollections +
-            histAccountPlus +
-            totalHistInterestAmount +
-            totalHistProcessingFee +
-            histLvCredit +
-            histInvestment +
-            histLinePlus +
-            histEmployeeReceipt;
-
-        const totalHistDebit =
-            histEmployeePayment +
-            totalHistChits +
-            histAccountMinus +
-            totalHistLoanAmount +
-            histExpenses +
-            histLvDebit +
-            histLineReturn +
-            histLineMinus;
-
-        const openingBalance = totalHistCredit - totalHistDebit;
+        const openingBalance = prevCashInHand ? Number(prevCashInHand.totalAmount || 0) : 0;
 
         // 1. Accounts opened today
         const accountsOpenedToday = accounts.filter(acc => {
@@ -359,27 +255,30 @@ export class ThittamService {
         let dbOverdueCollectionUPI = 0;
         let dbPaidAccounts = 0;
 
+        const isMaturityPassedAsOf = (openDate: Date, overDueDays: number | null | undefined): boolean => {
+            const openDateStr = toYYYYMMDD(openDate);
+            if (!openDateStr) return false;
+            const openMidnight = new Date(`${openDateStr}T00:00:00.000Z`).getTime();
+            const days = overDueDays ?? 100;
+            const maturityDate = new Date(openMidnight + days * 24 * 60 * 60 * 1000);
+            return selectedDateStr > toYYYYMMDD(maturityDate);
+        };
+
+        const collectionAccountMap = new Map(collections.map(c => [c.id, c.loanAccount]));
+        const isCollectionOverdue = (colId: number): boolean => {
+            const acc = collectionAccountMap.get(colId);
+            if (!acc) return false;
+            return isMaturityPassedAsOf(acc.openDate, acc.overDueDays);
+        };
+
         mappedCollections.forEach(col => {
             if (col.collectedAmount > 0) {
                 dbPaidAccounts++;
-                // Find corresponding account to check if loan maturity is exceeded as of selectedDateStr
-                const acc = accounts.find(a => a.accountNo === col.accountNo);
                 const isUpi = col.paymentMode === 'UPI';
 
-                if (acc) {
-                    const openTime = new Date(acc.openDate).getTime();
-                    const overDueDays = acc.overDueDays ?? 100;
-                    const maturityDate = new Date(openTime + overDueDays * 24 * 60 * 60 * 1000);
-                    const maturityDateStr = toYYYYMMDD(maturityDate);
-
-                    const isMaturityPassed = selectedDateStr > maturityDateStr;
-                    if (isMaturityPassed) {
-                        dbOverdueCollection += col.collectedAmount;
-                        if (isUpi) dbOverdueCollectionUPI += col.collectedAmount;
-                    } else {
-                        dbCurrentCollection += col.collectedAmount;
-                        if (isUpi) dbCurrentCollectionUPI += col.collectedAmount;
-                    }
+                if (isCollectionOverdue(col.id)) {
+                    dbOverdueCollection += col.collectedAmount;
+                    if (isUpi) dbOverdueCollectionUPI += col.collectedAmount;
                 } else {
                     dbCurrentCollection += col.collectedAmount;
                     if (isUpi) dbCurrentCollectionUPI += col.collectedAmount;
@@ -387,34 +286,43 @@ export class ThittamService {
             }
         });
 
-        // 5. Compute Account States and Balances today - dateStr based!
+        // 5. Reconstruct historical active accounts and balances strictly up to selectedDateStr
         let dbCurrentAccounts = 0;
         let dbOverdueAccounts = 0;
         let dbUnpaidAccounts = 0;
         let dbCurrentBalance = 0;
         let dbOverdueBalance = 0;
 
-        const activeLineAccounts = accounts.filter(acc => acc.status === 'ACTIVE');
+        const activeAccountsAsOfDate = accounts.filter(acc => {
+            const openDateStr = toYYYYMMDD(acc.openDate);
+            if (!openDateStr || openDateStr > selectedDateStr) return false;
 
-        activeLineAccounts.forEach(acc => {
-            // Calculate elapsed noOfDays dynamically as of selectedDateStr!
-            const openTime = new Date(acc.openDate).getTime();
-            const searchTime = new Date(selectedDateStr).getTime();
-            const noOfDays = Math.max(0, Math.floor((searchTime - openTime) / (24 * 60 * 60 * 1000)));
-            const overDueDays = acc.overDueDays ?? 100;
-            const isOverdue = noOfDays > overDueDays;
+            if (acc.closedDate) {
+                const closedDateStr = toYYYYMMDD(acc.closedDate);
+                return closedDateStr > selectedDateStr;
+            }
+            return acc.status === 'ACTIVE';
+        });
+
+        const paidAccountIdsToday = new Set(
+            collections.filter(col => col.collectedAmount > 0).map(col => col.loanAccountId)
+        );
+
+        activeAccountsAsOfDate.forEach(acc => {
+            const isOverdue = isMaturityPassedAsOf(acc.openDate, acc.overDueDays);
+            const totalLoan = (acc.loanAmount || 0) + (acc.interestAmount || 0);
+            const paidUpToDate = acc.collections.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
+            const balanceAsOfDate = totalLoan - paidUpToDate;
 
             if (isOverdue) {
                 dbOverdueAccounts++;
-                dbOverdueBalance += acc.balanceAmount ?? 0;
+                dbOverdueBalance += balanceAsOfDate;
             } else {
                 dbCurrentAccounts++;
-                dbCurrentBalance += acc.balanceAmount ?? 0;
+                dbCurrentBalance += balanceAsOfDate;
             }
 
-            // Check if this account has a payment collection entry today
-            const paidToday = mappedCollections.some(col => col.accountNo === acc.accountNo && col.collectedAmount > 0);
-            if (!paidToday) {
+            if (!paidAccountIdsToday.has(acc.id)) {
                 dbUnpaidAccounts++;
             }
         });
@@ -428,12 +336,7 @@ export class ThittamService {
         accountsClosedToday.forEach(acc => {
             const totalloan = (acc.loanAmount || 0) + (acc.interestAmount || 0);
             const paidAmount = acc.collections.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
-
-            const openTime = new Date(acc.openDate).getTime();
-            const searchTime = new Date(selectedDateStr).getTime();
-            const noOfDays = Math.max(0, Math.floor((searchTime - openTime) / (24 * 60 * 60 * 1000)));
-            const overDueDays = acc.overDueDays ?? 100;
-            const isOverdue = noOfDays > overDueDays;
+            const isOverdue = isMaturityPassedAsOf(acc.openDate, acc.overDueDays);
 
             if (paidAmount > totalloan) {
                 const diff = paidAmount - totalloan;
@@ -530,33 +433,13 @@ export class ThittamService {
             groupNumber: 1
         };
 
-        const currentCollectionList = mappedCollections.filter(col => {
-            if (col.collectedAmount <= 0) return false;
-            const acc = accounts.find(a => a.accountNo === col.accountNo);
-            if (acc) {
-                const openTime = new Date(acc.openDate).getTime();
-                const overDueDays = acc.overDueDays ?? 100;
-                const maturityDate = new Date(openTime + overDueDays * 24 * 60 * 60 * 1000);
-                const maturityDateStr = toYYYYMMDD(maturityDate);
-                const isMaturityPassed = selectedDateStr > maturityDateStr;
-                return !isMaturityPassed;
-            }
-            return true;
-        });
+        const currentCollectionList = mappedCollections.filter(
+            col => col.collectedAmount > 0 && !isCollectionOverdue(col.id)
+        );
 
-        const overdueCollectionList = mappedCollections.filter(col => {
-            if (col.collectedAmount <= 0) return false;
-            const acc = accounts.find(a => a.accountNo === col.accountNo);
-            if (acc) {
-                const openTime = new Date(acc.openDate).getTime();
-                const overDueDays = acc.overDueDays ?? 100;
-                const maturityDate = new Date(openTime + overDueDays * 24 * 60 * 60 * 1000);
-                const maturityDateStr = toYYYYMMDD(maturityDate);
-                const isMaturityPassed = selectedDateStr > maturityDateStr;
-                return isMaturityPassed;
-            }
-            return false;
-        });
+        const overdueCollectionList = mappedCollections.filter(
+            col => col.collectedAmount > 0 && isCollectionOverdue(col.id)
+        );
 
         return {
             cashInHand,

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Modal, View, Text, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Modal, View, Text, TouchableOpacity, FlatList, ActivityIndicator, useWindowDimensions, Platform } from 'react-native';
 import { X, Banknote, CreditCard, Wallet, ArrowUpDown } from 'lucide-react-native';
 import tw from 'twrnc';
 import useAppStore from '../../store/useAppStore';
@@ -24,8 +24,17 @@ const formatTime = (dateStr) => {
 
 export default function CurrentCollectionModal({ visible, lineNumber, selectedDate, onClose, theme }) {
   const isDark = theme === 'dark';
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  const maxModalHeight = useMemo(() => {
+    return Math.min(Math.round(screenHeight * 0.88), 860);
+  }, [screenHeight]);
+
+  const maxListHeight = useMemo(() => {
+    return Math.max(220, maxModalHeight - 215);
+  }, [maxModalHeight]);
 
   const lineCustomers = useAppStore((state) => state.lineCustomers);
   const totalLineAccounts = lineCustomers[lineNumber]?.length || collections.length;
@@ -35,9 +44,12 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
   const [sortDirection, setSortDirection] = useState('desc'); // 'asc' or 'desc'
 
   const targetDate = selectedDate || getLocalDateString();
+  const isFetchingRef = useRef(false);
 
   useEffect(() => {
     if (visible && lineNumber) {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
       setLoading(true);
       fetchCollectionsByDate(targetDate, lineNumber)
         .then((res) => {
@@ -48,7 +60,10 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
           console.error('Fetch collections error:', err);
           setCollections([]);
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          isFetchingRef.current = false;
+          setLoading(false);
+        });
     }
   }, [visible, lineNumber, targetDate]);
 
@@ -116,8 +131,13 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <View style={tw`flex-1 justify-center items-center bg-black/60 px-4`}>
-        <View style={tw`w-full max-w-[440px] ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'} rounded-3xl border p-4 max-h-[85%] shadow-xl`}>
+      <View style={tw`flex-1 justify-center items-center bg-black/60 px-3.5 py-6`}>
+        <View
+          style={[
+            tw`w-full ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'} rounded-3xl border p-4 shadow-2xl`,
+            { maxHeight: maxModalHeight, maxWidth: Math.min(Math.round(screenWidth * 0.92), 480) }
+          ]}
+        >
 
           {/* Header */}
           <View style={tw`flex-row justify-between items-center mb-3 pb-3 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
@@ -219,7 +239,17 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
               <FlatList
                 data={sortedCollections}
                 keyExtractor={(item, idx) => String(item.id || idx)}
-                style={tw`max-h-[290px]`}
+                style={{ maxHeight: maxListHeight }}
+                contentContainerStyle={tw`pb-1`}
+                showsVerticalScrollIndicator={true}
+                persistentScrollbar={true}
+                nestedScrollEnabled={true}
+                keyboardShouldPersistTaps="handled"
+                initialNumToRender={14}
+                maxToRenderPerBatch={18}
+                updateCellsBatchingPeriod={40}
+                windowSize={9}
+                removeClippedSubviews={Platform.OS === 'android' ? false : true}
                 renderItem={({ item }) => {
                   const amt = Number(item.collectedAmount || item.amount || 0);
                   const mode = String(item.paymentMode || 'CASH').toUpperCase();

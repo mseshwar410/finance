@@ -21,7 +21,7 @@ function toISTMidnightUTC(d: Date) {
 export class AccountsService {
     private static activeImports = new Set<string>();
 
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService) { }
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
         const user = await this.prisma.superAdmin.findUnique({
@@ -65,6 +65,35 @@ export class AccountsService {
             phone: customer.mobileNumber || customer.phone,
             address: customer.address,
             creditLimit: customer.creditLimit || 0
+        };
+    }
+
+    async updateCustomerCreditLimit(customerCode: string, creditLimit: number, superAdminId?: number) {
+        const customer = await this.prisma.customer.findFirst({
+            where: {
+                OR: [
+                    { customerCode },
+                    ...(Number.isInteger(Number(customerCode)) ? [{ id: Number(customerCode) }] : [])
+                ]
+            }
+        });
+
+        if (!customer) {
+            throw new NotFoundException('Customer not found');
+        }
+
+        const updated = await this.prisma.customer.update({
+            where: { id: customer.id },
+            data: {
+                creditLimit,
+                updatedBy: superAdminId ?? null
+            }
+        });
+
+        return {
+            customerCode: updated.customerCode,
+            creditLimit: updated.creditLimit || 0,
+            success: true
         };
     }
 
@@ -121,7 +150,17 @@ export class AccountsService {
             },
             include: {
                 customer: true,
-                collections: true
+                collections: true,
+                renewedToHistory: {
+                    include: {
+                        newLoanAccount: true
+                    }
+                },
+                renewedFromHistory: {
+                    include: {
+                        previousLoanAccount: true
+                    }
+                }
             }
         });
 
@@ -179,6 +218,8 @@ export class AccountsService {
             balanceAmount: account.balanceAmount,
             noOfDays: account.noOfDays ?? 0,
             overDueDays: account.overDueDays,
+            renewedFromHistory: account.renewedFromHistory || [],
+            renewedToHistory: account.renewedToHistory || [],
             weeklyCollections
         };
     }
@@ -351,6 +392,57 @@ export class AccountsService {
         });
     }
 
+    async reopenAccount(
+        clientId: number,
+        accountId: number,
+        superAdminId?: number
+    ) {
+        const account = await this.prisma.loanAccount.findFirst({
+            where: {
+                id: accountId,
+                clientId,
+                status: 'CLOSED'
+            },
+            include: {
+                customer: true,
+                collections: {
+                    orderBy: { collectionDate: 'asc' }
+                }
+            }
+        });
+
+        if (!account) {
+            throw new NotFoundException('Closed account not found or already active.');
+        }
+
+        const todayISTMidnight = toISTMidnightUTC(new Date());
+        const d1 = new Date(account.openDate);
+        const diffTime = todayISTMidnight.getTime() - d1.getTime();
+        const noOfDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+
+        const totalPaid = account.collections.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
+        const totalLoan = (account.loanAmount || 0) + (account.interestAmount || 0);
+        const balanceAmount = Math.max(0, totalLoan - totalPaid);
+
+        return this.prisma.loanAccount.update({
+            where: { id: accountId },
+            data: {
+                status: 'ACTIVE',
+                closedDate: null,
+                discount: null,
+                penalty: null,
+                noOfDays,
+                paidAmount: totalPaid,
+                balanceAmount,
+                updatedBy: superAdminId ?? null
+            },
+            include: {
+                customer: true,
+                collections: true
+            }
+        });
+    }
+
     async searchDetails(clientId: number, type: string, query: string, lineNumber?: number) {
         const whereClause: any = { clientId };
 
@@ -496,6 +588,33 @@ export class AccountsService {
         // 5. Use transaction to process renewal and creation
         return this.prisma.executeTransaction(
             async tx => {
+                // Determine previous account for renewal linking
+                let previousAccount: any = null;
+                if (data.previousCustomerAcNo) {
+                    const prevNo = Number.parseInt(String(data.previousCustomerAcNo).trim(), 10);
+                    if (!isNaN(prevNo)) {
+                        previousAccount = await tx.loanAccount.findFirst({
+                            where: {
+                                clientId,
+                                lineNumber: data.lineNumber,
+                                accountNo: prevNo,
+                                ...(finalCustomerCode ? { customerCode: finalCustomerCode } : {})
+                            },
+                            orderBy: { id: 'desc' }
+                        });
+                        if (!previousAccount) {
+                            previousAccount = await tx.loanAccount.findFirst({
+                                where: {
+                                    clientId,
+                                    lineNumber: data.lineNumber,
+                                    accountNo: prevNo
+                                },
+                                orderBy: { id: 'desc' }
+                            });
+                        }
+                    }
+                }
+
                 // Check for duplicate active loan accounts
                 const existingActive = await tx.loanAccount.findFirst({
                     where: {
@@ -506,6 +625,10 @@ export class AccountsService {
                     }
                 });
 
+                if (!previousAccount && existingActive && data.accountType === 'RENEWAL') {
+                    previousAccount = existingActive;
+                }
+
                 if (existingActive) {
                     // If it is a RENEWAL, we can mark the old one as RENEWED, so we don't throw duplicate error
                     if (data.accountType === 'RENEWAL') {
@@ -513,11 +636,12 @@ export class AccountsService {
                             where: { id: existingActive.id },
                             data: {
                                 status: 'RENEWED',
+                                closedDate: parsedOpenDate,
                                 updatedBy: superAdminId ?? null
                             }
                         });
                     } else {
-                        throw new BadRequestException('Account Number already existsjj.');
+                        throw new BadRequestException('Account Number already exists.');
                     }
                 }
 
@@ -611,12 +735,13 @@ export class AccountsService {
                 });
 
                 // Write renewal history if renewal
-                if (data.accountType === 'RENEWAL' && existingActive) {
+                if ((data.accountType === 'RENEWAL' || data.previousCustomerAcNo) && previousAccount) {
                     await tx.loanRenewalHistory.create({
                         data: {
-                            previousAccountId: existingActive.id,
+                            previousAccountId: previousAccount.id,
                             newAccountId: newAccount.id,
-                            remarks: `Renewed from Account No: ${existingActive.accountNo}`
+                            renewalDate: parsedOpenDate,
+                            remarks: `Renewed from Account No: ${previousAccount.accountNo} to ${newAccount.accountNo}`
                         }
                     });
                 }
@@ -658,7 +783,17 @@ export class AccountsService {
             where: whereClause,
             include: {
                 customer: true,
-                collections: true
+                collections: true,
+                renewedToHistory: {
+                    include: {
+                        newLoanAccount: true
+                    }
+                },
+                renewedFromHistory: {
+                    include: {
+                        previousLoanAccount: true
+                    }
+                }
             },
             orderBy: [{ collectionOrder: 'asc' }, { accountNo: 'asc' }]
         });
@@ -1005,7 +1140,7 @@ export class AccountsService {
                         // Generate code for new customer
                         lastCustomerSeq += 1;
                         const customerCode = `${prefix}${String(lastCustomerSeq).padStart(4, '0')}`;
-                        
+
                         newCustomersData.push({
                             customerCode,
                             clientId,
@@ -1045,7 +1180,7 @@ export class AccountsService {
                 await this.prisma.customer.createMany({
                     data: newCustomersData
                 });
-                
+
                 // Add the newly created customers to existing customerMap so they can be retrieved
                 for (const newCust of newCustomersData) {
                     customerMap.set(newCust.name.toLowerCase().trim(), newCust);
@@ -1062,7 +1197,7 @@ export class AccountsService {
 
                 const totalLoanAmount = row.loanAmount + row.interestAmount;
                 const balanceAmount = Math.max(0, totalLoanAmount - row.paidAmount);
-                
+
                 currentMaxOrder += 1;
 
                 newLoanAccountsData.push({

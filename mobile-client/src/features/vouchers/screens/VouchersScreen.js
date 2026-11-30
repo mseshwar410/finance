@@ -3,11 +3,13 @@ import { Text, View, ScrollView, TouchableOpacity, TextInput, Alert } from 'reac
 import { DollarSign, Route, PlusCircle, AlertTriangle } from 'lucide-react-native';
 import tw from 'twrnc';
 import useAppStore from '../../../store/useAppStore';
+import useTranslation from '../../../locales';
 import CashCounter from '../../../shared/components/CashCounter';
 import { addVoucherRequest } from '../../../services/api/apiClient';
 import { getLocalDateString } from '../../../shared/utils/dateUtils';
 
 export default function VouchersScreen() {
+  const { t } = useTranslation();
   const theme = useAppStore((state) => state.theme);
   const vouchers = useAppStore((state) => state.vouchers);
   const cashCounts = useAppStore((state) => state.cashCounts);
@@ -30,16 +32,19 @@ export default function VouchersScreen() {
   const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
 
   const handlePostVoucher = async () => {
-    const amountNum = parseFloat(expenseAmount);
-    if (isNaN(amountNum) || amountNum <= 0 || !expenseDesc) {
-      Alert.alert('Form Error', 'Fill all expense voucher details.');
+    const cleanAmount = (expenseAmount || '').replace(/[^0-9]/g, '');
+    const amountNum = parseInt(cleanAmount, 10);
+    const cleanLine = (expenseLine || '').replace(/[^0-9]/g, '');
+    const lineNum = parseInt(cleanLine, 10);
+    if (!cleanAmount || isNaN(amountNum) || amountNum <= 0 || !expenseDesc || isNaN(lineNum) || lineNum <= 0) {
+      Alert.alert('Form Error', 'Fill all expense voucher details (amount and line must contain digits only).');
       return;
     }
 
     setLoading(true);
 
     try {
-      const res = await addVoucherRequest({ amount: amountNum, description: expenseDesc, lineNumber: parseInt(expenseLine), categoryId: 1 });
+      const res = await addVoucherRequest({ amount: amountNum, description: expenseDesc, lineNumber: lineNum, categoryId: 1 });
       if (res && res.statusCode === 201) {
         Alert.alert('Success', 'Voucher saved to server database.');
         setExpenseAmount('');
@@ -58,52 +63,52 @@ export default function VouchersScreen() {
     <ScrollView contentContainerStyle={tw`${isDark ? 'bg-slate-900' : 'bg-slate-50'} p-4 pb-10 flex-grow`}>
       {/* Expense Logger Form */}
       <View style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-2xl p-5 border mb-4 shadow-sm`}>
-        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>Log Route Expense Voucher</Text>
+        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>{t('vouchers.logRouteExpense')}</Text>
 
-        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Expense Category</Text>
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>{t('vouchers.expenseCategory')}</Text>
         <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
           <TextInput
             style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
             value={expenseCategory}
             onChangeText={setExpenseCategory}
-            placeholder="e.g. Fuel, Stationery, Refreshments"
+            placeholder={t('vouchers.categoryPlaceholder')}
             placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
           />
         </View>
 
-        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Expense Amount (INR)</Text>
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>{t('vouchers.expenseAmount')}</Text>
         <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
           <DollarSign color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-2.5`} />
           <TextInput
             style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
             value={expenseAmount}
-            onChangeText={setExpenseAmount}
-            placeholder="e.g. 250"
+            onChangeText={(val) => setExpenseAmount((val || '').replace(/[^0-9]/g, ''))}
+            placeholder={t('vouchers.amountPlaceholder')}
             placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
-            keyboardType="numeric"
+            keyboardType="number-pad"
           />
         </View>
 
-        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Expense Line Route Number</Text>
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>{t('vouchers.assignedLine')}</Text>
         <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
           <Route color={isDark ? "#94a3b8" : "#64748b"} size={18} style={tw`mr-2.5`} />
           <TextInput
             style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
             value={expenseLine}
-            onChangeText={setExpenseLine}
+            onChangeText={(val) => setExpenseLine((val || '').replace(/[^0-9]/g, ''))}
             placeholder="e.g. 1"
             placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
-            keyboardType="numeric"
+            keyboardType="number-pad"
           />
         </View>
 
-        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>Remarks / Description</Text>
+        <Text style={tw`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} font-semibold mt-3 mb-1.5`}>{t('vouchers.expenseDescription')}</Text>
         <View style={tw`flex-row items-center ${isDark ? 'bg-slate-900/40 border-slate-700' : 'bg-slate-100 border-slate-200'} rounded-lg border px-3 h-[46px]`}>
           <TextInput
             style={tw`flex-1 ${isDark ? 'text-slate-50' : 'text-slate-800'} text-sm h-full`}
             value={expenseDesc}
             onChangeText={setExpenseDesc}
-            placeholder="e.g. Petrol for daily route"
+            placeholder={t('vouchers.descPlaceholder')}
             placeholderTextColor={isDark ? "#94a3b8" : "#64748b"}
           />
         </View>
@@ -114,7 +119,7 @@ export default function VouchersScreen() {
           disabled={loading}
         >
           <PlusCircle color="#ffffff" size={18} style={tw`mr-1.5`} />
-          <Text style={tw`text-white text-[15px] font-bold`}>Submit Voucher</Text>
+          <Text style={tw`text-white text-[15px] font-bold`}>{t('vouchers.submitButton')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -128,9 +133,9 @@ export default function VouchersScreen() {
 
       {/* Recent Vouchers */}
       <View style={tw`${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} rounded-2xl p-4 border mb-4 shadow-sm`}>
-        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>Recent Expense Vouchers</Text>
+        <Text style={tw`text-sm font-bold ${isDark ? 'text-slate-50' : 'text-slate-800'} mb-3`}>{t('vouchers.recentVouchers')}</Text>
         {vouchers.length === 0 ? (
-          <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>No vouchers logged today.</Text>
+          <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>{t('vouchers.noVouchers')}</Text>
         ) : (
           vouchers.map(item => (
             <View key={item.id} style={tw`flex-row items-center py-2.5 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>

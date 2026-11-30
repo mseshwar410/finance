@@ -1,15 +1,55 @@
 import axios from 'axios';
 
 // Production backend (Railway). Overridden by EXPO_PUBLIC_API_URL from .env / .env.production
+const DEFAULT_API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.36:5050';
 
 let clientInstance = null;
-let currentBaseUrl = process.env.EXPO_PUBLIC_API_URL;
+let currentBaseUrl = DEFAULT_API_URL;
 let currentToken = null;
 
+// In-Flight Request Deduplication & Short-Lived Caching
+const inFlightRequests = new Map();
+const responseCache = new Map();
+const CACHE_TTL_MS = 2500;
+
+export const invalidateApiCache = () => {
+  inFlightRequests.clear();
+  responseCache.clear();
+  console.log('🧹 [API CACHE] In-flight requests and response cache cleared.');
+};
+
+export const formatApiErrorMessage = (error, customUrl = null) => {
+  const targetUrl = customUrl || currentBaseUrl || DEFAULT_API_URL;
+  if (!error) return 'An unknown error occurred.';
+  if (error.response?.data?.message) {
+    const msg = error.response.data.message;
+    return Array.isArray(msg) ? msg.join(', ') : String(msg);
+  }
+  if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+    return `Connection timed out while reaching ${targetUrl}. Please check your connection.`;
+  }
+  if (error.code === 'ERR_NETWORK' || error.message === 'Network Error' || error.message?.includes('Network Error')) {
+    return `Unable to connect to server at ${targetUrl}. Please ensure the server is active and your device is on the same Wi-Fi network (192.168.1.36).`;
+  }
+  return error.message || 'Network communication failure.';
+};
+
+export const checkServerConnectivity = async (customUrl = null) => {
+  const url = customUrl || currentBaseUrl || DEFAULT_API_URL;
+  try {
+    const res = await axios.get(`${url}/hc`, { timeout: 6000 });
+    return { ok: true, data: res.data, url };
+  } catch (err) {
+    return { ok: false, error: formatApiErrorMessage(err, url), url };
+  }
+};
+
 export const configureApiClient = (url, token = null) => {
-  const targetUrl = url || process.env.EXPO_PUBLIC_API_URL;
+  const targetUrl = url || DEFAULT_API_URL;
   currentBaseUrl = targetUrl;
   currentToken = token;
+  invalidateApiCache();
+
   clientInstance = axios.create({
     baseURL: `${targetUrl}/api/v1`,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -28,8 +68,18 @@ export const configureApiClient = (url, token = null) => {
   clientInstance.interceptors.response.use((response) => {
     console.log(`✅ [API RES] ${response.status} ${response.config.url}`);
     return response;
-  }, (error) => {
-    console.log(`❌ [API RES ERR] ${error.config?.url || ''}`, error.response?.data || error.message);
+  }, async (error) => {
+    const config = error.config;
+    console.log(`❌ [API RES ERR] ${config?.url || ''}`, error.response?.data || error.message);
+
+    // Auto-retry once for idempotent GET requests on transient network errors
+    if (config && config.method?.toLowerCase() === 'get' && !config._retryAttempted && (!error.response || error.code === 'ECONNABORTED')) {
+      config._retryAttempted = true;
+      console.log(`🔄 [API RETRY] Retrying ${config.url}...`);
+      await new Promise((r) => setTimeout(r, 1000));
+      return clientInstance(config);
+    }
+
     if (error.response?.status === 401) {
       try {
         const useAppStore = require('../../store/useAppStore').default;
@@ -38,6 +88,71 @@ export const configureApiClient = (url, token = null) => {
     }
     return Promise.reject(error);
   });
+
+  // Transport Adapter-level In-Flight Request Deduplication & Short-Lived Caching
+  const origAdapter = axios.getAdapter(clientInstance.defaults.adapter);
+  clientInstance.defaults.adapter = async (config) => {
+    const method = (config.method || 'get').toLowerCase();
+
+    // Any mutation invalidates cache
+    if (method !== 'get') {
+      try {
+        const response = await origAdapter(config);
+        invalidateApiCache();
+        return response;
+      } catch (err) {
+        throw err;
+      }
+    }
+
+    const skipCache = config.skipCache || config.headers?.['x-skip-cache'] === 'true';
+    const paramsStr = config.params ? JSON.stringify(config.params) : '';
+    const dedupeKey = `GET:${config.url || ''}:${paramsStr}`;
+
+    if (!skipCache) {
+      // 1. Check short-lived cache (absorbs dual mounts/focus)
+      const cached = responseCache.get(dedupeKey);
+      if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+        console.log(`⚡ [API CACHE] Returning cached data for: ${config.url}`);
+        return {
+          ...cached.response,
+          data: JSON.parse(JSON.stringify(cached.response.data)),
+          config: { ...config, _fromCache: true }
+        };
+      }
+
+      // 2. Check pending in-flight request (shares identical promise)
+      if (inFlightRequests.has(dedupeKey)) {
+        console.log(`⚡ [API DEDUP] Reusing in-flight promise for: ${config.url}`);
+        return inFlightRequests.get(dedupeKey);
+      }
+    }
+
+    // 3. Initiate request and share promise
+    const requestPromise = (async () => {
+      try {
+        const response = await origAdapter(config);
+        if (!skipCache && response && response.status >= 200 && response.status < 300) {
+          responseCache.set(dedupeKey, {
+            timestamp: Date.now(),
+            response: {
+              ...response,
+              data: JSON.parse(JSON.stringify(response.data))
+            }
+          });
+        }
+        return response;
+      } finally {
+        inFlightRequests.delete(dedupeKey);
+      }
+    })();
+
+    if (!skipCache) {
+      inFlightRequests.set(dedupeKey, requestPromise);
+    }
+
+    return requestPromise;
+  };
 };
 
 // Initial config
@@ -57,19 +172,26 @@ export const loginRequest = async (identifier, password) => {
   return res.data; // Expects { statusCode: 200, data: { accessToken } }
 };
 
-export const fetchProfileRequest = async (token) => {
+export const fetchProfileRequest = async (token, options = {}) => {
   const api = axios.create({
     baseURL: `${currentBaseUrl}/api/v1`,
     headers: { Authorization: `Bearer ${token}` }
   });
-  const res = await api.get('/auth/profile');
+  const res = await api.get('/auth/profile', options);
   return res.data;
 };
 
 // Lines Services
-export const fetchLinesRequest = async () => {
+export const fetchLinesRequest = async (options = {}) => {
   const api = getApiClient();
-  const res = await api.get('/lines');
+  const res = await api.get('/lines', options);
+  return res.data;
+};
+
+// Mirrors NestJS: PATCH /lines/:lineNumber/settings
+export const updateLineSettingsRequest = async (lineNumber, payload) => {
+  const api = getApiClient();
+  const res = await api.patch(`/lines/${lineNumber}/settings`, payload);
   return res.data;
 };
 
@@ -80,19 +202,21 @@ export const recordCollectionRequest = async (payload) => {
   return res.data;
 };
 
-// Fetch all ACTIVE accounts for a given line number
-// Mirrors: GET /accounts?status=ACTIVE&lineNumber={lineNumber}
-export const fetchAccountsByLine = async (lineNumber) => {
+// Fetch accounts for a given line number (defaults to ACTIVE status to match web version)
+// Mirrors: GET /accounts?lineNumber={lineNumber}&status=ACTIVE
+export const fetchAccountsByLine = async (lineNumber, status = 'ACTIVE', options = {}) => {
   const api = getApiClient();
-  const res = await api.get('/accounts', { params: { status: 'ACTIVE', lineNumber } });
+  const params = { lineNumber };
+  if (status) params.status = status;
+  const res = await api.get('/accounts', { params, ...options });
   return res.data; // { statusCode, data: [...accounts] }
 };
 
 // Fetch today's (or any date's) collections for a line
 // Mirrors: GET /collections/date?date=YYYY-MM-DD&lineNumber={n}
-export const fetchCollectionsByDate = async (date, lineNumber) => {
+export const fetchCollectionsByDate = async (date, lineNumber, options = {}) => {
   const api = getApiClient();
-  const res = await api.get('/collections/date', { params: { date, lineNumber } });
+  const res = await api.get('/collections/date', { params: { date, lineNumber }, ...options });
   return res.data; // { statusCode, data: [...collections] }
 };
 
@@ -106,28 +230,35 @@ export const saveBulkCollectionRequest = async (payload) => {
 
 // Fetch collection receipts history for a specific loan account ID
 // Mirrors NestJS: GET /collections/account/:loanAccountId
-export const fetchCollectionsByAccount = async (loanAccountId) => {
+export const fetchCollectionsByAccount = async (loanAccountId, options = {}) => {
   const api = getApiClient();
-  const res = await api.get(`/collections/account/${loanAccountId}`);
+  const res = await api.get(`/collections/account/${loanAccountId}`, options);
   return res.data;
 };
 
 // Fetch the ordered account list for a line (custom collection route)
 // Mirrors: GET /collection/order?lineNumber={n}
-export const fetchCollectionOrder = async (lineNumber) => {
+export const fetchCollectionOrder = async (lineNumber, options = {}) => {
   const api = getApiClient();
-  const res = await api.get('/collection/order', { params: { lineNumber } });
+  const res = await api.get('/collection/order', { params: { lineNumber }, ...options });
   return res.data; // { statusCode, data: [...accountNumbers] }
 };
 
 // Search a single account by account number (optionally scoped to a line)
 // Mirrors: GET /accounts/search?accountNo={a}&lineNumber={n}
-export const searchAccountRequest = async (accountNo, lineNumber) => {
+export const searchAccountRequest = async (accountNo, lineNumber, options = {}) => {
   const api = getApiClient();
   const params = { accountNo };
   if (lineNumber) params.lineNumber = lineNumber;
-  const res = await api.get('/accounts/search', { params });
+  const res = await api.get('/accounts/search', { params, ...options });
   return res.data; // { statusCode, data: { ...accountDetails } }
+};
+
+// Customer addresses
+export const fetchAddressesRequest = async (options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/addresses', options);
+  return res.data;
 };
 
 // Update customer address with embedded GPS coords
@@ -135,6 +266,22 @@ export const searchAccountRequest = async (accountNo, lineNumber) => {
 export const updateCustomerGpsRequest = async (customerCode, address) => {
   const api = getApiClient();
   const res = await api.patch(`/addresses/${customerCode}/gps`, { address });
+  return res.data;
+};
+
+// Fetch customer details including creditLimit
+// Mirrors: GET /accounts/check-customer/:customerCode
+export const fetchCustomerDetailsRequest = async (customerCode, options = {}) => {
+  const api = getApiClient();
+  const res = await api.get(`/accounts/check-customer/${customerCode}`, options);
+  return res.data;
+};
+
+// Update customer credit limit inline and persist
+// Mirrors: PATCH /addresses/:customerCode/credit-limit
+export const updateCustomerCreditLimitRequest = async (customerCode, creditLimit) => {
+  const api = getApiClient();
+  const res = await api.patch(`/addresses/${customerCode}/credit-limit`, { creditLimit: Number(creditLimit) });
   return res.data;
 };
 
@@ -154,6 +301,36 @@ export const closeLoanAccountRequest = async (id, payload) => {
   return res.data;
 };
 
+// Mirrors NestJS: PATCH /accounts/:id/reopen
+export const reopenLoanAccountRequest = async (id) => {
+  const api = getApiClient();
+  const res = await api.patch(`/accounts/${id}/reopen`);
+  return res.data;
+};
+
+// Mirrors NestJS: POST /accounts
+export const createLoanAccountRequest = async (payload) => {
+  const api = getApiClient();
+  const res = await api.post('/accounts', payload);
+  return res.data;
+};
+
+// Mirrors NestJS: GET /accounts/next-number?lineNumber={n}
+export const getNextAccountNumberRequest = async (lineNumber, options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/accounts/next-number', { params: { lineNumber }, ...options });
+  return res.data;
+};
+
+// Mirrors NestJS: GET /accounts/check-availability?accountNo={a}&lineNumber={n}
+export const checkAccountAvailabilityRequest = async (accountNo, lineNumber, options = {}) => {
+  const api = getApiClient();
+  const params = { accountNo };
+  if (lineNumber) params.lineNumber = lineNumber;
+  const res = await api.get('/accounts/check-availability', { params, ...options });
+  return res.data;
+};
+
 // --- Mock Data Fallbacks for Offline/Demo Mode ---
 export const MOCK_DASHBOARD = {
   todayTarget: 100,
@@ -166,21 +343,21 @@ export const MOCK_DASHBOARD = {
 };
 
 export const MOCK_LINES = [
-  { id: 1, lineNumber: 1, lineName: 'Town Daily Line 1', lineType: 'DAILY', borrowersCount: 15, collectedCount: 12, totalDue: 7500, totalCollected: 6000 },
-  { id: 2, lineNumber: 2, lineName: 'East Market Route', lineType: 'WEEKLY', borrowersCount: 10, collectedCount: 4, totalDue: 5000, totalCollected: 2000 },
+  { id: 1, lineNumber: 1, lineName: 'Town Daily Line 1', lineType: 'DAILY', borrowersCount: 15, collectedCount: 0, totalDue: 7500, totalCollected: 0 },
+  { id: 2, lineNumber: 2, lineName: 'East Market Route', lineType: 'WEEKLY', borrowersCount: 10, collectedCount: 0, totalDue: 5000, totalCollected: 0 },
   { id: 3, lineNumber: 3, lineName: 'West Bazar Line', lineType: 'DAILY', borrowersCount: 12, collectedCount: 0, totalDue: 6000, totalCollected: 0 },
 ];
 
 export const MOCK_LINE_CUSTOMERS = {
   1: [
-    { id: 101, name: 'Ramesh Kumar', accountNo: 'LA-10024', areaName: 'Main Bazaar', lineId: 1, loanAmount: 25000, dueAmount: 500, collectedAmount: 500, status: 'PAID', phone: '9876543210', paymentMode: 'CASH', openDate: '2026-06-01' },
+    { id: 101, name: 'Ramesh Kumar', accountNo: 'LA-10024', areaName: 'Main Bazaar', lineId: 1, loanAmount: 25000, dueAmount: 500, collectedAmount: 0, status: 'PENDING', phone: '9876543210', openDate: '2026-06-01' },
     { id: 102, name: 'Sanjay Dutt', accountNo: 'LA-10036', areaName: 'Gandhi Nagar', lineId: 1, loanAmount: 15000, dueAmount: 300, collectedAmount: 0, status: 'PENDING', phone: '9812345678', openDate: '2026-06-10' },
-    { id: 103, name: 'Anil Gupta', accountNo: 'LA-10018', areaName: 'Station Road', lineId: 1, loanAmount: 20000, dueAmount: 350, collectedAmount: 350, status: 'PAID', phone: '9922334455', paymentMode: 'CASH', openDate: '2026-05-15' },
+    { id: 103, name: 'Anil Gupta', accountNo: 'LA-10018', areaName: 'Station Road', lineId: 1, loanAmount: 20000, dueAmount: 350, collectedAmount: 0, status: 'PENDING', phone: '9922334455', openDate: '2026-05-15' },
     { id: 104, name: 'Meena Kumari', accountNo: 'LA-10052', areaName: 'Temple Street', lineId: 1, loanAmount: 30000, dueAmount: 600, collectedAmount: 0, status: 'PENDING', phone: '9898989898', openDate: '2026-06-20' },
     { id: 105, name: 'Sunil Verma', accountNo: 'LA-10064', areaName: 'Main Bazaar', lineId: 1, loanAmount: 10000, dueAmount: 200, collectedAmount: 0, status: 'PENDING', phone: '9777666555', openDate: '2026-07-01' },
   ],
   2: [
-    { id: 201, name: 'Priya Sharma', accountNo: 'LA-10041', areaName: 'Market Yard', lineId: 2, loanAmount: 50000, dueAmount: 1000, collectedAmount: 1000, status: 'PAID', phone: '9555666777', paymentMode: 'UPI', openDate: '2026-05-01' },
+    { id: 201, name: 'Priya Sharma', accountNo: 'LA-10041', areaName: 'Market Yard', lineId: 2, loanAmount: 50000, dueAmount: 1000, collectedAmount: 0, status: 'PENDING', phone: '9555666777', openDate: '2026-05-01' },
     { id: 202, name: 'Rajesh Kanna', accountNo: 'LA-10045', areaName: 'Subhash Road', lineId: 2, loanAmount: 20000, dueAmount: 400, collectedAmount: 0, status: 'PENDING', phone: '9444111222', openDate: '2026-06-15' },
   ],
   3: [

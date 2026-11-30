@@ -12,14 +12,23 @@ const INITIAL_DASHBOARD = {
   overdueCount: 0,
 };
 
+const getTodayIso = () => {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const useAppStore = create(
   persist(
     (set, get) => ({
       // ─── Auth ───────────────────────────────────────────────────────────────────
       token: null,
+      sessionExpiresAt: null,
       user: null,
       clientId: null,
-      apiUrl: process.env.EXPO_PUBLIC_API_URL,
+      apiUrl: process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.35:5050',
       biometricsEnabled: false,
       savedCredentials: null,
 
@@ -27,171 +36,259 @@ const useAppStore = create(
       setBiometricsEnabled: (enabled) => set({ biometricsEnabled: enabled }),
       setSavedCredentials: (savedCredentials) => set({ savedCredentials }),
 
-  setToken: (token) => {
-    const { apiUrl } = get();
-    configureApiClient(apiUrl, token);
-    set({ token });
-  },
+      setToken: (token) => {
+        const { apiUrl } = get();
+        configureApiClient(apiUrl, token);
+        const sessionExpiresAt = token ? Date.now() + 24 * 60 * 60 * 1000 : null;
+        set({ token, sessionExpiresAt });
+      },
 
-  setUser: (user) => set({ user }),
-  setClientId: (clientId) => set({ clientId }),
+      setUser: (user) => set({ user }),
+      setClientId: (clientId) => set({ clientId }),
 
-  logout: () => {
-    const { apiUrl } = get();
-    configureApiClient(apiUrl, null);
-    set({
-      token: null,
-      user: null,
-      clientId: null,
+      logout: () => {
+        const { apiUrl } = get();
+        configureApiClient(apiUrl, null);
+        set({
+          token: null,
+          sessionExpiresAt: null,
+          user: null,
+          clientId: null,
+          lines: [],
+          lineCustomers: {},
+          vouchers: [],
+          dashboard: INITIAL_DASHBOARD,
+          selectedDate: getTodayIso(),
+        });
+      },
+
+      // ─── Theme & Language ────────────────────────────────────────────────────────
+      theme: 'light',
+      setTheme: (theme) => set({ theme }),
+      language: 'ta',
+      setLanguage: (language) => set({ language }),
+
+      // ─── Operational Data ───────────────────────────────────────────────────────
+      dashboard: INITIAL_DASHBOARD,
+      selectedDate: getTodayIso(),
+      setSelectedDate: (selectedDate) => set({ selectedDate }),
       lines: [],
       lineCustomers: {},
       vouchers: [],
-      dashboard: INITIAL_DASHBOARD,
-    });
-  },
 
-  // ─── Theme ──────────────────────────────────────────────────────────────────
-  theme: 'light',
-  setTheme: (theme) => set({ theme }),
+      setDashboard: (dashboard) => set({ dashboard }),
+      setLines: (lines) => set({ lines }),
 
-  // ─── Operational Data ───────────────────────────────────────────────────────
-  dashboard: INITIAL_DASHBOARD,
-  lines: [],
-  lineCustomers: {},
-  vouchers: [],
+      setLineCustomers: (lineNumber, customers) =>
+        set((state) => ({ lineCustomers: { ...state.lineCustomers, [lineNumber]: customers } })),
 
-  setDashboard: (dashboard) => set({ dashboard }),
-  setLines: (lines) => set({ lines }),
+      updateLineCustomer: (lineId, customerId, updates) =>
+        set((state) => {
+          const list = state.lineCustomers[lineId] || [];
+          return {
+            lineCustomers: {
+              ...state.lineCustomers,
+              [lineId]: list.map((c) => (c.id === customerId ? { ...c, ...updates } : c)),
+            },
+          };
+        }),
 
-  setLineCustomers: (lineNumber, customers) =>
-    set((state) => ({ lineCustomers: { ...state.lineCustomers, [lineNumber]: customers } })),
+      addCollection: (lineId, amountNum, mode, customer, collectionDate = null, apiResult = null) =>
+        set((state) => {
+          const targetKey = Object.keys(state.lineCustomers).find((k) => String(k) === String(lineId)) || lineId;
+          const list = state.lineCustomers[targetKey] || state.lineCustomers[lineId] || [];
+          const newStatus = amountNum === 0 ? 'NOT_PAID' : 'PAID';
 
-  updateLineCustomer: (lineId, customerId, updates) =>
-    set((state) => {
-      const list = state.lineCustomers[lineId] || [];
-      return {
-        lineCustomers: {
-          ...state.lineCustomers,
-          [lineId]: list.map((c) => (c.id === customerId ? { ...c, ...updates } : c)),
-        },
-      };
+          const matchCust = (c) => {
+            if (!c || !customer) return false;
+            const cId = c.id !== undefined && c.id !== null ? String(c.id).trim() : '';
+            const targetId = customer.id !== undefined && customer.id !== null ? String(customer.id).trim() : '';
+            if (cId && targetId) {
+              return cId === targetId;
+            }
+
+            const cAcc = c.accountNo !== undefined && c.accountNo !== null ? String(c.accountNo).trim().toLowerCase() : '';
+            const targetAcc = customer.accountNo !== undefined && customer.accountNo !== null ? String(customer.accountNo).trim().toLowerCase() : '';
+            if (cAcc && targetAcc) {
+              return cAcc === targetAcc;
+            }
+
+            return false;
+          };
+
+          const targetDate = collectionDate || new Date().toISOString().split('T')[0];
+          let todayDelta = 0;
+          let cashDelta = 0;
+          let upiDelta = 0;
+          let collectedCountDelta = 0;
+
+          const updatedList = list.map((c) => {
+            if (!matchCust(c)) return c;
+
+            // 1. Identify previous entry for target date to REPLACE it instead of accumulating
+            const existingCols = c.collections || c.weeklyCollections || [];
+            const existingEntry = existingCols.find((col) => {
+              const d = (col.collectionDate || col.date || col.createdAt || '').split('T')[0];
+              return d === targetDate;
+            });
+
+            const prevAmount = Number(
+              existingEntry?.collectedAmount !== undefined
+                ? existingEntry.collectedAmount
+                : (c.collectedAmount !== undefined ? c.collectedAmount : (customer?.collectedAmount || 0))
+            ) || 0;
+
+            const prevMode = existingEntry?.paymentMode || c.paymentMode || customer?.paymentMode || 'CASH';
+
+            // 2. Authoritative server amounts if apiResult provided
+            const serverPaid = apiResult?.paidAmount ?? apiResult?.data?.paidAmount;
+            const serverBalance = apiResult?.collection?.balanceAmount ?? apiResult?.data?.collection?.balanceAmount;
+            const serverPaidDues = apiResult?.paidDues ?? apiResult?.data?.paidDues;
+
+            // 3. Recalculate total paid & balance by replacing previous entry (delta = amountNum - prevAmount)
+            const delta = amountNum - prevAmount;
+            const totalLoan = Number(c.loanAmount) || 0;
+            const newPaidAmount = serverPaid !== undefined
+              ? Number(serverPaid)
+              : Math.max(0, (Number(c.paidAmount) || 0) + delta);
+
+            const newBalanceAmount = serverBalance !== undefined
+              ? Number(serverBalance)
+              : Math.max(0, totalLoan - newPaidAmount);
+
+            const dueAmount = Number(c.dueAmount || 0);
+            const newPaidDuesCount = serverPaidDues !== undefined
+              ? Number(serverPaidDues)
+              : (dueAmount > 0 && newPaidAmount > 0 ? Math.floor(newPaidAmount / dueAmount) : (newStatus === 'PAID' ? 1 : 0));
+
+            // 4. Update collections list: replace existing entry for targetDate in place
+            let found = false;
+            const updatedCollections = existingCols.map((col) => {
+              const d = (col.collectionDate || col.date || col.createdAt || '').split('T')[0];
+              if (d === targetDate) {
+                found = true;
+                return {
+                  ...col,
+                  collectionAmount: c.dueAmount,
+                  collectedAmount: amountNum,
+                  balanceAmount: newBalanceAmount,
+                  paymentMode: mode,
+                  collectionDate: targetDate,
+                };
+              }
+              return col;
+            });
+
+            if (!found && amountNum > 0) {
+              updatedCollections.unshift({
+                id: Date.now(),
+                collectionDate: targetDate,
+                collectionAmount: c.dueAmount,
+                collectedAmount: amountNum,
+                balanceAmount: newBalanceAmount,
+                paymentMode: mode,
+              });
+            }
+
+            // 5. Calculate deltas for dashboard and line summary
+            const prevCash = (prevAmount > 0 && prevMode === 'CASH') ? prevAmount : 0;
+            const prevUpi = (prevAmount > 0 && prevMode === 'UPI') ? prevAmount : 0;
+            const newCash = (amountNum > 0 && mode === 'CASH') ? amountNum : 0;
+            const newUpi = (amountNum > 0 && mode === 'UPI') ? amountNum : 0;
+
+            todayDelta = amountNum - prevAmount;
+            cashDelta = newCash - prevCash;
+            upiDelta = newUpi - prevUpi;
+            collectedCountDelta = (amountNum > 0 ? 1 : 0) - (prevAmount > 0 ? 1 : 0);
+
+            return {
+              ...c,
+              status: newStatus,
+              collectedAmount: amountNum,
+              paymentMode: mode,
+              paidAmount: newPaidAmount,
+              balanceAmount: newBalanceAmount,
+              paidDuesCount: newPaidDuesCount,
+              collections: updatedCollections,
+              weeklyCollections: updatedCollections,
+            };
+          });
+
+          return {
+            dashboard: {
+              ...state.dashboard,
+              todayCollected: Math.max(0, (state.dashboard.todayCollected || 0) + todayDelta),
+              cashBalance: Math.max(0, (state.dashboard.cashBalance || 0) + cashDelta),
+              upiBalance: Math.max(0, (state.dashboard.upiBalance || 0) + upiDelta),
+            },
+            lineCustomers: {
+              ...state.lineCustomers,
+              [targetKey]: updatedList,
+              [lineId]: updatedList,
+            },
+            lines: state.lines.map((l) =>
+              String(l.lineNumber) === String(lineId)
+                ? {
+                    ...l,
+                    collectedCount: Math.max(0, (l.collectedCount || 0) + collectedCountDelta),
+                    totalCollected: Math.max(0, (l.totalCollected || 0) + todayDelta),
+                  }
+                : l
+            ),
+          };
+        }),
+
+      addVoucher: (voucher) =>
+        set((state) => ({
+          vouchers: [voucher, ...state.vouchers],
+          dashboard: { ...state.dashboard, cashBalance: Math.max(0, state.dashboard.cashBalance - voucher.amount) },
+        })),
+
+      setVouchers: (vouchers) => set({ vouchers }),
+
+      // ─── Form State (Voucher) ────────────────────────────────────────────────────
+      expenseCategory: 'Fuel Expenses',
+      expenseAmount: '',
+      expenseLine: '1',
+      expenseDesc: '',
+      setExpenseCategory: (v) => set({ expenseCategory: v }),
+      setExpenseAmount: (v) => set({ expenseAmount: v }),
+      setExpenseLine: (v) => set({ expenseLine: v }),
+      setExpenseDesc: (v) => set({ expenseDesc: v }),
+
+      // ─── Cash Counter ────────────────────────────────────────────────────────────
+      cashCounts: { 500: '0', 200: '0', 100: '0', 50: '0', 20: '0', 10: '0' },
+      setCashCounts: (v) => set({ cashCounts: v }),
+
+      // ─── Loading ─────────────────────────────────────────────────────────────────
+      loading: false,
+      setLoading: (loading) => set({ loading }),
     }),
-
-  addCollection: (lineId, amountNum, mode, customer) =>
-    set((state) => {
-      const targetKey = Object.keys(state.lineCustomers).find((k) => String(k) === String(lineId)) || lineId;
-      const list = state.lineCustomers[targetKey] || state.lineCustomers[lineId] || [];
-      const newStatus = amountNum === 0 ? 'NOT_PAID' : 'PAID';
-
-      const matchCust = (c) => {
-        if (!c || !customer) return false;
-        const cId = c.id !== undefined && c.id !== null ? String(c.id).trim() : '';
-        const targetId = customer.id !== undefined && customer.id !== null ? String(customer.id).trim() : '';
-        if (cId && targetId && cId === targetId) return true;
-
-        const cAcc = c.accountNo !== undefined && c.accountNo !== null ? String(c.accountNo).trim().toLowerCase() : '';
-        const targetAcc = customer.accountNo !== undefined && customer.accountNo !== null ? String(customer.accountNo).trim().toLowerCase() : '';
-        if (cAcc && targetAcc && cAcc === targetAcc) return true;
-
-        return false;
-      };
-
-      const todayStr = new Date().toISOString().split('T')[0];
-
-      const updatedList = list.map((c) => {
-        if (!matchCust(c)) return c;
-
-        const newPaidAmount = (Number(c.paidAmount) || 0) + amountNum;
-        const newBalanceAmount = Math.max(0, (Number(c.loanAmount) || 0) - newPaidAmount);
-        const dueAmount = Number(c.dueAmount || 0);
-        const newPaidDuesCount = dueAmount > 0 ? Math.floor(newPaidAmount / dueAmount) : (newStatus === 'PAID' ? 1 : 0);
-
-        const newCollection = {
-          id: Date.now(),
-          collectionDate: todayStr,
-          collectionAmount: c.dueAmount,
-          collectedAmount: amountNum,
-          paymentMode: mode,
-        };
-
-        const updatedCollections = [newCollection, ...(c.collections || c.weeklyCollections || [])];
-
-        return {
-          ...c,
-          status: newStatus,
-          collectedAmount: amountNum,
-          paymentMode: mode,
-          paidAmount: newPaidAmount,
-          balanceAmount: newBalanceAmount,
-          paidDuesCount: newPaidDuesCount,
-          collections: updatedCollections,
-          weeklyCollections: updatedCollections,
-        };
-      });
-
-      return {
-        dashboard: {
-          ...state.dashboard,
-          todayCollected: state.dashboard.todayCollected + amountNum,
-          cashBalance: mode === 'CASH' ? state.dashboard.cashBalance + amountNum : state.dashboard.cashBalance,
-          upiBalance: mode === 'UPI' ? state.dashboard.upiBalance + amountNum : state.dashboard.upiBalance,
-        },
-        lineCustomers: {
-          ...state.lineCustomers,
-          [targetKey]: updatedList,
-          [lineId]: updatedList,
-        },
-        lines: state.lines.map((l) =>
-          String(l.lineNumber) === String(lineId)
-            ? { ...l, collectedCount: (l.collectedCount || 0) + (amountNum > 0 ? 1 : 0), totalCollected: (l.totalCollected || 0) + amountNum }
-            : l
-        ),
-      };
-    }),
-
-  addVoucher: (voucher) =>
-    set((state) => ({
-      vouchers: [voucher, ...state.vouchers],
-      dashboard: { ...state.dashboard, cashBalance: Math.max(0, state.dashboard.cashBalance - voucher.amount) },
-    })),
-
-  setVouchers: (vouchers) => set({ vouchers }),
-
-  // ─── Form State (Voucher) ────────────────────────────────────────────────────
-  expenseCategory: 'Fuel Expenses',
-  expenseAmount: '',
-  expenseLine: '1',
-  expenseDesc: '',
-  setExpenseCategory: (v) => set({ expenseCategory: v }),
-  setExpenseAmount: (v) => set({ expenseAmount: v }),
-  setExpenseLine: (v) => set({ expenseLine: v }),
-  setExpenseDesc: (v) => set({ expenseDesc: v }),
-
-  // ─── Cash Counter ────────────────────────────────────────────────────────────
-  cashCounts: { 500: '0', 200: '0', 100: '0', 50: '0', 20: '0', 10: '0' },
-  setCashCounts: (v) => set({ cashCounts: v }),
-
-  // ─── Loading ─────────────────────────────────────────────────────────────────
-  loading: false,
-  setLoading: (loading) => set({ loading }),
-}),
-  {
-    name: 'varavu-app-storage',
-    storage: createJSONStorage(() => AsyncStorage),
-    partialize: (state) => ({
-      biometricsEnabled: state.biometricsEnabled,
-      savedCredentials: state.savedCredentials,
-      token: state.token,
-      user: state.user,
-      clientId: state.clientId,
-    }),
-    onRehydrateStorage: () => (state) => {
-      const activeUrl = process.env.EXPO_PUBLIC_API_URL || state?.apiUrl;
-      if (activeUrl) {
-        configureApiClient(activeUrl, state?.token || null);
-      }
-    },
-  }
-));
+    {
+      name: 'varavu-app-storage',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        biometricsEnabled: state.biometricsEnabled,
+        savedCredentials: state.savedCredentials,
+        token: state.token,
+        sessionExpiresAt: state.sessionExpiresAt,
+        user: state.user,
+        clientId: state.clientId,
+        theme: state.theme,
+        language: state.language,
+      }),
+      onRehydrateStorage: () => (state) => {
+        // Enforce strict 24-hour re-authentication policy
+        if (state?.sessionExpiresAt && Date.now() > state.sessionExpiresAt) {
+          state.logout();
+          return;
+        }
+        const activeUrl = process.env.EXPO_PUBLIC_API_URL || state?.apiUrl || 'http://192.168.1.35:5050';
+        if (activeUrl) {
+          configureApiClient(activeUrl, state?.token || null);
+        }
+      },
+    }
+  ));
 
 export default useAppStore;

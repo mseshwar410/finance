@@ -185,6 +185,14 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Line'],
     }),
+    updateLineSettings: builder.mutation({
+      query: ({ lineNumber, ...body }) => ({
+        url: `/lines/${lineNumber}/settings`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Line'],
+    }),
 
     // Client / Organizations endpoints
     getClients: builder.query({
@@ -341,6 +349,13 @@ export const apiSlice = createApi({
         url: `/accounts/${id}/close`,
         method: 'PATCH',
         body,
+      }),
+      invalidatesTags: ['LoanAccount'],
+    }),
+    reopenLoanAccount: builder.mutation({
+      query: (id) => ({
+        url: `/accounts/${id}/reopen`,
+        method: 'PATCH',
       }),
       invalidatesTags: ['LoanAccount'],
     }),
@@ -550,6 +565,7 @@ export const {
   useGetNextLineNumberQuery,
   useLazyGetNextLineNumberQuery,
   useCreateLineMutation,
+  useUpdateLineSettingsMutation,
   useGetClientsQuery,
   useGetClientStatsQuery,
   useCreateClientMutation,
@@ -576,6 +592,7 @@ export const {
   useSaveCollectionEntryMutation,
   useSaveBulkCollectionEntriesMutation,
   useCloseLoanAccountMutation,
+  useReopenLoanAccountMutation,
   useImportAccountsMutation,
   useSearchAccountDetailsQuery,
   useLazySearchAccountDetailsQuery,

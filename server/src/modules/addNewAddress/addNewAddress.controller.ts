@@ -138,4 +138,15 @@ export class AddNewAddressController {
         }
         return await this.addNewAddressService.updateGps(id, body.address, Number.parseInt(superAdminId));
     }
+
+    @Patch(':id/credit-limit')
+    async updateCreditLimit(@Param('id') id: string, @Body() body: { creditLimit: number | string }, @Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+        const parsedLimit = typeof body.creditLimit === 'string' ? Number.parseFloat(body.creditLimit) : body.creditLimit;
+        if (parsedLimit === undefined || parsedLimit === null || isNaN(parsedLimit) || parsedLimit < 0) {
+            throw new BadRequestException('A valid non-negative credit limit is required');
+        }
+        return await this.addNewAddressService.updateCreditLimit(id, parsedLimit, Number.parseInt(superAdminId));
+    }
 }

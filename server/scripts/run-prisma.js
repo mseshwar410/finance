@@ -55,7 +55,8 @@ async function runPrismaCommand() {
         const dbConfig = appConfig.database?.sql || {};
         const { username, password, host, port, database } = dbConfig;
 
-        const DATABASE_URL = `mysql://${username}:${password}@${host}:${port}/${database}?connection_limit=${1}`;
+        const encodedPassword = encodeURIComponent(password);
+        const DATABASE_URL = `mysql://${username}:${encodedPassword}@${host}:${port}/${database}?connection_limit=${1}`;
         console.log(`Using DATABASE_URL: mysql://${username}:***@${host}:${port}/${database}`);
 
         // Run Prisma command with the constructed DATABASE_URL
