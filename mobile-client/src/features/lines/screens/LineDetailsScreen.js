@@ -11,7 +11,7 @@ import CurrentCollectionModal from '../../../shared/components/CurrentCollection
 import CustomerMapModal from '../../../shared/components/CustomerMapModal';
 import CloseAccountModal from '../../../shared/components/CloseAccountModal';
 import Loader from '../../../shared/components/Loader';
-import { fetchAccountsByLine, fetchCollectionsByDate, fetchStoredAreasRequest, recordCollectionRequest, updateCustomerGpsRequest, reopenLoanAccountRequest, formatApiErrorMessage, invalidateApiCache } from '../../../services/api/apiClient';
+import { fetchAccountsByLine, fetchCollectionsByDate, fetchLineAreasRequest, fetchStoredAreasRequest, recordCollectionRequest, updateCustomerGpsRequest, reopenLoanAccountRequest, formatApiErrorMessage, invalidateApiCache } from '../../../services/api/apiClient';
 import { getLocalDateString, formatDateFull, formatCurrency, getDaysSinceOpen, getCurrentWeekDays } from '../../../shared/utils/dateUtils';
 import { extractGpsCoords, getHaversineDistance } from '../../../shared/utils/mapUtils';
 import * as Location from 'expo-location';
@@ -107,21 +107,49 @@ export default function LineDetailsScreen() {
   const [weeklyDayFilter, setWeeklyDayFilter] = useState('All');
   const [areaFilter, setAreaFilter] = useState('All');
   const [activeLineAreas, setActiveLineAreas] = useState(null);
+  const [disabledLineAreas, setDisabledLineAreas] = useState(() => new Set());
 
-  useEffect(() => {
-    let active = true;
-    fetchStoredAreasRequest()
-      .then((res) => {
-        const list = res?.data || res || [];
-        if (active && Array.isArray(list)) {
-          setActiveLineAreas(new Set(list.map((a) => String(a || '').trim().toLowerCase()).filter(Boolean)));
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      Promise.all([
+        fetchStoredAreasRequest().catch(() => []),
+        fetchLineAreasRequest({ headers: { 'x-skip-cache': 'true' } }).catch(() => []),
+      ]).then(([storedRes, lineAreasRes]) => {
+        if (!active) return;
+        const storedList = storedRes?.data || storedRes || [];
+        const lineAreasList = lineAreasRes?.data || lineAreasRes || [];
+
+        const disabledSet = new Set();
+        const activeSet = new Set(
+          Array.isArray(storedList)
+            ? storedList.map((a) => String(a || '').trim().toLowerCase()).filter(Boolean)
+            : []
+        );
+
+        if (Array.isArray(lineAreasList)) {
+          lineAreasList.forEach((item) => {
+            const nameLower = String(item?.name || '').trim().toLowerCase();
+            if (!nameLower) return;
+            const matchesLine = !item.lineNumber || Number(item.lineNumber) === Number(lineNumber);
+            if (!matchesLine) return;
+            if (item.isActive === false) {
+              disabledSet.add(nameLower);
+              activeSet.delete(nameLower);
+            } else {
+              activeSet.add(nameLower);
+            }
+          });
         }
-      })
-      .catch(() => { });
-    return () => {
-      active = false;
-    };
-  }, []);
+
+        setDisabledLineAreas(disabledSet);
+        setActiveLineAreas(activeSet);
+      });
+      return () => {
+        active = false;
+      };
+    }, [lineNumber])
+  );
 
   const linesFromStore = useAppStore((state) => state.lines);
   const isWeeklyLine = useMemo(() => {
@@ -681,6 +709,19 @@ export default function LineDetailsScreen() {
     loadLineData(false);
   }, [lineNumber, selectedDate, loadLineData]);
 
+  const hasSkippedInitialFocusRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasSkippedInitialFocusRef.current) {
+        hasSkippedInitialFocusRef.current = true;
+        return;
+      }
+      if (lineNumber && lastFetchedKeyRef.current) {
+        loadLineData(true, { skipCache: true });
+      }
+    }, [lineNumber, loadLineData])
+  );
+
   const availableAreas = useMemo(() => {
     const areaSet = new Set();
     const configuredList = activeLineAreas ? Array.from(activeLineAreas) : [];
@@ -691,7 +732,9 @@ export default function LineDetailsScreen() {
 
       const explicitArea = String(cust.area || '').trim();
       if (explicitArea && !['—', '-', 'null', 'undefined', 'n/a'].includes(explicitArea.toLowerCase())) {
-        areaSet.add(explicitArea);
+        if (!disabledLineAreas.has(explicitArea.toLowerCase())) {
+          areaSet.add(explicitArea);
+        }
         return;
       }
 
@@ -700,13 +743,19 @@ export default function LineDetailsScreen() {
 
       const lowerAddr = cleanAddr.toLowerCase();
       configuredList.forEach((cfg) => {
-        if (cfg && lowerAddr.includes(cfg.toLowerCase())) {
+        if (cfg && !disabledLineAreas.has(cfg.toLowerCase()) && lowerAddr.includes(cfg.toLowerCase())) {
           areaSet.add(cfg);
         }
       });
     });
     return Array.from(areaSet).sort((a, b) => a.localeCompare(b));
-  }, [allCustomers, activeLineAreas]);
+  }, [allCustomers, activeLineAreas, disabledLineAreas]);
+
+  useEffect(() => {
+    if (areaFilter !== 'All' && !availableAreas.some((a) => a.toLowerCase() === areaFilter.toLowerCase())) {
+      setAreaFilter('All');
+    }
+  }, [areaFilter, availableAreas]);
 
   const modalFilteredCustomers = useMemo(() => {
     return allCustomers.filter((cust) => {

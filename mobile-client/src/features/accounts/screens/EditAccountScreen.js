@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { AlertTriangle, Calendar, ChevronRight, CreditCard, Edit3, Save, Search, User } from 'lucide-react-native';
 import tw from 'twrnc';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { fetchLinesRequest, formatApiErrorMessage, searchAccountRequest, updateLoanAccountRequest } from '../../../services/api/apiClient';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { fetchLinesRequest, formatApiErrorMessage, invalidateApiCache, searchAccountRequest, updateLoanAccountRequest } from '../../../services/api/apiClient';
 import { formatDateFull } from '../../../shared/utils/dateUtils';
 import useAppStore from '../../../store/useAppStore';
 
@@ -58,61 +58,83 @@ export default function EditAccountScreen() {
     setFieldErrors({});
   };
 
-  const performSearch = useCallback(async (lineNo, accNo) => {
+  const performSearch = useCallback(async (lineNo, accNo, { silent = false } = {}) => {
     const trimmedLine = String(lineNo || '').trim();
     const trimmedAcc = String(accNo || '').trim();
     if (!trimmedLine) {
-      setSearchError('Select a Line No first.');
+      if (!silent) setSearchError('Select a Line No first.');
       return;
     }
     if (!trimmedAcc) {
-      setSearchError('Account Number is required.');
+      if (!silent) setSearchError('Account Number is required.');
       return;
     }
     const accNum = parseInt(trimmedAcc, 10);
     if (isNaN(accNum) || accNum < 1 || accNum > 999) {
-      setSearchError('Account number must be between 1 and 999.');
+      if (!silent) setSearchError('Account number must be between 1 and 999.');
       return;
     }
 
     try {
-      setSearching(true);
+      if (!silent) setSearching(true);
       setSearchError('');
-      const raw = await searchAccountRequest(trimmedAcc, trimmedLine);
+      const raw = await searchAccountRequest(trimmedAcc, trimmedLine, { headers: { 'x-skip-cache': 'true' } });
       const res = raw?.data?.data || raw?.data || raw;
       if (!res || !res.id) {
-        setAccountDetails(null);
-        clearFormFields();
-        setSearchError('Account not found.');
+        if (!silent) {
+          setAccountDetails(null);
+          clearFormFields();
+          setSearchError('Account not found.');
+        }
         return;
       }
 
       setAccountDetails(res);
-      setAccountNo(res.accountNo?.toString() || '');
-      setLoanAmount(res.loanAmount?.toString() || '');
-      setInterestAmount(res.interestAmount?.toString() || '');
-      setNoOfDue(res.noOfDue?.toString() || '');
-      setDueAmount(res.dueAmount?.toString() || '');
-      setProcessingAmount(res.processingAmount?.toString() || '0');
-      setOverDueDays(res.overDueDays?.toString() || '100');
-      setPreviousCustomerAcNo(res.previousCustomerAcNo || '');
-      setLoanType(res.loanType || 'Daily');
-      setWeeklyDay(res.weeklyDay || '');
-      setFieldErrors({});
+      if (!silent) {
+        setAccountNo(res.accountNo?.toString() || '');
+        setLoanAmount(res.loanAmount?.toString() || '');
+        setInterestAmount(res.interestAmount?.toString() || '');
+        setNoOfDue(res.noOfDue?.toString() || '');
+        setDueAmount(res.dueAmount?.toString() || '');
+        setProcessingAmount(res.processingAmount?.toString() || '0');
+        setOverDueDays(res.overDueDays?.toString() || '100');
+        setPreviousCustomerAcNo(res.previousCustomerAcNo || '');
+        setLoanType(res.loanType || 'Daily');
+        setWeeklyDay(res.weeklyDay || '');
+        setFieldErrors({});
+      }
     } catch (err) {
-      setAccountDetails(null);
-      clearFormFields();
-      setSearchError(formatApiErrorMessage(err, 'Account not found.'));
+      if (!silent) {
+        setAccountDetails(null);
+        clearFormFields();
+        setSearchError(formatApiErrorMessage(err, 'Account not found.'));
+      }
     } finally {
-      setSearching(false);
+      if (!silent) setSearching(false);
     }
   }, []);
+
+  const hasMountedFocusRef = useRef(false);
 
   useEffect(() => {
     if (route.params?.lineNumber && route.params?.accountNo) {
       performSearch(route.params.lineNumber, route.params.accountNo);
     }
   }, [route.params?.lineNumber, route.params?.accountNo, performSearch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasMountedFocusRef.current) {
+        hasMountedFocusRef.current = true;
+        return;
+      }
+      const ln = route.params?.lineNumber || searchLineNo;
+      const acc = route.params?.accountNo || searchAccountNo;
+      if (ln && acc && accountDetails) {
+        performSearch(ln, acc, { silent: true });
+      }
+    }, [route.params?.lineNumber, route.params?.accountNo, searchLineNo, searchAccountNo, accountDetails, performSearch])
+  );
 
   // Live calculation for Due Amount
   useEffect(() => {
@@ -240,6 +262,7 @@ export default function EditAccountScreen() {
       };
 
       await updateLoanAccountRequest(accountDetails.id, payload);
+      invalidateApiCache('/accounts');
       setAccountDetails((prev) => ({
         ...prev,
         ...payload,
