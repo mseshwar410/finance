@@ -282,7 +282,7 @@ function AccountFormContent({ handleBack }) {
       isFetchingCustomerRef.current = true;
       await loadCustomer(customerId);
       toast.success(t('msg-customer-found'));
-      
+
       // Focus on the lineNo select box after it gets enabled
       setTimeout(() => {
         const lineNoSelect = document.getElementsByName('lineNo')[0];
@@ -302,11 +302,11 @@ function AccountFormContent({ handleBack }) {
     if (location.state?.formData) {
       const { formData } = location.state;
       reset(formData);
-      
+
       if (formData.customerId) {
-        loadCustomer(formData.customerId).catch(() => {});
+        loadCustomer(formData.customerId).catch(() => { });
       }
-      
+
       // Clear navigation state
       navigate(location.pathname, { replace: true, state: null });
     } else {
@@ -314,7 +314,7 @@ function AccountFormContent({ handleBack }) {
       const passedCustomerId = location.state?.customerId || searchParams.get('customerId');
       if (passedCustomerId && customerId !== passedCustomerId) {
         setValue('customerId', passedCustomerId);
-        loadCustomer(passedCustomerId).catch(() => {});
+        loadCustomer(passedCustomerId).catch(() => { });
         // Clear navigation state to avoid refetching on refresh
         navigate(location.pathname, { replace: true, state: null });
       }
@@ -371,11 +371,11 @@ function AccountFormContent({ handleBack }) {
           address: res.address,
           creditLimit: res.creditLimit
         });
-        
+
         setValue('customerId', res.customerCode);
         setValue('lineNo', String(res.lineNumber));
         setValue('previousCustomerAcNo', accountNo);
-        
+
         // Fill all other fields from the retrieved loan details
         setValue('loanAmount', res.loanAmount, { shouldValidate: true });
         setValue('interestAmount', res.interestAmount, { shouldValidate: true });
@@ -616,269 +616,269 @@ function AccountFormContent({ handleBack }) {
 
       <div className="p-4 sm:p-5">
 
-      {/* Main Form Split Layout (Form fields + dynamic info card) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        
-        {/* Fields Area */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4">
-            {/* Account Type */}
-            <SelectField name="accountType" label={t('account-type')} options={accountTypeOptions} compact required />
+        {/* Main Form Split Layout (Form fields + dynamic info card) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
-            {/* Customer ID */}
-            <InputField
-              name="customerId"
-              label={t('customer-id')}
-              placeholder={t('placeholder-customer-id', { orgCode })}
-              disabled={accountType === 'RENEWAL'}
-              onChange={(e) => {
-                const val = e.target.value;
-                setValue('customerId', val, { shouldValidate: true });
-                setCustomerDetails(null);
-              }}
-              onBlur={handleCustomerBlur}
-              onKeyDown={(e) => {
-                if (e.key === 'Tab' || e.key === 'Enter') {
-                  if (isCheckingCustomer) {
-                    e.preventDefault();
-                    return;
+          {/* Fields Area */}
+          <div className="lg:col-span-2 space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4">
+              {/* Account Type */}
+              <SelectField name="accountType" label={t('account-type')} options={accountTypeOptions} compact required />
+
+              {/* Customer ID */}
+              <InputField
+                name="customerId"
+                label={t('customer-id')}
+                placeholder={t('placeholder-customer-id', { orgCode })}
+                disabled={accountType === 'RENEWAL'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setValue('customerId', val, { shouldValidate: true });
+                  setCustomerDetails(null);
+                }}
+                onBlur={handleCustomerBlur}
+                onKeyDown={(e) => {
+                  if (e.key === 'Tab' || e.key === 'Enter') {
+                    if (isCheckingCustomer) {
+                      e.preventDefault();
+                      return;
+                    }
+                    if (customerId && !customerDetails) {
+                      e.preventDefault();
+                      handleCustomerBlur();
+                    }
                   }
-                  if (customerId && !customerDetails) {
-                    e.preventDefault();
-                    handleCustomerBlur();
-                  }
-                }
-              }}
-              icon={User}
-              isLoading={isCheckingCustomer}
-              compact
-              required
-            />
-
-            {/* Line Number */}
-            <LineSelect
-              name="lineNo"
-              label={t('line-number')}
-              disabled={accountType === 'NEW' ? !customerDetails : false}
-              onlyActive={true}
-              compact
-              required
-            />
-
-            {/* Loan Type */}
-            <SelectField
-              name="loanType"
-              label={t('loan-type')}
-              options={loanTypeOptions}
-              disabled={!lineNo}
-              compact
-              required
-            />
-
-            {/* Weekly Collection Day */}
-            {loanType === 'Weekly' && selectedLineObj?.lineType !== 'Weekly' && (
-              <SelectField
-                name="weeklyDay"
-                label={t('weekly-collection-day')}
-                options={[
-                  { value: 'Sunday', label: t('sunday') },
-                  { value: 'Monday', label: t('monday') },
-                  { value: 'Tuesday', label: t('tuesday') },
-                  { value: 'Wednesday', label: t('wednesday') },
-                  { value: 'Thursday', label: t('thursday') },
-                  { value: 'Friday', label: t('friday') },
-                  { value: 'Saturday', label: t('saturday') }
-                ]}
+                }}
+                icon={User}
+                isLoading={isCheckingCustomer}
                 compact
                 required
               />
-            )}
 
-            {/* Open Date */}
-            <DatePickerField
-              name="openDate"
-              label={t('open-date')}
-              compact
-            />
+              {/* Line Number */}
+              <LineSelect
+                name="lineNo"
+                label={t('line-number')}
+                disabled={accountType === 'NEW' ? !customerDetails : false}
+                onlyActive={true}
+                compact
+                required
+              />
 
-            {/* Account Number */}
-            <div>
-              <InputField
-                name="accountNo"
-                label={t('account-number')}
-                placeholder={lineNo ? t('placeholder-account-number-line') : t('placeholder-account-number-select')}
-                maxLength={3}
+              {/* Loan Type */}
+              <SelectField
+                name="loanType"
+                label={t('loan-type')}
+                options={loanTypeOptions}
                 disabled={!lineNo}
-                onBlur={handleAccountNoBlur}
+                compact
+                required
+              />
+
+              {/* Weekly Collection Day */}
+              {loanType === 'Weekly' && selectedLineObj?.lineType !== 'Weekly' && (
+                <SelectField
+                  name="weeklyDay"
+                  label={t('weekly-collection-day')}
+                  options={[
+                    { value: 'Sunday', label: t('sunday') },
+                    { value: 'Monday', label: t('monday') },
+                    { value: 'Tuesday', label: t('tuesday') },
+                    { value: 'Wednesday', label: t('wednesday') },
+                    { value: 'Thursday', label: t('thursday') },
+                    { value: 'Friday', label: t('friday') },
+                    { value: 'Saturday', label: t('saturday') }
+                  ]}
+                  compact
+                  required
+                />
+              )}
+
+              {/* Open Date */}
+              <DatePickerField
+                name="openDate"
+                label={t('open-date')}
+                compact
+              />
+
+              {/* Account Number */}
+              <div>
+                <InputField
+                  name="accountNo"
+                  label={t('account-number')}
+                  placeholder={lineNo ? t('placeholder-account-number-line') : t('placeholder-account-number-select')}
+                  maxLength={3}
+                  disabled={!lineNo}
+                  onBlur={handleAccountNoBlur}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    setValue('accountNo', val, { shouldValidate: true });
+                    setAccountNoCheckMessage('');
+                  }}
+                  isLoading={isCheckingAvailability}
+                  icon={Search}
+                  compact
+                  required
+                />
+                {accountType === 'NEW' && accountNoCheckMessage && !errors.accountNo && (
+                  <p className="mt-1 text-xs text-green-600 flex items-center gap-1 font-semibold">
+                    <CheckCircle2 size={12} />
+                    {accountNoCheckMessage}
+                  </p>
+                )}
+              </div>
+
+              {/* Loan Amount */}
+              <InputField
+                name="loanAmount"
+                label={t('loan-amount')}
+                type="number"
+                placeholder="0"
+                onKeyDown={(e) => {
+                  if (e.key === '.') e.preventDefault();
+                }}
+                icon={DollarSign}
+                compact
+                required
+              />
+
+              {/* Interest Amount */}
+              <InputField
+                name="interestAmount"
+                label={t('interest-amount')}
+                type="number"
+                placeholder="0"
+                onKeyDown={(e) => {
+                  if (e.key === '.') e.preventDefault();
+                }}
+                icon={Calculator}
+                compact
+                required
+              />
+
+              {/* Processing Amount */}
+              <InputField
+                name="processingAmount"
+                label={t('processing-amount')}
+                type="number"
+                placeholder="0"
+                onKeyDown={(e) => {
+                  if (e.key === '.') e.preventDefault();
+                }}
+                icon={DollarSign}
+                compact
+                required
+              />
+
+              {/* Overdue Days */}
+              <InputField
+                name="overDueDays"
+                label={t('overdue-days')}
+                type="number"
+                placeholder="0"
+                icon={Calendar}
+                compact
+                required
+              />
+
+              {/* Number of Due */}
+              <InputField
+                name="noOfDue"
+                label={t('number-of-due')}
+                type="number"
+                placeholder="0"
+                onKeyDown={(e) => {
+                  if (e.key === '.') e.preventDefault();
+                }}
+                icon={Calculator}
+                compact
+                required
+              />
+
+              {/* Due Amount */}
+              <InputField
+                name="dueAmount"
+                label={t('due-amount')}
+                type="number"
+                placeholder="0"
+                onKeyDown={(e) => {
+                  if (e.key === '.') e.preventDefault();
+                }}
+                icon={DollarSign}
+                compact
+                required
+              />
+
+              {/* Previous Account No */}
+              <InputField
+                name="previousCustomerAcNo"
+                label={t('previous-account-no')}
+                placeholder={t('placeholder-prev-account')}
                 onChange={(e) => {
                   const val = e.target.value.replace(/\D/g, '');
-                  setValue('accountNo', val, { shouldValidate: true });
-                  setAccountNoCheckMessage('');
+                  setValue('previousCustomerAcNo', val, { shouldValidate: true });
+                  if (!val) {
+                    setValue('collectionOrderNo', '');
+                    clearErrors('previousCustomerAcNo');
+                  }
                 }}
-                isLoading={isCheckingAvailability}
-                icon={Search}
+                onBlur={handlePreviousAccountNoBlur}
+                icon={FileText}
                 compact
-                required
               />
-              {accountType === 'NEW' && accountNoCheckMessage && !errors.accountNo && (
-                <p className="mt-1 text-xs text-green-600 flex items-center gap-1 font-semibold">
-                  <CheckCircle2 size={12} />
-                  {accountNoCheckMessage}
-                </p>
-              )}
+
+              {/* Collection Order No */}
+              <InputField
+                name="collectionOrderNo"
+                label={t('collection-order-no')}
+                placeholder={t('placeholder-collection-order')}
+                readOnly
+                className="bg-slate-50 cursor-not-allowed opacity-75"
+                icon={FileText}
+                compact
+              />
             </div>
+          </div>
 
-            {/* Loan Amount */}
-            <InputField
-              name="loanAmount"
-              label={t('loan-amount')}
-              type="number"
-              placeholder="0"
-              onKeyDown={(e) => {
-                if (e.key === '.') e.preventDefault();
-              }}
-              icon={DollarSign}
-              compact
-              required
+          {/* Dynamic Panels (Customer Card) */}
+          <div className="space-y-4">
+            <CustomerDetailsCard
+              customerDetails={customerDetails}
+              onCreditLimitClick={customerDetails ? () => {
+                const currentValues = getValues();
+                navigate(`/address/edit/${customerDetails.customerCode}`, {
+                  state: {
+                    from: '/account/open',
+                    formData: currentValues
+                  }
+                });
+              } : null}
             />
-
-            {/* Interest Amount */}
-            <InputField
-              name="interestAmount"
-              label={t('interest-amount')}
-              type="number"
-              placeholder="0"
-              onKeyDown={(e) => {
-                if (e.key === '.') e.preventDefault();
-              }}
-              icon={Calculator}
-              compact
-              required
-            />
-
-            {/* Processing Amount */}
-            <InputField
-              name="processingAmount"
-              label={t('processing-amount')}
-              type="number"
-              placeholder="0"
-              onKeyDown={(e) => {
-                if (e.key === '.') e.preventDefault();
-              }}
-              icon={DollarSign}
-              compact
-              required
-            />
-
-            {/* Overdue Days */}
-            <InputField
-              name="overDueDays"
-              label={t('overdue-days')}
-              type="number"
-              placeholder="0"
-              icon={Calendar}
-              compact
-              required
-            />
-
-            {/* Number of Due */}
-            <InputField
-              name="noOfDue"
-              label={t('number-of-due')}
-              type="number"
-              placeholder="0"
-              onKeyDown={(e) => {
-                if (e.key === '.') e.preventDefault();
-              }}
-              icon={Calculator}
-              compact
-              required
-            />
-
-            {/* Due Amount */}
-            <InputField
-              name="dueAmount"
-              label={t('due-amount')}
-              type="number"
-              placeholder="0"
-              onKeyDown={(e) => {
-                if (e.key === '.') e.preventDefault();
-              }}
-              icon={DollarSign}
-              compact
-              required
-            />
-
-            {/* Previous Account No */}
-            <InputField
-              name="previousCustomerAcNo"
-              label={t('previous-account-no')}
-              placeholder={t('placeholder-prev-account')}
-              onChange={(e) => {
-                const val = e.target.value.replace(/\D/g, '');
-                setValue('previousCustomerAcNo', val, { shouldValidate: true });
-                if (!val) {
-                  setValue('collectionOrderNo', '');
-                  clearErrors('previousCustomerAcNo');
-                }
-              }}
-              onBlur={handlePreviousAccountNoBlur}
-              icon={FileText}
-              compact
-            />
-
-            {/* Collection Order No */}
-            <InputField
-              name="collectionOrderNo"
-              label={t('collection-order-no')}
-              placeholder={t('placeholder-collection-order')}
-              readOnly
-              className="bg-slate-50 cursor-not-allowed opacity-75"
-              icon={FileText}
-              compact
-            />
+            {!customerDetails && <GuidelinePanel accountType={accountType} />}
           </div>
         </div>
 
-        {/* Dynamic Panels (Customer Card) */}
-        <div className="space-y-4">
-          <CustomerDetailsCard 
-            customerDetails={customerDetails} 
-            onCreditLimitClick={customerDetails ? () => {
-              const currentValues = getValues();
-              navigate(`/address/edit/${customerDetails.customerCode}`, {
-                state: {
-                  from: '/account/open',
-                  formData: currentValues
-                }
-              });
-            } : null}
-          />
-          {!customerDetails && <GuidelinePanel accountType={accountType} />}
+        {/* Action Buttons */}
+        <div className="mt-6 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="px-5 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:bg-slate-100 focus-visible:text-slate-900 focus-visible:border-slate-300 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 dark:focus-visible:bg-slate-800 dark:focus-visible:text-slate-100"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              onClick={() => setValue('submitType', 'OPEN')}
+              disabled={isSubmitting || !customerDetails}
+              className="flex items-center gap-2 px-6 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 active:bg-blue-800 transition-all shadow-md shadow-blue-500/10 disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer disabled:shadow-none text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:bg-blue-700 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            >
+              <Save size={15} />
+              {isSubmitting ? t('opening') : t('open-account')}
+            </button>
+          </div>
         </div>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="mt-6 border-t border-slate-100 pt-4">
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={handleBack}
-            className="px-5 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-all text-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:bg-slate-100 focus-visible:text-slate-900 focus-visible:border-slate-300 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 dark:focus-visible:bg-slate-800 dark:focus-visible:text-slate-100"
-          >
-            {t('cancel')}
-          </button>
-          <button
-            type="submit"
-            onClick={() => setValue('submitType', 'OPEN')}
-            disabled={isSubmitting || !customerDetails}
-            className="flex items-center gap-2 px-6 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 active:bg-blue-800 transition-all shadow-md shadow-blue-500/10 disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer disabled:shadow-none text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:bg-blue-700 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
-          >
-            <Save size={15} />
-            {isSubmitting ? t('opening') : t('open-account')}
-          </button>
-        </div>
-      </div>
       </div>
     </div>
   );

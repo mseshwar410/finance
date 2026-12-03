@@ -195,6 +195,13 @@ export const updateLineSettingsRequest = async (lineNumber, payload) => {
   return res.data;
 };
 
+// Mirrors NestJS: GET /thittam/report?lineNumber={n}&date=YYYY-MM-DD
+export const fetchThittamReportRequest = async (lineNumber, date, options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/thittam/report', { params: { lineNumber, date }, ...options });
+  return res.data;
+};
+
 // Collections Services
 export const recordCollectionRequest = async (payload) => {
   const api = getApiClient();
@@ -261,6 +268,55 @@ export const fetchAddressesRequest = async (options = {}) => {
   return res.data;
 };
 
+// Mirrors NestJS: POST /addresses
+export const createAddressRequest = async (payload) => {
+  const api = getApiClient();
+  const res = await api.post('/addresses', payload);
+  return res.data;
+};
+
+// Mirrors NestJS: PUT /addresses/:id
+export const updateAddressRequest = async (id, payload) => {
+  const api = getApiClient();
+  const res = await api.put(`/addresses/${id}`, payload);
+  return res.data;
+};
+
+// Mirrors NestJS: GET /addresses/:id
+export const fetchAddressByIdRequest = async (id, options = {}) => {
+  const api = getApiClient();
+  const res = await api.get(`/addresses/${id}`, options);
+  return res.data;
+};
+
+// Mirrors NestJS: GET /addresses/areas
+export const fetchStoredAreasRequest = async (options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/addresses/areas', options);
+  return res.data;
+};
+
+// Mirrors NestJS: GET /addresses/line-areas
+export const fetchLineAreasRequest = async (options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/addresses/line-areas', options);
+  return res.data;
+};
+
+// Mirrors NestJS: POST /addresses/line-areas
+export const createLineAreaRequest = async (name, lineNumber = null) => {
+  const api = getApiClient();
+  const res = await api.post('/addresses/line-areas', { name, lineNumber });
+  return res.data;
+};
+
+// Mirrors NestJS: PATCH /addresses/line-areas/:id/toggle
+export const toggleLineAreaRequest = async (id) => {
+  const api = getApiClient();
+  const res = await api.patch(`/addresses/line-areas/${id}/toggle`);
+  return res.data;
+};
+
 // Update customer address with embedded GPS coords
 // Mirrors: PATCH /addresses/:customerCode/gps  { address }
 export const updateCustomerGpsRequest = async (customerCode, address) => {
@@ -312,6 +368,13 @@ export const reopenLoanAccountRequest = async (id) => {
 export const createLoanAccountRequest = async (payload) => {
   const api = getApiClient();
   const res = await api.post('/accounts', payload);
+  return res.data;
+};
+
+// Mirrors NestJS: PATCH /accounts/:id
+export const updateLoanAccountRequest = async (id, payload) => {
+  const api = getApiClient();
+  const res = await api.patch(`/accounts/${id}`, payload);
   return res.data;
 };
 

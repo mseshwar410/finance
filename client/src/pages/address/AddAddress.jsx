@@ -6,7 +6,7 @@ import { useFormContext } from 'react-hook-form';
 import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '~components/forms';
 import { getAddressSchema } from '~src/schemas/addressSchema';
 import { useGetPincodeDetailsQuery } from '~services/pincodeApi';
-import { useCreateAddressMutation, useLazyGetAddressByIdQuery } from '~services/apiSlice';
+import { useCreateAddressMutation, useGetAddressesQuery, useLazyGetAddressByIdQuery } from '~services/apiSlice';
 import { toast } from 'sonner';
 
 import MapModal from '../../components/MapModal';
@@ -44,6 +44,8 @@ const defaultValues = {
   area: '',
   pincode: '',
   mobileNumber: '',
+  mobileNumber2: '',
+  mobileNumber3: '',
   idProof1: '',
   idProof2: '',
   addressProof1: '',
@@ -82,6 +84,7 @@ function AddressFormFields({ isSubmitting }) {
   const [isLoadingAreas, setIsLoadingAreas] = useState(false);
   const [guarantorInfo, setGuarantorInfo] = useState(null);
   const [guarantorLoading, setGuarantorLoading] = useState(false);
+  const [extraPhoneCount, setExtraPhoneCount] = useState(0);
   const [isMapOpen, setIsMapOpen] = useState(false);
 
   const handleMapConfirm = (resolvedAddress, coords) => {
@@ -181,6 +184,14 @@ function AddressFormFields({ isSubmitting }) {
     }
   };
 
+  const { data: allAddressesData } = useGetAddressesQuery();
+  const storedAreaOptions = useMemo(() => {
+    const list = allAddressesData?.data || allAddressesData || [];
+    if (!Array.isArray(list)) return [];
+    const unique = Array.from(new Set(list.map((a) => String(a.area || '').trim()).filter(Boolean)));
+    return unique.sort((a, b) => a.localeCompare(b)).map((a) => ({ value: a, label: a }));
+  }, [allAddressesData]);
+
   const pincode = watch('pincode');
 
   const { data: pincodeData, isFetching: isFetchingPincode, error: pincodeError } = useGetPincodeDetailsQuery(pincode, {
@@ -190,7 +201,9 @@ function AddressFormFields({ isSubmitting }) {
   useEffect(() => {
     const isValid = pincode && /^\d{6}$/.test(pincode);
     if (!isValid) {
-      setAreaOptions([{ value: '', label: t('select-area') }]);
+      // Prioritize stored areas when PIN Code is not provided
+      const stored = Array.isArray(storedAreaOptions) ? storedAreaOptions : [];
+      setAreaOptions([{ value: '', label: t('select-area') }, ...stored]);
       setIsLoadingAreas(false);
       return;
     }
@@ -229,7 +242,7 @@ function AddressFormFields({ isSubmitting }) {
     } else {
       setAreaOptions([{ value: '', label: t('no-areas-found') }]);
     }
-  }, [pincode, pincodeData, isFetchingPincode, pincodeError, setValue, getValues, t]);
+  }, [pincode, pincodeData, isFetchingPincode, pincodeError, storedAreaOptions, setValue, getValues, t]);
 
   const tabs = [
     { id: 'personal', label: t('personal-info'), icon: User, color: 'blue' },
@@ -318,8 +331,28 @@ function AddressFormFields({ isSubmitting }) {
               <SelectField name="title" label={t('title')} options={titleOptions} compact />
               <InputField name="name" label={t('first-name')} placeholder="First name" compact required />
               <InputField name="surname" label={t('surname')} placeholder="Surname" compact />
-              <InputField name="mobileNumber" label={t('mobile-number')} type="tel" placeholder="10-digit mobile" compact required />
-              <InputField name="pincode" label={t('pin-code')} placeholder="6-digit PIN" compact required />
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <InputField name="mobileNumber" label={t('mobile-number')} type="tel" placeholder="10-digit mobile" compact required />
+                </div>
+                {extraPhoneCount < 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setExtraPhoneCount((prev) => Math.min(prev + 1, 2))}
+                    className="mb-0.5 inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add
+                  </button>
+                )}
+              </div>
+              {extraPhoneCount >= 1 && (
+                <InputField name="mobileNumber2" label={`${t('mobile-number')} 2`} type="tel" placeholder="Optional 10-digit" compact />
+              )}
+              {extraPhoneCount >= 2 && (
+                <InputField name="mobileNumber3" label={`${t('mobile-number')} 3`} type="tel" placeholder="Optional 10-digit" compact />
+              )}
+              <InputField name="pincode" label={t('pin-code')} placeholder="6-digit PIN (Optional)" compact />
               <SelectField name="area" label={t('area')} options={areaOptions} compact required />
               <InputField name="creditLimit" label={t('credit-limit')} placeholder="0.00" icon={CreditCard} compact required />
               <div className="flex flex-col">

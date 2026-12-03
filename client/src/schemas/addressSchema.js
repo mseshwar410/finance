@@ -27,14 +27,28 @@ export const getAddressSchema = (t) => yup.object().shape({
   area: yup.string().required(t('val-area-req') || t('area-required') || 'Area is required'),
   pincode: yup
     .string()
-    .required(t('val-pin-req'))
-    .matches(/^\d{6}$/, t('val-pin-len')),
+    .nullable()
+    .optional()
+    .transform((value) => (value === '' ? null : value))
+    .test('len', t('val-pin-len'), (val) => !val || /^\d{6}$/.test(val)),
 
   // Contact Information
   mobileNumber: yup
     .string()
     .required(t('val-mobile-req'))
     .matches(/^[6-9]\d{9}$/, t('val-mobile-len')),
+  mobileNumber2: yup
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => (value === '' ? null : value))
+    .test('len', t('val-mobile-len'), (val) => !val || /^[6-9]\d{9}$/.test(val)),
+  mobileNumber3: yup
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => (value === '' ? null : value))
+    .test('len', t('val-mobile-len'), (val) => !val || /^[6-9]\d{9}$/.test(val)),
 
   // Verification Documents
   idProof1: yup.string(),

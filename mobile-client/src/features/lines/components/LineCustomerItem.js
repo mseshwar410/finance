@@ -13,6 +13,7 @@ const LineCustomerItem = ({
   filterTab,
   onOpenCustomer,
   onCollectClick,
+  onEditClick,
   onCloseClick,
   onReopenClick,
   onRenewalClick,
@@ -23,6 +24,7 @@ const LineCustomerItem = ({
   isDark,
   onSwipeableOpen,
   onSwipeableClose,
+  swipeEnabled = true,
 }) => {
   const { t, language } = useTranslation();
   const swipeableRef = useRef(null);
@@ -171,7 +173,11 @@ const LineCustomerItem = ({
           style={tw`bg-emerald-800 justify-center items-center px-3 min-w-[70px]`}
           onPress={() => {
             swipeableRef.current?.close();
-            onCollectClick(cust);
+            if (onEditClick) {
+              onEditClick(cust);
+            } else {
+              onCollectClick?.(cust);
+            }
           }}
         >
           <Edit color="#ffffff" size={15} />
@@ -234,6 +240,9 @@ const LineCustomerItem = ({
   return (
     <Swipeable
       ref={swipeableRef}
+      enabled={swipeEnabled}
+      activeOffsetX={[-20, 20]}
+      failOffsetY={[-10, 10]}
       containerStyle={[
         tw`mb-2.5 rounded-xl overflow-hidden`,
         { zIndex: 1 },

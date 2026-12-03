@@ -119,12 +119,29 @@ model Client {
   cashInHands  CashInHand[]
   vouchers     Voucher[]
   chits        Chit[]        @relation("ClientChits")
+  lineAreas    LineArea[]
   deletedAt    DateTime? // Added for soft delete
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("organztion")
+}
+
+model LineArea {
+  id         Int      @id @default(autoincrement())
+  clientId   Int
+  lineNumber Int?
+  name       String   @db.VarChar(100)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, name])
+  @@index([clientId])
+  @@map("line_areas")
 }
 
 model Customer {
@@ -135,6 +152,8 @@ model Customer {
   name          String
   surname       String?   @db.VarChar(100)
   mobileNumber  String?   @db.VarChar(20)
+  mobileNumber2 String?   @db.VarChar(20)
+  mobileNumber3 String?   @db.VarChar(20)
   area          String?   @db.VarChar(100)
 
   email         String?

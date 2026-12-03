@@ -17,7 +17,9 @@ export const UpdateAccountDto = z.object({
     dueAmount: z.number().positive('Due amount must be greater than 0').optional(),
     processingAmount: z.number().nonnegative('Processing amount must be non-negative').optional(),
     overDueDays: z.number().int().min(1, 'Overdue Days must be at least 1').optional(),
-    previousCustomerAcNo: z.string().max(20).optional().nullable()
+    previousCustomerAcNo: z.string().max(20).optional().nullable(),
+    loanType: z.enum(['Daily', 'Weekly', 'Monthly']).optional().nullable(),
+    weeklyDay: z.string().max(50).optional().nullable()
 });
 
 export type UpdateAccountDto = z.infer<typeof UpdateAccountDto>;

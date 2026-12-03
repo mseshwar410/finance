@@ -11,13 +11,38 @@ import CurrentCollectionModal from '../../../shared/components/CurrentCollection
 import CustomerMapModal from '../../../shared/components/CustomerMapModal';
 import CloseAccountModal from '../../../shared/components/CloseAccountModal';
 import Loader from '../../../shared/components/Loader';
-import { fetchAccountsByLine, fetchCollectionsByDate, recordCollectionRequest, updateCustomerGpsRequest, reopenLoanAccountRequest, formatApiErrorMessage, invalidateApiCache } from '../../../services/api/apiClient';
+import { fetchAccountsByLine, fetchCollectionsByDate, fetchStoredAreasRequest, recordCollectionRequest, updateCustomerGpsRequest, reopenLoanAccountRequest, formatApiErrorMessage, invalidateApiCache } from '../../../services/api/apiClient';
 import { getLocalDateString, formatDateFull, formatCurrency, getDaysSinceOpen, getCurrentWeekDays } from '../../../shared/utils/dateUtils';
 import { extractGpsCoords, getHaversineDistance } from '../../../shared/utils/mapUtils';
 import * as Location from 'expo-location';
 import LineCustomerItem from '../components/LineCustomerItem';
 import LineHeaderFilters from '../components/LineHeaderFilters';
 import useTranslation from '../../../locales';
+
+const WEEK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const getCurrentDayName = () => WEEK_DAYS[new Date().getDay()];
+
+const resolveWeeklyDay = (cust) => {
+  const raw = String(cust?.weeklyDay || '').trim().toLowerCase();
+  if (raw) {
+    const matched = WEEK_DAYS.find((d) => d.toLowerCase() === raw || (raw.length >= 3 && d.toLowerCase().startsWith(raw.slice(0, 3))));
+    if (matched) return matched.toLowerCase();
+  }
+  const dt = cust?.openDate || cust?.cleanOpenDate;
+  if (dt) {
+    const parsed = new Date(dt);
+    if (!isNaN(parsed.getTime())) {
+      return WEEK_DAYS[parsed.getDay()].toLowerCase();
+    }
+  }
+  return '';
+};
+
+const stripGpsFromArea = (raw) =>
+  String(raw || '')
+    .replace(/\|?\s*GPS:?\s*[-+]?\d+(\.\d+)?\s*,\s*[-+]?\d+(\.\d+)?/gi, '')
+    .replace(/^[-+]?\d+(\.\d+)?\s*,\s*[-+]?\d+(\.\d+)?$/g, '')
+    .trim();
 
 const getCleanDate = (dateVal) => {
   if (!dateVal) return null;
@@ -81,6 +106,22 @@ export default function LineDetailsScreen() {
   const [loanTypeFilter, setLoanTypeFilter] = useState('All');
   const [weeklyDayFilter, setWeeklyDayFilter] = useState('All');
   const [areaFilter, setAreaFilter] = useState('All');
+  const [activeLineAreas, setActiveLineAreas] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchStoredAreasRequest()
+      .then((res) => {
+        const list = res?.data || res || [];
+        if (active && Array.isArray(list)) {
+          setActiveLineAreas(new Set(list.map((a) => String(a || '').trim().toLowerCase()).filter(Boolean)));
+        }
+      })
+      .catch(() => { });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const linesFromStore = useAppStore((state) => state.lines);
   const isWeeklyLine = useMemo(() => {
@@ -99,11 +140,11 @@ export default function LineDetailsScreen() {
   }, [route.params?.openFilterTick]);
 
   useEffect(() => {
-    const active = isWeeklyLine ? areaFilter !== 'All' : loanTypeFilter !== 'All';
+    const active = areaFilter !== 'All' || (isWeeklyLine ? weeklyDayFilter !== 'All' : loanTypeFilter !== 'All');
     if (Boolean(route.params?.isLoanFilterActive) !== active) {
       navigation.setParams({ isLoanFilterActive: active });
     }
-  }, [isWeeklyLine, areaFilter, loanTypeFilter, navigation, route.params?.isLoanFilterActive]);
+  }, [isWeeklyLine, areaFilter, loanTypeFilter, weeklyDayFilter, navigation, route.params?.isLoanFilterActive]);
   const [collectionModalVisible, setCollectionModalVisible] = useState(false);
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
   const [curColModalVisible, setCurColModalVisible] = useState(false);
@@ -125,6 +166,7 @@ export default function LineDetailsScreen() {
 
   const [fetching, setFetching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [isVerticalScrolling, setIsVerticalScrolling] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // null = GPS mode off; { latitude, longitude } = GPS mode on
 
@@ -320,6 +362,7 @@ export default function LineDetailsScreen() {
             id: acc.id,
             name: acc.customer?.name || acc.customerName || acc.name || 'Unknown',
             accountNo: acc.accountNo || '',
+            area: acc.customer?.area || acc.area || '',
             areaName: acc.customer?.address || acc.areaName || acc.address || '—',
             lineId: acc.lineNumber || lineNumber,
             loanAmount,
@@ -575,6 +618,15 @@ export default function LineDetailsScreen() {
     setCloseAccountModalVisible(true);
   }, [closeCurrentSwipeable]);
 
+  const handleEditClick = useCallback((c) => {
+    Keyboard.dismiss();
+    closeCurrentSwipeable();
+    navigation.navigate('EditAccount', {
+      lineNumber: lineNumber || c.lineNumber,
+      accountNo: c.accountNo,
+    });
+  }, [closeCurrentSwipeable, navigation, lineNumber]);
+
   const handleReopenAccount = useCallback(async (accountId, accountNo) => {
     try {
       setToastMessage({ text: t('lines.reopeningAccount'), type: 'info' });
@@ -602,29 +654,20 @@ export default function LineDetailsScreen() {
     }
   }, [loadLineData]);
 
-  // Pull-to-refresh handler with natural physics timing and smooth retraction
+  // Pull-to-refresh handler: immediately reset refreshing on completion or error
   const handlePullToRefresh = useCallback(async () => {
     if (isRefreshingRef.current) return;
     isRefreshingRef.current = true;
     closeCurrentSwipeable();
     setRefreshing(true);
-    const startTime = Date.now();
 
     try {
       invalidateApiCache();
       lastFetchedKeyRef.current = null;
       await loadLineData(true, { skipCache: true });
     } finally {
-      const elapsed = Date.now() - startTime;
-      const minDuration = 650;
-      const remaining = Math.max(0, minDuration - elapsed);
-
-      setTimeout(() => {
-        if (isMountedRef.current) {
-          setRefreshing(false);
-          isRefreshingRef.current = false;
-        }
-      }, remaining);
+      isRefreshingRef.current = false;
+      setRefreshing(false);
     }
   }, [closeCurrentSwipeable, loadLineData]);
 
@@ -640,20 +683,44 @@ export default function LineDetailsScreen() {
 
   const availableAreas = useMemo(() => {
     const areaSet = new Set();
+    const configuredList = activeLineAreas ? Array.from(activeLineAreas) : [];
+
     allCustomers.forEach((cust) => {
-      const rawArea = String(cust.areaName || '').trim();
-      if (rawArea && rawArea !== '—') {
-        areaSet.add(rawArea);
+      const isClosed = cust.isClosed || cust.accountStatus === 'CLOSED';
+      if (isClosed) return;
+
+      const explicitArea = String(cust.area || '').trim();
+      if (explicitArea && !['—', '-', 'null', 'undefined', 'n/a'].includes(explicitArea.toLowerCase())) {
+        areaSet.add(explicitArea);
+        return;
       }
+
+      const cleanAddr = stripGpsFromArea(cust.areaName);
+      if (!cleanAddr || ['—', '-', 'null', 'undefined', 'n/a'].includes(cleanAddr.toLowerCase())) return;
+
+      const lowerAddr = cleanAddr.toLowerCase();
+      configuredList.forEach((cfg) => {
+        if (cfg && lowerAddr.includes(cfg.toLowerCase())) {
+          areaSet.add(cfg);
+        }
+      });
     });
     return Array.from(areaSet).sort((a, b) => a.localeCompare(b));
-  }, [allCustomers]);
+  }, [allCustomers, activeLineAreas]);
 
   const modalFilteredCustomers = useMemo(() => {
     return allCustomers.filter((cust) => {
+      if (areaFilter !== 'All') {
+        const target = areaFilter.toLowerCase();
+        const explicitArea = String(cust.area || '').trim().toLowerCase();
+        const cleanAddr = stripGpsFromArea(cust.areaName).toLowerCase();
+        if (explicitArea !== target && !cleanAddr.includes(target)) {
+          return false;
+        }
+      }
       if (isWeeklyLine) {
-        if (areaFilter !== 'All') {
-          return String(cust.areaName || '').trim() === areaFilter;
+        if (weeklyDayFilter !== 'All') {
+          return resolveWeeklyDay(cust) === weeklyDayFilter.toLowerCase();
         }
         return true;
       }
@@ -662,7 +729,7 @@ export default function LineDetailsScreen() {
         if (loanTypeFilter === 'Weekly') {
           if (custLoanType !== 'weekly') return false;
           if (weeklyDayFilter !== 'All') {
-            return String(cust.weeklyDay || '').toLowerCase() === weeklyDayFilter.toLowerCase();
+            return resolveWeeklyDay(cust) === weeklyDayFilter.toLowerCase();
           }
           return true;
         }
@@ -958,6 +1025,7 @@ export default function LineDetailsScreen() {
       filterTab={filterTab}
       onOpenCustomer={handleOpenCustomer}
       onCollectClick={handleCollectClick}
+      onEditClick={handleEditClick}
       onCloseClick={handleCloseClick}
       onReopenClick={handleCloseClick}
       onRenewalClick={handleRenewalClick}
@@ -969,7 +1037,7 @@ export default function LineDetailsScreen() {
       onSwipeableOpen={handleSwipeableOpen}
       onSwipeableClose={handleSwipeableClose}
     />
-  ), [filterTab, handleOpenCustomer, handleCollectClick, handleCloseClick, handleRenewalClick, handleQuickPay, handleMarkNotPaid, handleOpenHistoryModal, handleAddGps, isDark, handleSwipeableOpen, handleSwipeableClose]);
+  ), [filterTab, handleOpenCustomer, handleCollectClick, handleEditClick, handleCloseClick, handleRenewalClick, handleQuickPay, handleMarkNotPaid, handleOpenHistoryModal, handleAddGps, isDark, handleSwipeableOpen, handleSwipeableClose]);
 
   const keyExtractor = useCallback((item) => String(item.id || item.accountNo), []);
 
@@ -995,341 +1063,388 @@ export default function LineDetailsScreen() {
   }
 
   return (
-    <TouchableWithoutFeedback
-      onPress={() => {
-        Keyboard.dismiss();
-        closeCurrentSwipeable();
-      }}
-      accessible={false}
-    >
-      <View style={tw`flex-1 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
-        <LineHeaderFilters
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          gpsNearbyList={userLocation}
-          isGpsActive={userLocation !== null}
-          handleGpsNearbySearch={handleGpsNearbySearch}
-          isLocating={isLocating}
-          setCurColModalVisible={setCurColModalVisible}
-          setCustomerMapModalVisible={setCustomerMapModalVisible}
-          filterTab={filterTab}
-          setFilterTab={setFilterTab}
-          tabCounts={tabCounts}
-          isDark={isDark}
-        />
+    <View style={tw`flex-1 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
+      <LineHeaderFilters
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        gpsNearbyList={userLocation}
+        isGpsActive={userLocation !== null}
+        handleGpsNearbySearch={handleGpsNearbySearch}
+        isLocating={isLocating}
+        setCurColModalVisible={setCurColModalVisible}
+        setCustomerMapModalVisible={setCustomerMapModalVisible}
+        filterTab={filterTab}
+        setFilterTab={setFilterTab}
+        tabCounts={tabCounts}
+        isDark={isDark}
+      />
 
-        {/* ── GPS Mode Banner ── */}
-        {userLocation !== null && (
-          <View style={tw`flex-row items-center justify-between px-3 py-1.5 ${isDark ? 'bg-rose-900/40 border-b border-rose-700/40' : 'bg-rose-50 border-b border-rose-200'}`}>
-            <View style={tw`flex-row items-center gap-1.5`}>
-              <MapPin color="#f43f5e" size={12} />
-              <Text style={tw`text-[11px] font-bold text-rose-500`}>
-                GPS Mode — {gpsCounts.gps} GPS + {gpsCounts.nonGps} Non-GPS
-              </Text>
-            </View>
-            <TouchableOpacity onPress={() => setUserLocation(null)} style={tw`px-2 py-0.5 rounded bg-rose-500`}>
-              <Text style={tw`text-[10px] font-extrabold text-white`}>Clear</Text>
-            </TouchableOpacity>
+      {/* ── GPS Mode Banner ── */}
+      {userLocation !== null && (
+        <View style={tw`flex-row items-center justify-between px-3 py-1.5 ${isDark ? 'bg-rose-900/40 border-b border-rose-700/40' : 'bg-rose-50 border-b border-rose-200'}`}>
+          <View style={tw`flex-row items-center gap-1.5`}>
+            <MapPin color="#f43f5e" size={12} />
+            <Text style={tw`text-[11px] font-bold text-rose-500`}>
+              GPS Mode — {gpsCounts.gps} GPS + {gpsCounts.nonGps} Non-GPS
+            </Text>
           </View>
-        )}
+          <TouchableOpacity onPress={() => setUserLocation(null)} style={tw`px-2 py-0.5 rounded bg-rose-500`}>
+            <Text style={tw`text-[10px] font-extrabold text-white`}>Clear</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
-        {/* Fetching refresh banner (non-animated, top strip) */}
-        {(fetching && allCustomers.length > 0 && !loading) && (
-          <View style={tw`flex-row items-center justify-center py-1.5 px-4 ${isDark ? 'bg-indigo-900/40 border-b border-indigo-700/30' : 'bg-indigo-50 border-b border-indigo-200'}`}>
-            <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
-            <Text style={tw`ml-2 text-[11px] font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>{t('lines.syncingData')}</Text>
-          </View>
-        )}
+      {/* Fetching refresh banner (non-animated, top strip) */}
+      {(fetching && allCustomers.length > 0 && !loading) && (
+        <View style={tw`flex-row items-center justify-center py-1.5 px-4 ${isDark ? 'bg-indigo-900/40 border-b border-indigo-700/30' : 'bg-indigo-50 border-b border-indigo-200'}`}>
+          <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
+          <Text style={tw`ml-2 text-[11px] font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>{t('lines.syncingData')}</Text>
+        </View>
+      )}
 
-        <FlatList
-          ref={flatListRef}
-          data={visibleCustomers}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          style={tw`flex-1 w-full`}
-          contentContainerStyle={listContentContainerStyle}
-          horizontal={false}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={true}
-          directionalLockEnabled={true}
-          alwaysBounceHorizontal={false}
-          overScrollMode="never"
-          decelerationRate="normal"
-          scrollEventThrottle={16}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          onScrollBeginDrag={() => {
-            Keyboard.dismiss();
-            closeCurrentSwipeable();
-          }}
-          onMomentumScrollBegin={closeCurrentSwipeable}
-          initialNumToRender={10}
-          maxToRenderPerBatch={10}
-          updateCellsBatchingPeriod={50}
-          windowSize={5}
-          removeClippedSubviews={true}
-          getItemLayout={getItemLayout}
-          onEndReached={handleEndReached}
-          onEndReachedThreshold={0.5}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handlePullToRefresh}
-              colors={['#4f46e5', '#818cf8', '#10b981']}
-              tintColor={isDark ? '#818cf8' : '#4f46e5'}
-              progressBackgroundColor={isDark ? '#1e293b' : '#ffffff'}
-            />
-          }
-          ListHeaderComponent={
-            filterTab === 'CLOSED' ? (
-              <View style={tw`mb-3 p-3.5 rounded-2xl border ${isDark ? 'bg-slate-800/90 border-slate-700' : 'bg-slate-100 border-slate-300'} shadow-sm`}>
-                <View style={tw`flex-row items-center justify-between`}>
-                  <View style={tw`flex-row items-center gap-2.5 flex-1 mr-2`}>
-                    <View style={tw`w-8 h-8 rounded-xl ${isDark ? 'bg-slate-700' : 'bg-slate-200'} justify-center items-center`}>
-                      <ReceiptText size={16} color={isDark ? '#94a3b8' : '#64748b'} />
-                    </View>
-                    <View style={tw`flex-1`}>
-                      <Text style={tw`text-xs font-black ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                        {t('lines.closedAccountsSection')} ({tabCounts.CLOSED}) • {formatDateFull(selectedDate)}
-                      </Text>
-                      <Text style={tw`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`} numberOfLines={1}>
-                        {t('lines.closedSectionSubtitle')}
-                      </Text>
-                    </View>
+      <FlatList
+        ref={flatListRef}
+        data={visibleCustomers}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        style={tw`flex-1 w-full`}
+        contentContainerStyle={listContentContainerStyle}
+        horizontal={false}
+        showsHorizontalScrollIndicator={false}
+        showsVerticalScrollIndicator={true}
+        directionalLockEnabled={true}
+        alwaysBounceHorizontal={false}
+        overScrollMode="never"
+        decelerationRate={0.992}
+        pagingEnabled={false}
+        bounces={false}
+        scrollEventThrottle={16}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onScrollBeginDrag={() => {
+          setIsVerticalScrolling(true);
+          Keyboard.dismiss();
+          closeCurrentSwipeable();
+        }}
+        onScrollEndDrag={() => setIsVerticalScrolling(false)}
+        onMomentumScrollBegin={closeCurrentSwipeable}
+        onMomentumScrollEnd={() => setIsVerticalScrolling(false)}
+        initialNumToRender={15}
+        maxToRenderPerBatch={20}
+        updateCellsBatchingPeriod={16}
+        windowSize={11}
+        onEndReached={handleEndReached}
+        onEndReachedThreshold={0.5}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullToRefresh}
+            colors={['#4f46e5', '#818cf8', '#10b981']}
+            tintColor={isDark ? '#818cf8' : '#4f46e5'}
+            progressBackgroundColor={isDark ? '#1e293b' : '#ffffff'}
+          />
+        }
+        ListHeaderComponent={
+          filterTab === 'CLOSED' ? (
+            <View style={tw`mb-3 p-3.5 rounded-2xl border ${isDark ? 'bg-slate-800/90 border-slate-700' : 'bg-slate-100 border-slate-300'} shadow-sm`}>
+              <View style={tw`flex-row items-center justify-between`}>
+                <View style={tw`flex-row items-center gap-2.5 flex-1 mr-2`}>
+                  <View style={tw`w-8 h-8 rounded-xl ${isDark ? 'bg-slate-700' : 'bg-slate-200'} justify-center items-center`}>
+                    <ReceiptText size={16} color={isDark ? '#94a3b8' : '#64748b'} />
                   </View>
-                  <View style={tw`px-2.5 py-1 rounded-lg ${isDark ? 'bg-slate-700/80 border border-slate-600' : 'bg-slate-200 border border-slate-300'}`}>
-                    <Text style={tw`text-[9px] font-black ${isDark ? 'text-slate-300' : 'text-slate-700'} uppercase`}>
-                      {t('lines.closedBadge')}
+                  <View style={tw`flex-1`}>
+                    <Text style={tw`text-xs font-black ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                      {t('lines.closedAccountsSection')} ({tabCounts.CLOSED}) • {formatDateFull(selectedDate)}
+                    </Text>
+                    <Text style={tw`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`} numberOfLines={1}>
+                      {t('lines.closedSectionSubtitle')}
                     </Text>
                   </View>
                 </View>
-              </View>
-            ) : null
-          }
-          ListFooterComponent={
-            displayLimit < filteredCustomers.length ? (
-              <View style={tw`py-3 items-center`}>
-                <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
-                <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-[11px] font-semibold mt-1`}>
-                  {t('lines.showingOf', { visible: visibleCustomers.length, total: filteredCustomers.length })}
-                </Text>
-              </View>
-            ) : filteredCustomers.length > 150 ? (
-              <Text style={tw`${isDark ? 'text-slate-500' : 'text-slate-400'} text-[10px] text-center py-2 italic`}>
-                {t('lines.allLoaded', { total: filteredCustomers.length })}
-              </Text>
-            ) : null
-          }
-          ListEmptyComponent={
-            fetching ? (
-              <Loader inline message={t('lines.refreshingAccounts')} theme={theme} />
-            ) : filterTab === 'CLOSED' ? (
-              <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>
-                {t('lines.noClosedOnDate') ? t('lines.noClosedOnDate').replace('{date}', formatDateFull(selectedDate)) : t('lines.noClosedMatch')}
-              </Text>
-            ) : (
-              <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>
-                {t('lines.noMatch')}
-              </Text>
-            )
-          }
-        />
-
-        <RecordCollectionModal
-          visible={collectionModalVisible}
-          customer={activeCustomer}
-          onClose={() => setCollectionModalVisible(false)}
-          onSave={handleSaveCollection}
-          loading={loading}
-          theme={theme}
-        />
-
-        <PaymentHistoryModal
-          visible={historyModalVisible}
-          customer={activeCustomer}
-          onClose={() => setHistoryModalVisible(false)}
-          theme={theme}
-        />
-
-        <CurrentCollectionModal
-          visible={curColModalVisible}
-          lineNumber={lineNumber}
-          selectedDate={selectedDate}
-          onClose={() => setCurColModalVisible(false)}
-          theme={theme}
-        />
-
-        <CustomerMapModal
-          visible={customerMapModalVisible}
-          customers={filteredCustomers.length > 0 ? filteredCustomers : allCustomers}
-          onClose={() => setCustomerMapModalVisible(false)}
-          onCollectClick={handleCollectClick}
-          title={`Line #${lineNumber} Customer Map`}
-          isDark={isDark}
-        />
-
-        <CloseAccountModal
-          visible={closeAccountModalVisible}
-          customer={activeCustomer}
-          selectedDate={selectedDate}
-          lineNumber={lineNumber}
-          lineName={lineNameParam}
-          initialStep={closeModalInitialStep}
-          onClose={() => {
-            setCloseAccountModalVisible(false);
-            setCloseModalInitialStep('CONFIRM_CLOSE');
-          }}
-          onSuccess={handleAccountCloseSuccess}
-          theme={theme}
-        />
-
-        {!!toastMessage && (
-          <View style={tw`absolute bottom-6 left-4 right-4 ${toastMessage.type === 'error' ? 'bg-rose-950/95 border-rose-500/50' : 'bg-slate-900/95 dark:bg-indigo-600 border-emerald-500/30'} px-4 py-3 rounded-xl shadow-lg flex-row items-center gap-2.5 z-50 border`}>
-            {toastMessage.type === 'error' ? (
-              <XCircle color="#f43f5e" size={18} />
-            ) : (
-              <CheckCircle color="#10b981" size={18} />
-            )}
-            <Text style={tw`text-white text-xs font-extrabold flex-1`}>
-              {toastMessage.text || toastMessage}
-            </Text>
-            {!!toastMessage.onReopen && (
-              <TouchableOpacity
-                onPress={toastMessage.onReopen}
-                style={tw`bg-amber-500 px-2.5 py-1.5 rounded-lg flex-row items-center gap-1 shadow-sm`}
-                activeOpacity={0.8}
-              >
-                <RotateCcw color="#ffffff" size={12} />
-                <Text style={tw`text-white font-black text-[11px] uppercase`}>{t('lines.reopen')}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-        {/* Centered animated "Saving payment..." overlay — fully unmounts after fade-out */}
-        {showSavingOverlay && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              tw`absolute inset-0 items-center justify-center z-50`,
-              { opacity: savingOpacity },
-            ]}
-          >
-            <View style={tw`${isDark ? 'bg-slate-800 border-slate-600' : 'bg-white border-slate-200'} border rounded-2xl px-8 py-5 items-center`}>
-              <ActivityIndicator size="large" color="#10b981" />
-              <Text style={tw`mt-3 text-sm font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>{t('lines.savingPayment')}</Text>
-            </View>
-          </Animated.View>
-        )}
-        <Modal
-          visible={loanFilterModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setLoanFilterModalVisible(false)}
-        >
-          <Pressable
-            onPress={() => setLoanFilterModalVisible(false)}
-            style={tw`flex-1 bg-black/50 justify-center items-center px-5`}
-          >
-            <Pressable
-              onPress={(e) => e.stopPropagation()}
-              style={tw`w-full max-w-sm rounded-2xl border p-4 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}
-            >
-              <View style={tw`flex-row items-center justify-between pb-3 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-                <View style={tw`flex-row items-center`}>
-                  <Filter size={17} color="#4f46e5" />
-                  <Text style={tw`text-base font-bold ml-2 ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
-                    {isWeeklyLine ? 'Filter by Area' : 'Filter'}
+                <View style={tw`px-2.5 py-1 rounded-lg ${isDark ? 'bg-slate-700/80 border border-slate-600' : 'bg-slate-200 border border-slate-300'}`}>
+                  <Text style={tw`text-[9px] font-black ${isDark ? 'text-slate-300' : 'text-slate-700'} uppercase`}>
+                    {t('lines.closedBadge')}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setLoanFilterModalVisible(false)} style={tw`p-1`}>
-                  <X size={18} color={isDark ? '#94a3b8' : '#64748b'} />
-                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null
+        }
+        ListFooterComponent={
+          displayLimit < filteredCustomers.length ? (
+            <View style={tw`py-3 items-center`}>
+              <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
+              <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-[11px] font-semibold mt-1`}>
+                {t('lines.showingOf', { visible: visibleCustomers.length, total: filteredCustomers.length })}
+              </Text>
+            </View>
+          ) : filteredCustomers.length > 150 ? (
+            <Text style={tw`${isDark ? 'text-slate-500' : 'text-slate-400'} text-[10px] text-center py-2 italic`}>
+              {t('lines.allLoaded', { total: filteredCustomers.length })}
+            </Text>
+          ) : null
+        }
+        ListEmptyComponent={
+          fetching ? (
+            <Loader inline message={t('lines.refreshingAccounts')} theme={theme} />
+          ) : filterTab === 'CLOSED' ? (
+            <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>
+              {t('lines.noClosedOnDate') ? t('lines.noClosedOnDate').replace('{date}', formatDateFull(selectedDate)) : t('lines.noClosedMatch')}
+            </Text>
+          ) : (
+            <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-xs text-center py-4`}>
+              {t('lines.noMatch')}
+            </Text>
+          )
+        }
+      />
+
+      <RecordCollectionModal
+        visible={collectionModalVisible}
+        customer={activeCustomer}
+        onClose={() => setCollectionModalVisible(false)}
+        onSave={handleSaveCollection}
+        loading={loading}
+        theme={theme}
+      />
+
+      <PaymentHistoryModal
+        visible={historyModalVisible}
+        customer={activeCustomer}
+        onClose={() => setHistoryModalVisible(false)}
+        theme={theme}
+      />
+
+      <CurrentCollectionModal
+        visible={curColModalVisible}
+        lineNumber={lineNumber}
+        selectedDate={selectedDate}
+        onClose={() => setCurColModalVisible(false)}
+        theme={theme}
+      />
+
+      <CustomerMapModal
+        visible={customerMapModalVisible}
+        customers={filteredCustomers.length > 0 ? filteredCustomers : allCustomers}
+        onClose={() => setCustomerMapModalVisible(false)}
+        onCollectClick={handleCollectClick}
+        title={`Line #${lineNumber} Customer Map`}
+        isDark={isDark}
+      />
+
+      <CloseAccountModal
+        visible={closeAccountModalVisible}
+        customer={activeCustomer}
+        selectedDate={selectedDate}
+        lineNumber={lineNumber}
+        lineName={lineNameParam}
+        initialStep={closeModalInitialStep}
+        onClose={() => {
+          setCloseAccountModalVisible(false);
+          setCloseModalInitialStep('CONFIRM_CLOSE');
+        }}
+        onSuccess={handleAccountCloseSuccess}
+        theme={theme}
+      />
+
+      {!!toastMessage && (
+        <View style={tw`absolute bottom-6 left-4 right-4 ${toastMessage.type === 'error' ? 'bg-rose-950/95 border-rose-500/50' : 'bg-slate-900/95 dark:bg-indigo-600 border-emerald-500/30'} px-4 py-3 rounded-xl shadow-lg flex-row items-center gap-2.5 z-50 border`}>
+          {toastMessage.type === 'error' ? (
+            <XCircle color="#f43f5e" size={18} />
+          ) : (
+            <CheckCircle color="#10b981" size={18} />
+          )}
+          <Text style={tw`text-white text-xs font-extrabold flex-1`}>
+            {toastMessage.text || toastMessage}
+          </Text>
+          {!!toastMessage.onReopen && (
+            <TouchableOpacity
+              onPress={toastMessage.onReopen}
+              style={tw`bg-amber-500 px-2.5 py-1.5 rounded-lg flex-row items-center gap-1 shadow-sm`}
+              activeOpacity={0.8}
+            >
+              <RotateCcw color="#ffffff" size={12} />
+              <Text style={tw`text-white font-black text-[11px] uppercase`}>{t('lines.reopen')}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+      {/* Centered animated "Saving payment..." overlay — fully unmounts after fade-out */}
+      {showSavingOverlay && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            tw`absolute inset-0 items-center justify-center z-50`,
+            { opacity: savingOpacity },
+          ]}
+        >
+          <View style={tw`${isDark ? 'bg-slate-800 border-slate-600' : 'bg-white border-slate-200'} border rounded-2xl px-8 py-5 items-center`}>
+            <ActivityIndicator size="large" color="#10b981" />
+            <Text style={tw`mt-3 text-sm font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>{t('lines.savingPayment')}</Text>
+          </View>
+        </Animated.View>
+      )}
+      <Modal
+        visible={loanFilterModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLoanFilterModalVisible(false)}
+      >
+        <Pressable
+          onPress={() => setLoanFilterModalVisible(false)}
+          style={tw`flex-1 bg-black/50 justify-center items-center px-5`}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={tw`w-full max-w-sm rounded-2xl border p-4 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}
+          >
+            <View style={tw`flex-row items-center justify-between pb-3 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+              <View style={tw`flex-row items-center`}>
+                <Filter size={17} color="#4f46e5" />
+                <Text style={tw`text-base font-bold ml-2 ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
+                  {t('filterModal.title')}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setLoanFilterModalVisible(false)} style={tw`p-1`}>
+                <X size={18} color={isDark ? '#94a3b8' : '#64748b'} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={tw`mt-3 max-h-96`} showsVerticalScrollIndicator={false}>
+              <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>Area</Text>
+              <View style={tw`gap-2 mb-3`}>
+                {['All', ...availableAreas].map((area) => {
+                  const selected = areaFilter === area;
+                  return (
+                    <TouchableOpacity
+                      key={area}
+                      onPress={() => {
+                        setAreaFilter(area);
+                      }}
+                      style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
+                        ? 'bg-indigo-600 border-indigo-600'
+                        : isDark
+                          ? 'bg-slate-900/50 border-slate-700'
+                          : 'bg-slate-50 border-slate-200'
+                        }`}
+                    >
+                      <View style={tw`flex-row items-center flex-1 mr-2`}>
+                        <MapPin size={15} color={selected ? '#ffffff' : isDark ? '#94a3b8' : '#64748b'} />
+                        <Text
+                          style={tw`text-sm font-semibold ml-2 ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}
+                          numberOfLines={1}
+                        >
+                          {area === 'All' ? t('filterModal.all') : area}
+                        </Text>
+                      </View>
+                      {selected ? <CheckCircle size={16} color="#ffffff" /> : null}
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
               {isWeeklyLine ? (
-                <ScrollView style={tw`mt-3 max-h-80`} showsVerticalScrollIndicator={false}>
-                  <View style={tw`gap-2 pb-1`}>
-                    {['All', ...availableAreas].map((area) => {
-                      const selected = areaFilter === area;
+                <View style={tw`gap-2 pt-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                  <View style={tw`flex-row flex-wrap gap-1.5`}>
+                    {[
+                      { value: 'All', label: t('filterModal.all') },
+                      { value: 'Sunday', label: t('filterModal.sunday') },
+                      { value: 'Monday', label: t('filterModal.monday') },
+                      { value: 'Tuesday', label: t('filterModal.tuesday') },
+                      { value: 'Wednesday', label: t('filterModal.wednesday') },
+                      { value: 'Thursday', label: t('filterModal.thursday') },
+                      { value: 'Friday', label: t('filterModal.friday') },
+                      { value: 'Saturday', label: t('filterModal.saturday') },
+                    ].map((day) => {
+                      const daySelected = weeklyDayFilter === day.value;
                       return (
                         <TouchableOpacity
-                          key={area}
+                          key={day.value}
                           onPress={() => {
-                            setAreaFilter(area);
+                            setWeeklyDayFilter(day.value);
                             setLoanFilterModalVisible(false);
                           }}
-                          style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${
-                            selected
-                              ? 'bg-indigo-600 border-indigo-600'
-                              : isDark
-                              ? 'bg-slate-900/50 border-slate-700'
-                              : 'bg-slate-50 border-slate-200'
-                          }`}
+                          style={tw`px-3 py-1.5 rounded-lg border ${daySelected
+                            ? 'bg-indigo-600 border-indigo-600'
+                            : isDark
+                              ? 'bg-slate-700 border-slate-600'
+                              : 'bg-white border-slate-200'
+                            }`}
                         >
-                          <View style={tw`flex-row items-center flex-1 mr-2`}>
-                            <MapPin size={15} color={selected ? '#ffffff' : isDark ? '#94a3b8' : '#64748b'} />
-                            <Text
-                              style={tw`text-sm font-semibold ml-2 ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}
-                              numberOfLines={1}
-                            >
-                              {area === 'All' ? 'All Areas' : area}
-                            </Text>
-                          </View>
-                          {selected ? <CheckCircle size={16} color="#ffffff" /> : null}
+                          <Text style={tw`text-xs font-semibold ${daySelected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                            {day.label}
+                          </Text>
                         </TouchableOpacity>
                       );
                     })}
                   </View>
-                </ScrollView>
+                </View>
               ) : (
-                <View style={tw`mt-3 gap-2`}>
-                  {['All', 'Daily', 'Weekly', 'Monthly'].map((opt) => {
-                    const selected = loanTypeFilter === opt;
+                <View style={tw`gap-2 pt-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                  {[
+                    { value: 'All', label: t('filterModal.all') },
+                    { value: 'Daily', label: t('filterModal.daily') },
+                    { value: 'Weekly', label: t('filterModal.weekly') },
+                    { value: 'Monthly', label: t('filterModal.monthly') },
+                  ].map((opt) => {
+                    const selected = loanTypeFilter === opt.value;
                     return (
-                      <View key={opt}>
+                      <View key={opt.value}>
                         <TouchableOpacity
                           onPress={() => {
-                            setLoanTypeFilter(opt);
-                            if (opt !== 'Weekly') {
+                            if (opt.value === 'Weekly') {
+                              if (loanTypeFilter !== 'Weekly') {
+                                setWeeklyDayFilter(getCurrentDayName());
+                              }
+                              setLoanTypeFilter('Weekly');
+                            } else {
+                              setLoanTypeFilter(opt.value);
                               setWeeklyDayFilter('All');
                               setLoanFilterModalVisible(false);
                             }
                           }}
-                          style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${
-                            selected
-                              ? 'bg-indigo-600 border-indigo-600'
-                              : isDark
+                          style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
+                            ? 'bg-indigo-600 border-indigo-600'
+                            : isDark
                               ? 'bg-slate-900/50 border-slate-700'
                               : 'bg-slate-50 border-slate-200'
-                          }`}
+                            }`}
                         >
                           <Text style={tw`text-sm font-semibold ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
-                            {opt}
+                            {opt.label}
                           </Text>
                           {selected ? <CheckCircle size={16} color="#ffffff" /> : null}
                         </TouchableOpacity>
 
-                        {opt === 'Weekly' && loanTypeFilter === 'Weekly' && (
+                        {opt.value === 'Weekly' && loanTypeFilter === 'Weekly' && (
                           <View style={tw`mt-2 pl-2 flex-row flex-wrap gap-1.5`}>
-                            {['All', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day) => {
-                              const daySelected = weeklyDayFilter === day;
+                            {[
+                              { value: 'All', label: t('filterModal.all') },
+                              { value: 'Sunday', label: t('filterModal.sunday') },
+                              { value: 'Monday', label: t('filterModal.monday') },
+                              { value: 'Tuesday', label: t('filterModal.tuesday') },
+                              { value: 'Wednesday', label: t('filterModal.wednesday') },
+                              { value: 'Thursday', label: t('filterModal.thursday') },
+                              { value: 'Friday', label: t('filterModal.friday') },
+                              { value: 'Saturday', label: t('filterModal.saturday') },
+                            ].map((day) => {
+                              const daySelected = weeklyDayFilter === day.value;
                               return (
                                 <TouchableOpacity
-                                  key={day}
+                                  key={day.value}
                                   onPress={() => {
-                                    setWeeklyDayFilter(day);
+                                    setWeeklyDayFilter(day.value);
                                     setLoanFilterModalVisible(false);
                                   }}
-                                  style={tw`px-3 py-1.5 rounded-lg border ${
-                                    daySelected
-                                      ? 'bg-indigo-600 border-indigo-600'
-                                      : isDark
+                                  style={tw`px-3 py-1.5 rounded-lg border ${daySelected
+                                    ? 'bg-indigo-600 border-indigo-600'
+                                    : isDark
                                       ? 'bg-slate-700 border-slate-600'
                                       : 'bg-white border-slate-200'
-                                  }`}
+                                    }`}
                                 >
                                   <Text style={tw`text-xs font-semibold ${daySelected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
-                                    {day === 'All' ? 'All Days' : day}
+                                    {day.label}
                                   </Text>
                                 </TouchableOpacity>
                               );
@@ -1341,10 +1456,10 @@ export default function LineDetailsScreen() {
                   })}
                 </View>
               )}
-            </Pressable>
+            </ScrollView>
           </Pressable>
-        </Modal>
-      </View>
-    </TouchableWithoutFeedback>
+        </Pressable>
+      </Modal>
+    </View>
   );
 }

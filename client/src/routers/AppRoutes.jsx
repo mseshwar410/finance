@@ -79,6 +79,7 @@ import LineHoliday from "../pages/line/Holiday";
 import LineOpen from "../pages/line/Open";
 import LineControl from "../pages/line/Control";
 import LineSettings from "../pages/line/Settings";
+import LineArea from "../pages/line/Area";
 
 // Group Pages
 import GroupCreation from "../pages/group/Create";
@@ -176,6 +177,7 @@ export const appRoutes = (
       <Route path="line/open" element={<LineOpen />} />
       <Route path="line/control" element={<LineControl />} />
       <Route path="line/settings" element={<LineSettings />} />
+      <Route path="line/area" element={<LineArea />} />
 
       {/* Group Routes */}
       <Route path="group/create" element={<GroupCreation />} />

@@ -3,11 +3,12 @@ import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-na
 import { CalendarDays, Coins, FileText, Landmark, MapPin, SlidersHorizontal, Users } from 'lucide-react-native';
 import tw from 'twrnc';
 import { useNavigation } from '@react-navigation/native';
+import useTranslation from '../../../locales';
 
 const DASHBOARD_MODULES = [
   {
     key: 'address',
-    title: 'Address\nManagement',
+    title: 'முகவரி\nமேலாண்மை',
     bgColor: '#B8DFF5',
     iconColor: '#1E3A4C',
     icon: MapPin,
@@ -15,7 +16,7 @@ const DASHBOARD_MODULES = [
   },
   {
     key: 'account',
-    title: 'Account\nManagement',
+    title: 'கணக்குகள்\nமேலாண்மை',
     bgColor: '#B5E8D5',
     iconColor: '#1C3D32',
     icon: Landmark,
@@ -23,28 +24,29 @@ const DASHBOARD_MODULES = [
   },
   {
     key: 'chitFund',
-    title: 'Chit Fund',
+    title: 'சீட்டு நிதி',
     bgColor: '#FA9F89',
     iconColor: '#3D1E17',
     icon: Coins,
   },
   {
     key: 'thittam',
-    title: 'Thittam',
+    title: 'திட்டம்',
     bgColor: '#D6B3F2',
     iconColor: '#2E1A47',
     icon: CalendarDays,
+    tab: 'Thittam',
   },
   {
     key: 'report',
-    title: 'Report',
+    title: 'அறிக்கை',
     bgColor: '#FCEE8E',
     iconColor: '#3B3415',
     icon: FileText,
   },
   {
     key: 'line',
-    title: 'Line\nManagement',
+    title: 'லயன்\nமேலாண்மை',
     bgColor: '#FCCBA1',
     iconColor: '#422813',
     icon: SlidersHorizontal,
@@ -54,7 +56,7 @@ const DASHBOARD_MODULES = [
 
 const FULL_WIDTH_MODULE = {
   key: 'user',
-  title: 'User Management',
+  title: 'பணியாளர் மேலாண்மை',
   bgColor: '#B5CCB3',
   iconColor: '#213324',
   icon: Users,
@@ -63,6 +65,7 @@ const FULL_WIDTH_MODULE = {
 
 export default function DashboardScreen() {
   const navigation = useNavigation();
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const [activeKey, setActiveKey] = useState(null);
 
@@ -121,7 +124,7 @@ export default function DashboardScreen() {
                   { color: '#1e293b' },
                 ]}
               >
-                {item.title}
+                {t(`modules.${item.key === 'address' ? 'addressManagement' : item.key === 'account' ? 'accountManagement' : item.key === 'line' ? 'lineManagement' : item.key}`)}
               </Text>
             </Pressable>
           );
@@ -152,7 +155,7 @@ export default function DashboardScreen() {
           <FullIcon size={26} color={FULL_WIDTH_MODULE.iconColor} strokeWidth={2} />
         </View>
         <Text style={[tw`text-[14px] font-semibold text-center`, { color: '#1e293b' }]}>
-          {FULL_WIDTH_MODULE.title}
+          {t('modules.userManagement')}
         </Text>
       </Pressable>
     </ScrollView>

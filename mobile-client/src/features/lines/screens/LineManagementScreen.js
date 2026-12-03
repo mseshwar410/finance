@@ -1,64 +1,74 @@
 import React from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { Activity, CalendarOff, ChevronRight, Eye, FolderPlus, Settings, Sliders } from 'lucide-react-native';
+import { Activity, CalendarOff, ChevronRight, Eye, FolderPlus, MapPin, Settings, Sliders } from 'lucide-react-native';
 import tw from 'twrnc';
 import { useNavigation } from '@react-navigation/native';
+import useTranslation from '../../../locales';
 
 const LINE_OPTIONS = [
   {
     key: 'lineStatus',
-    title: 'Line Status',
+    title: 'லயன் நிலை',
     icon: Activity,
     bgColor: '#DCFCE7',
     iconColor: '#15803D',
   },
   {
     key: 'lineView',
-    title: 'Line View',
+    title: 'லயன் பார்வை',
     icon: Eye,
     bgColor: '#E0F2FE',
     iconColor: '#0369A1',
   },
   {
     key: 'lineHoliday',
-    title: 'Line Holiday',
+    title: 'லயன் விடுமுறை',
     icon: CalendarOff,
     bgColor: '#FEF3C7',
     iconColor: '#B45309',
   },
   {
     key: 'lineOpen',
-    title: 'Line Open',
+    title: 'லயன் தொடக்கம்',
     icon: FolderPlus,
     bgColor: '#EDE9FE',
     iconColor: '#6D28D9',
   },
   {
     key: 'lineControl',
-    title: 'Line Control',
+    title: 'லயன் கட்டுப்பாடு',
     icon: Sliders,
     bgColor: '#FCE7F3',
     iconColor: '#BE185D',
   },
   {
     key: 'lineSettings',
-    title: 'Line Settings',
+    title: 'லயன் அமைப்புகள்',
     icon: Settings,
     bgColor: '#E2E8F0',
     iconColor: '#334155',
     tab: 'LineSettings',
   },
+  {
+    key: 'lineArea',
+    title: 'Line Area',
+    icon: MapPin,
+    bgColor: '#DBEAFE',
+    iconColor: '#1D4ED8',
+    tab: 'LineArea',
+  },
 ];
 
 export default function LineManagementScreen() {
   const navigation = useNavigation();
+  const { t } = useTranslation();
 
   const handleOptionPress = (item) => {
     if (item.tab && navigation?.navigate) {
       navigation.navigate(item.tab);
       return;
     }
-    Alert.alert(item.title, 'This module will be connected in a subsequent phase.');
+    Alert.alert(t(`modules.${item.key}`), 'This module will be connected in a subsequent phase.');
   };
 
   return (
@@ -97,7 +107,7 @@ export default function LineManagementScreen() {
                   <Icon size={21} color={item.iconColor} />
                 </View>
                 <Text style={tw`text-[15px] font-bold text-slate-800`}>
-                  {item.title}
+                  {t(`modules.${item.key}`)}
                 </Text>
               </View>
 

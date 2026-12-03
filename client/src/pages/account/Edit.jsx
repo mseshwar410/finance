@@ -52,6 +52,8 @@ export default function AccountEdit() {
   const [processingAmount, setProcessingAmount] = useState('');
   const [overDueDays, setOverDueDays] = useState('');
   const [previousCustomerAcNo, setPreviousCustomerAcNo] = useState('');
+  const [loanType, setLoanType] = useState('Daily');
+  const [weeklyDay, setWeeklyDay] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
   const handleLineChange = (e) => {
@@ -71,6 +73,8 @@ export default function AccountEdit() {
     setProcessingAmount('');
     setOverDueDays('');
     setPreviousCustomerAcNo('');
+    setLoanType('Daily');
+    setWeeklyDay('');
     setFieldErrors({});
   };
 
@@ -104,6 +108,8 @@ export default function AccountEdit() {
       setProcessingAmount(res.processingAmount?.toString() || '0');
       setOverDueDays(res.overDueDays?.toString() || '100');
       setPreviousCustomerAcNo(res.previousCustomerAcNo || '');
+      setLoanType(res.loanType || 'Daily');
+      setWeeklyDay(res.weeklyDay || '');
       setFieldErrors({});
 
       toast.success(t('nearest-customer-loaded', { name: accountNo, distance: 0 }) || `Account ${accountNo} details loaded successfully!`);
@@ -209,6 +215,10 @@ export default function AccountEdit() {
       errors.overDueDays = t('overdue-days-min') || 'Overdue days must be at least 1';
     }
 
+    if (loanType === 'Weekly' && !weeklyDay) {
+      errors.weeklyDay = t('select-weekly-day') || 'Please select a collection day.';
+    }
+
     if (parseFloat(processingAmount || 0) > parseFloat(interestAmount || 0)) {
       errors.processingAmount = t('val-proc-exceed-interest') || 'Processing fee cannot exceed interest amount.';
     }
@@ -237,7 +247,9 @@ export default function AccountEdit() {
         dueAmount: parseFloat(dueAmount),
         processingAmount: parseFloat(processingAmount || 0),
         overDueDays: parseInt(overDueDays || 100, 10),
-        previousCustomerAcNo: previousCustomerAcNo || null
+        previousCustomerAcNo: previousCustomerAcNo || null,
+        loanType,
+        weeklyDay: loanType === 'Weekly' ? weeklyDay : null
       };
 
       await updateAccount(payload).unwrap();
@@ -253,7 +265,9 @@ export default function AccountEdit() {
         dueAmount: parseFloat(dueAmount),
         processingAmount: parseFloat(processingAmount || 0),
         overDueDays: parseInt(overDueDays || 100, 10),
-        previousCustomerAcNo: previousCustomerAcNo || null
+        previousCustomerAcNo: previousCustomerAcNo || null,
+        loanType,
+        weeklyDay: loanType === 'Weekly' ? weeklyDay : null
       }));
     } catch (err) {
       toast.error(err?.data?.message || t('failed-update-account') || 'Failed to update account.');
@@ -302,7 +316,7 @@ export default function AccountEdit() {
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
                 <CreditCard className="text-slate-400" size={13} />
-                <span>{t('customer-id')}</span>
+                <span>{t('account-number') || 'Account Number'}</span>
                 <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -426,7 +440,7 @@ export default function AccountEdit() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <CreditCard size={13} className="text-slate-400" />
-                        <span>{t('customer-id')}</span>
+                        <span>{t('account-number') || 'Account Number'}</span>
                         <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -436,6 +450,72 @@ export default function AccountEdit() {
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 text-sm outline-none cursor-not-allowed select-none"
                       />
                     </div>
+
+                    {/* Open Date (Read-Only) */}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <Calendar size={13} className="text-slate-400" />
+                        <span>{t('open-date') || 'Open Date'}</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={accountDetails.openDate ? new Date(accountDetails.openDate).toLocaleDateString('en-GB') : '-'}
+                        disabled={true}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 text-sm outline-none cursor-not-allowed select-none"
+                      />
+                    </div>
+
+                    {/* Loan Frequency */}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <Activity size={13} className="text-slate-400" />
+                        <span>{t('loan-frequency') || 'Loan Frequency'}</span>
+                      </label>
+                      <select
+                        value={loanType}
+                        onChange={(e) => {
+                          setLoanType(e.target.value);
+                          if (e.target.value !== 'Weekly') {
+                            setFieldErrors(prev => {
+                              const { weeklyDay: _, ...rest } = prev;
+                              return rest;
+                            });
+                          }
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        <option value="Daily">Daily</option>
+                        <option value="Weekly">Weekly</option>
+                        <option value="Monthly">Monthly</option>
+                      </select>
+                    </div>
+
+                    {loanType === 'Weekly' && (
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                          <Calendar size={13} className="text-slate-400" />
+                          <span>{t('collection-day') || 'Collection Day'}</span>
+                          <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={weeklyDay}
+                          onChange={(e) => {
+                            setWeeklyDay(e.target.value);
+                            setFieldErrors(prev => {
+                              const { weeklyDay: _, ...rest } = prev;
+                              return rest;
+                            });
+                          }}
+                          className={`w-full px-3 py-2 rounded-xl border bg-white text-slate-800 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${fieldErrors.weeklyDay ? 'border-rose-400' : 'border-slate-200'}`}
+                        >
+                          <option value="">Select Day</option>
+                          {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day) => (
+                            <option key={day} value={day}>{day}</option>
+                          ))}
+                        </select>
+                        {fieldErrors.weeklyDay && <span className="text-xs text-rose-500 font-medium">{fieldErrors.weeklyDay}</span>}
+                      </div>
+                    )}
 
                     {/* Loan Amount */}
                     <div className="flex flex-col gap-1.5">

@@ -22,6 +22,55 @@ import { CreateAddressDto } from './dto/create-address.dto';
 export class AddNewAddressController {
     constructor(private readonly addNewAddressService: AddNewAddressService) { }
 
+    @Get('areas')
+    async getStoredAreas(@Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+        const clientId = await this.addNewAddressService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+        return this.addNewAddressService.getStoredAreas(clientId);
+    }
+
+    @Get('line-areas')
+    async getLineAreas(@Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+        const clientId = await this.addNewAddressService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+        return this.addNewAddressService.getLineAreas(clientId);
+    }
+
+    @HttpCode(201)
+    @Post('line-areas')
+    async createLineArea(@Body() body: { name: string; lineNumber?: number | null }, @Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+        const clientId = await this.addNewAddressService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+        return this.addNewAddressService.createLineArea(clientId, body?.name, body?.lineNumber);
+    }
+
+    @Patch('line-areas/:id/toggle')
+    async toggleLineArea(@Param('id') id: string, @Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+        const clientId = await this.addNewAddressService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+        const parsedId = Number.parseInt(id, 10);
+        if (isNaN(parsedId)) {
+            throw new BadRequestException('Invalid area ID');
+        }
+        return this.addNewAddressService.toggleLineArea(clientId, parsedId);
+    }
+
     @HttpCode(201)
     @Post()
     async create(@Body() createAddressDto: any, @Request() req: RequestX) {
@@ -74,17 +123,22 @@ export class AddNewAddressController {
         const user = req.user as any;
         const superAdminId = user.sub || user.id;
 
-        if (user.role === 'super_admin') {
-            return this.addNewAddressService.findAll(undefined);
-        }
-
         const clientId = await this.addNewAddressService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
-        return this.addNewAddressService.findAll(clientId || undefined);
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+        return this.addNewAddressService.findAll(clientId);
     }
 
     @Get(':id')
-    async findOne(@Param('id') id: string) {
-        return this.addNewAddressService.findOne(id);
+    async findOne(@Param('id') id: string, @Request() req: RequestX) {
+        const user = req.user as any;
+        const superAdminId = user.sub || user.id;
+        const clientId = await this.addNewAddressService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+        return this.addNewAddressService.findOne(id, clientId);
     }
 
     @Put(':id')
@@ -136,7 +190,11 @@ export class AddNewAddressController {
         if (!body.address || typeof body.address !== 'string') {
             throw new BadRequestException('Address string is required');
         }
-        return await this.addNewAddressService.updateGps(id, body.address, Number.parseInt(superAdminId));
+        const clientId = await this.addNewAddressService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        if (!clientId) {
+            throw new BadRequestException('Client organization not found for this user');
+        }
+        return await this.addNewAddressService.updateGps(id, body.address, Number.parseInt(superAdminId), clientId);
     }
 
     @Patch(':id/credit-limit')

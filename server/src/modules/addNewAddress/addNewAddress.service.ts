@@ -60,6 +60,27 @@ export class AddNewAddressService {
             const nextSeq = lastCustomerSeq + 1;
             customId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
 
+            // Validate area against LineArea table for this tenant
+            const resolvedArea = addressData.area.trim();
+            const existingAreaRecord = await (tx as any).lineArea.findFirst({
+                where: {
+                    clientId,
+                    name: resolvedArea
+                }
+            });
+            if (existingAreaRecord && !existingAreaRecord.isActive) {
+                throw new BadRequestException(`Area "${resolvedArea}" is disabled`);
+            }
+            if (!existingAreaRecord) {
+                await (tx as any).lineArea.create({
+                    data: {
+                        clientId,
+                        name: resolvedArea,
+                        isActive: true
+                    }
+                });
+            }
+
             // Create matching Customer record
             const customer = await tx.customer.create({
                 data: {
@@ -75,9 +96,11 @@ export class AddNewAddressService {
                     dob: addressData.dob ? new Date(addressData.dob) : null,
                     aadhaar: addressData.aadhaar ?? null,
                     address: addressData.address ?? null,
-                    area: addressData.area ?? null,
+                    area: resolvedArea,
                     pincode: addressData.pincode ?? null,
                     mobileNumber: addressData.mobileNumber,
+                    mobileNumber2: addressData.mobileNumber2 ?? null,
+                    mobileNumber3: addressData.mobileNumber3 ?? null,
                     idProof1: addressData.idProof1 ?? null,
                     idProof2: addressData.idProof2 ?? null,
                     addressProof1: addressData.addressProof1 ?? null,
@@ -100,6 +123,74 @@ export class AddNewAddressService {
         });
     }
 
+    async getStoredAreas(clientId: number) {
+        const rows = await (this.prisma as any).lineArea.findMany({
+            where: {
+                clientId,
+                isActive: true,
+                name: { notIn: ['', '—', '-'] }
+            },
+            select: { name: true },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
+        });
+        return rows.map((r: any) => String(r.name || '').trim()).filter(Boolean);
+    }
+
+    async getLineAreas(clientId: number) {
+        return (this.prisma as any).lineArea.findMany({
+            where: {
+                clientId,
+                name: { notIn: ['', '—', '-'] }
+            },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
+        });
+    }
+
+    async createLineArea(clientId: number, name: string, lineNumber?: number | null) {
+        const cleanName = String(name || '').trim();
+        if (!cleanName) {
+            throw new BadRequestException('Area name is required');
+        }
+
+        const existing = await (this.prisma as any).lineArea.findFirst({
+            where: { clientId, name: cleanName }
+        });
+
+        if (existing) {
+            return (this.prisma as any).lineArea.update({
+                where: { id: existing.id },
+                data: {
+                    isActive: true,
+                    ...(lineNumber !== undefined ? { lineNumber } : {})
+                }
+            });
+        }
+
+        return (this.prisma as any).lineArea.create({
+            data: {
+                clientId,
+                name: cleanName,
+                lineNumber: lineNumber ?? null,
+                isActive: true
+            }
+        });
+    }
+
+    async toggleLineArea(clientId: number, id: number) {
+        const existing = await (this.prisma as any).lineArea.findFirst({
+            where: { id, clientId }
+        });
+
+        if (!existing) {
+            throw new NotFoundException('Line area not found');
+        }
+
+        return (this.prisma as any).lineArea.update({
+            where: { id: existing.id },
+            data: { isActive: !existing.isActive }
+        });
+    }
+
     async findAll(clientId?: number) {
         const where = clientId ? { clientId } : {};
         const customers = await this.prisma.customer.findMany({
@@ -116,9 +207,12 @@ export class AddNewAddressService {
         }));
     }
 
-    async findOne(id: string) {
-        const customer = await this.prisma.customer.findUnique({
-            where: { customerCode: id }
+    async findOne(id: string, clientId?: number) {
+        const customer = await this.prisma.customer.findFirst({
+            where: {
+                customerCode: id,
+                ...(clientId ? { clientId } : {})
+            }
         });
 
         if (!customer) {
@@ -133,15 +227,17 @@ export class AddNewAddressService {
     }
 
     async update(id: string, updateAddressDto: CreateAddressDto, superAdminId?: number) {
-        const customer = await this.prisma.customer.findUnique({
-            where: { customerCode: id }
+        const { clientId, ...addressData } = updateAddressDto;
+        const customer = await this.prisma.customer.findFirst({
+            where: {
+                customerCode: id,
+                ...(clientId ? { clientId } : {})
+            }
         });
 
         if (!customer) {
             throw new NotFoundException('Customer record not found');
         }
-
-        const { clientId, ...addressData } = updateAddressDto;
 
         if (clientId) {
             const client = await this.prisma.client.findUnique({
@@ -189,9 +285,12 @@ export class AddNewAddressService {
         });
     }
 
-    async updateGps(id: string, address: string, superAdminId?: number) {
-        const customer = await this.prisma.customer.findUnique({
-            where: { customerCode: id }
+    async updateGps(id: string, address: string, superAdminId?: number, clientId?: number) {
+        const customer = await this.prisma.customer.findFirst({
+            where: {
+                customerCode: id,
+                ...(clientId ? { clientId } : {})
+            }
         });
 
         if (!customer) {

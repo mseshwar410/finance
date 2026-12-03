@@ -645,53 +645,32 @@ export class AccountsService {
                     }
                 }
 
-                // Determine collection order
+                // Determine collection order (prioritize manual collectionOrderNo if provided)
                 let targetOrder = 0;
-                if (data.accountType === 'RENEWAL' && existingActive) {
-                    targetOrder = existingActive.collectionOrder;
-                } else if (data.collectionOrderNo) {
-                    // Find the preceding account by accountNo
-                    const precedingAcc = await tx.loanAccount.findFirst({
+                const parsedManualOrder = data.collectionOrderNo
+                    ? Number.parseInt(String(data.collectionOrderNo).trim(), 10)
+                    : NaN;
+
+                if (!isNaN(parsedManualOrder) && parsedManualOrder >= 0) {
+                    targetOrder = parsedManualOrder;
+                    // Shift subsequent active accounts in this line to make room at targetOrder
+                    await tx.loanAccount.updateMany({
                         where: {
                             clientId,
                             lineNumber: data.lineNumber,
-                            accountNo: Number.parseInt(data.collectionOrderNo, 10),
-                            status: 'ACTIVE'
+                            status: 'ACTIVE',
+                            collectionOrder: {
+                                gte: targetOrder
+                            }
+                        },
+                        data: {
+                            collectionOrder: {
+                                increment: 1
+                            }
                         }
                     });
-
-                    if (precedingAcc) {
-                        targetOrder = precedingAcc.collectionOrder + 1;
-                        // Increment collectionOrder for all subsequent accounts in this line
-                        await tx.loanAccount.updateMany({
-                            where: {
-                                clientId,
-                                lineNumber: data.lineNumber,
-                                status: 'ACTIVE',
-                                collectionOrder: {
-                                    gte: targetOrder
-                                }
-                            },
-                            data: {
-                                collectionOrder: {
-                                    increment: 1
-                                }
-                            }
-                        });
-                    } else {
-                        // Preceding account not found, put it at the end
-                        const maxAcc = await tx.loanAccount.findFirst({
-                            where: {
-                                clientId,
-                                lineNumber: data.lineNumber,
-                                status: 'ACTIVE'
-                            },
-                            orderBy: {
-                                collectionOrder: 'desc'
-                            }
-                        });
-                        targetOrder = maxAcc ? maxAcc.collectionOrder + 1 : 0;
-                    }
+                } else if (data.accountType === 'RENEWAL' && existingActive) {
+                    targetOrder = existingActive.collectionOrder;
                 } else {
                     // Put it at the end
                     const maxAcc = await tx.loanAccount.findFirst({
@@ -728,7 +707,7 @@ export class AccountsService {
                         paidAmount: 0,
                         balanceAmount: data.loanAmount + data.interestAmount,
                         loanType: data.loanType || 'Daily',
-                        weeklyDay: data.weeklyDay || null,
+                        weeklyDay: (data.loanType || 'Daily') === 'Weekly' ? data.weeklyDay || null : null,
                         createdBy: superAdminId ?? null,
                         updatedBy: superAdminId ?? null
                     }
@@ -910,6 +889,18 @@ export class AccountsService {
 
         if (data.previousCustomerAcNo !== undefined) {
             updateData.previousCustomerAcNo = data.previousCustomerAcNo || null;
+        }
+
+        if (data.loanType !== undefined && data.loanType !== null) {
+            updateData.loanType = data.loanType;
+            if (data.loanType !== 'Weekly') {
+                updateData.weeklyDay = null;
+            }
+        }
+
+        if (data.weeklyDay !== undefined) {
+            const effectiveLoanType = updateData.loanType ?? existingAccount.loanType;
+            updateData.weeklyDay = effectiveLoanType === 'Weekly' ? data.weeklyDay || null : null;
         }
 
         // Recalculate balanceAmount if loanAmount or interestAmount changed

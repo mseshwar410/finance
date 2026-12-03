@@ -18,7 +18,7 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
 
   const focusInput = () => {
     if (isClosed) return;
-    setTimeout(() => { inputRef.current?.focus(); }, 250);
+    inputRef.current?.focus();
   };
 
   useEffect(() => {

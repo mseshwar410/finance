@@ -65,7 +65,7 @@ export const getDaysSinceOpen = (openDateStr, lang = 'ta') => {
       start.setHours(0, 0, 0, 0);
       const now = new Date();
       now.setHours(0, 0, 0, 0);
-      d = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
+      d = Math.max(0, Math.round((now - start) / (1000 * 60 * 60 * 24)));
     } else {
       return '—';
     }
@@ -73,9 +73,7 @@ export const getDaysSinceOpen = (openDateStr, lang = 'ta') => {
     return '—';
   }
 
-  const w = Math.floor(d / 7);
-  let totalDays = d;
-  if (w >= 1) totalDays += 1;
+  const totalDays = d;
   const weeks = Math.floor(totalDays / 7);
   const years = Math.floor(totalDays / 365);
 

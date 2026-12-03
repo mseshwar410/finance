@@ -3,11 +3,12 @@ import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { BookOpen, ChevronRight, Edit3, FileBarChart, FileSearch, FileText, ListOrdered, Lock, PlusCircle, RotateCcw } from 'lucide-react-native';
 import tw from 'twrnc';
 import { useNavigation } from '@react-navigation/native';
+import useTranslation from '../../../locales';
 
 const ACCOUNT_OPTIONS = [
   {
     key: 'openAccount',
-    title: 'Open Account',
+    title: 'கடன் வழங்கு',
     subtitle: 'Create a new or renewal loan account',
     icon: PlusCircle,
     bgColor: '#DCFCE7',
@@ -17,16 +18,17 @@ const ACCOUNT_OPTIONS = [
   },
   {
     key: 'editAccount',
-    title: 'Edit Account',
+    title: 'கணக்கு திருத்தம்',
     subtitle: 'Modify existing account details',
     icon: Edit3,
     bgColor: '#E0F2FE',
     iconColor: '#0369A1',
-    isActive: false,
+    screen: 'EditAccount',
+    isActive: true,
   },
   {
     key: 'closeAccount',
-    title: 'Close Account',
+    title: 'கணக்கை முடிக்க',
     subtitle: 'Settle and close an active loan account',
     icon: Lock,
     bgColor: '#FEE2E2',
@@ -35,7 +37,7 @@ const ACCOUNT_OPTIONS = [
   },
   {
     key: 'reopenAccount',
-    title: 'Reopen Account',
+    title: 'கணக்கு மீட்டெடுத்தல்',
     subtitle: 'Restore a previously closed account',
     icon: RotateCcw,
     bgColor: '#FEF3C7',
@@ -44,7 +46,7 @@ const ACCOUNT_OPTIONS = [
   },
   {
     key: 'collectionOrder',
-    title: 'Collection Order',
+    title: 'வசூல் வரிசை',
     subtitle: 'Arrange daily collection route sequence',
     icon: ListOrdered,
     bgColor: '#EDE9FE',
@@ -53,7 +55,7 @@ const ACCOUNT_OPTIONS = [
   },
   {
     key: 'collectionEnquiry',
-    title: 'Collection Enquiry',
+    title: 'வசூல் விவரங்கள்',
     subtitle: 'Look up collection status and history',
     icon: FileSearch,
     bgColor: '#FCE7F3',
@@ -62,7 +64,7 @@ const ACCOUNT_OPTIONS = [
   },
   {
     key: 'accountDetails',
-    title: 'Account Details',
+    title: 'கணக்கு விவரங்கள்',
     subtitle: 'View full borrower ledger and terms',
     icon: FileText,
     bgColor: '#CCFBF1',
@@ -71,7 +73,7 @@ const ACCOUNT_OPTIONS = [
   },
   {
     key: 'accountbookMonthly',
-    title: 'Accountbook Monthly',
+    title: 'மாதாந்திர கணக்கு புத்தகம்',
     subtitle: 'Monthly account summary and passbook',
     icon: BookOpen,
     bgColor: '#FFEDD5',
@@ -80,7 +82,7 @@ const ACCOUNT_OPTIONS = [
   },
   {
     key: 'accountReports',
-    title: 'Account Reports',
+    title: 'கணக்கு அறிக்கைகள்',
     subtitle: 'Generate and review account statements',
     icon: FileBarChart,
     bgColor: '#E2E8F0',
@@ -91,13 +93,14 @@ const ACCOUNT_OPTIONS = [
 
 export default function AccountManagementScreen() {
   const navigation = useNavigation();
+  const { t } = useTranslation();
 
   const handleOptionPress = (item) => {
     if (item.isActive && item.screen) {
       navigation.navigate(item.screen);
       return;
     }
-    Alert.alert(item.title, 'This module will be connected in the next phase.');
+    Alert.alert(t(`modules.${item.key}`), 'This module will be connected in the next phase.');
   };
 
   return (
@@ -143,21 +146,21 @@ export default function AccountManagementScreen() {
                   <Icon size={21} color={item.iconColor} />
                 </View>
                 <View style={tw`flex-1`}>
-                  <View style={tw`flex-row items-center`}>
-                    <Text style={tw`text-[15px] font-bold text-slate-800`}>
-                      {item.title}
+                  <View style={tw`flex-row items-center flex-wrap gap-1.5`}>
+                    <Text style={tw`text-[14px] font-bold text-slate-800 flex-shrink`}>
+                      {t(`modules.${item.key}`)}
                     </Text>
                     {item.isActive ? (
-                      <View style={tw`ml-2 px-2 py-0.5 rounded-full bg-emerald-100`}>
+                      <View style={tw`px-2 py-0.5 rounded-full bg-emerald-100`}>
                         <Text style={tw`text-[10px] font-bold text-emerald-700`}>LIVE</Text>
                       </View>
                     ) : (
-                      <View style={tw`ml-2 px-2 py-0.5 rounded-full bg-slate-100`}>
+                      <View style={tw`px-2 py-0.5 rounded-full bg-slate-100`}>
                         <Text style={tw`text-[10px] font-semibold text-slate-500`}>SOON</Text>
                       </View>
                     )}
                   </View>
-                  <Text style={tw`text-xs text-slate-500 mt-0.5`} numberOfLines={1}>
+                  <Text style={tw`text-xs text-slate-500 mt-1`} numberOfLines={1}>
                     {item.subtitle}
                   </Text>
                 </View>

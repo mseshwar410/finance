@@ -7,6 +7,7 @@ import { ArrowLeft, Building, Calendar, Filter, Home, MapPin, Receipt, Route, Se
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import tw from 'twrnc';
 import useAppStore from '../store/useAppStore';
+import useTranslation from '../locales';
 import { getLocalDateString, formatDateFull } from '../shared/utils/dateUtils';
 
 // Auth screens
@@ -16,21 +17,26 @@ import LoginScreen from '../features/auth/screens/LoginScreen';
 import DashboardScreen from '../features/dashboard/screens/DashboardScreen';
 import AccountManagementScreen from '../features/accounts/screens/AccountManagementScreen';
 import OpenAccountScreen from '../features/accounts/screens/OpenAccountScreen';
+import EditAccountScreen from '../features/accounts/screens/EditAccountScreen';
 import LineManagementScreen from '../features/lines/screens/LineManagementScreen';
 import LineSettingsScreen from '../features/lines/screens/LineSettingsScreen';
+import LineAreaScreen from '../features/lines/screens/LineAreaScreen';
+import ThittamScreen from '../features/thittam/screens/ThittamScreen';
 import LinesScreen from '../features/lines/screens/LinesScreen';
 import LineDetailsScreen from '../features/lines/screens/LineDetailsScreen';
 import VouchersScreen from '../features/vouchers/screens/VouchersScreen';
 import AddressScreen from '../features/address/screens/AddressScreen';
+import AddAddressScreen from '../features/address/screens/AddAddressScreen';
 import ProfileScreen from '../features/profile/screens/ProfileScreen';
 
 const AuthStack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 const HomeStack = createStackNavigator();
 const LinesStack = createStackNavigator();
+const AddressStack = createStackNavigator();
 
 // ─── Shared custom header ─────────────────────────────────────────────────────
-function AppHeader({ title, showBack, navigation, isDark, isHome, isLineDetails, isFilterActive }) {
+function AppHeader({ title, showBack, navigation, isDark, isHome, isLineDetails, isAddress, isFilterActive }) {
   const insets = useSafeAreaInsets();
   const todayLabel = formatDateFull(getLocalDateString());
 
@@ -77,9 +83,13 @@ function AppHeader({ title, showBack, navigation, isDark, isHome, isLineDetails,
         {title}
       </Text>
 
-      {isLineDetails ? (
+      {isLineDetails || isAddress ? (
         <TouchableOpacity
-          onPress={() => navigation?.setParams?.({ openFilterTick: Date.now() })}
+          onPress={() =>
+            navigation?.setParams?.(
+              isAddress ? { openAddressFilterTick: Date.now() } : { openFilterTick: Date.now() }
+            )
+          }
           style={tw`p-1.5 rounded-xl ${
             isFilterActive
               ? 'bg-indigo-600'
@@ -106,6 +116,7 @@ function AppHeader({ title, showBack, navigation, isDark, isHome, isLineDetails,
 // ─── Home stack (Dashboard + Account Management sub-screens) ──────────────────
 function HomeStackNavigator() {
   const theme = useAppStore((state) => state.theme);
+  const { t } = useTranslation();
   const isDark = theme === 'dark';
 
   return (
@@ -115,13 +126,21 @@ function HomeStackNavigator() {
           const isHome = route.name === 'DashboardHome';
           const title =
             route.name === 'AccountManagement'
-              ? 'Account Management'
+              ? t('headers.accountManagement')
               : route.name === 'OpenAccount'
-              ? 'Open Account'
+              ? t('headers.openAccount')
+              : route.name === 'EditAccount'
+              ? t('headers.editAccount')
+              : route.name === 'EditAddress'
+              ? 'Edit Address'
               : route.name === 'LineManagement'
-              ? 'Line Management'
+              ? t('headers.lineManagement')
               : route.name === 'LineSettings'
-              ? 'Line Settings'
+              ? t('headers.lineSettings')
+              : route.name === 'LineArea'
+              ? t('headers.lineArea')
+              : route.name === 'Thittam'
+              ? t('headers.thittam')
               : 'varavu';
           return (
             <AppHeader
@@ -138,8 +157,12 @@ function HomeStackNavigator() {
       <HomeStack.Screen name="DashboardHome" component={DashboardScreen} />
       <HomeStack.Screen name="AccountManagement" component={AccountManagementScreen} />
       <HomeStack.Screen name="OpenAccount" component={OpenAccountScreen} />
+      <HomeStack.Screen name="EditAccount" component={EditAccountScreen} />
+      <HomeStack.Screen name="EditAddress" component={AddAddressScreen} />
       <HomeStack.Screen name="LineManagement" component={LineManagementScreen} />
       <HomeStack.Screen name="LineSettings" component={LineSettingsScreen} />
+      <HomeStack.Screen name="LineArea" component={LineAreaScreen} />
+      <HomeStack.Screen name="Thittam" component={ThittamScreen} />
     </HomeStack.Navigator>
   );
 }
@@ -147,6 +170,7 @@ function HomeStackNavigator() {
 // ─── Lines stack (with back-button headers) ───────────────────────────────────
 function LinesStackNavigator() {
   const theme = useAppStore((state) => state.theme);
+  const { t } = useTranslation();
   const isDark = theme === 'dark';
 
   const todayStr = getLocalDateString();
@@ -160,9 +184,11 @@ function LinesStackNavigator() {
           const dateTag = formatDateFull(paramDate);
           const lineTitle = route.params?.name || (route.params?.lineNumber ? `Line #${route.params.lineNumber}` : 'Due Sheet');
           const title =
-            route.name === 'LinesList' ? 'Collection Lines'
+            route.name === 'LinesList' ? t('headers.collectionLines')
               : route.name === 'LineDetails' ? `${lineTitle} (${dateTag})`
-                : 'Borrower Profile';
+                : route.name === 'EditAccount' ? t('headers.editAccount')
+                  : route.name === 'EditAddress' ? 'Edit Address'
+                    : 'Borrower Profile';
           return (
             <AppHeader
               title={title}
@@ -178,13 +204,53 @@ function LinesStackNavigator() {
     >
       <LinesStack.Screen name="LinesList" component={LinesScreen} />
       <LinesStack.Screen name="LineDetails" component={LineDetailsScreen} />
+      <LinesStack.Screen name="EditAccount" component={EditAccountScreen} />
+      <LinesStack.Screen name="EditAddress" component={AddAddressScreen} />
     </LinesStack.Navigator>
+  );
+}
+
+// ─── Address stack (Address Book + Add New Address) ───────────────────────────
+function AddressStackNavigator() {
+  const theme = useAppStore((state) => state.theme);
+  const { t } = useTranslation();
+  const isDark = theme === 'dark';
+
+  return (
+    <AddressStack.Navigator
+      screenOptions={({ route, navigation }) => ({
+        header: () => {
+          const isList = route.name === 'AddressList';
+          return (
+            <AppHeader
+              title={
+                isList
+                  ? t('headers.addressBook')
+                  : route.name === 'EditAddress'
+                  ? 'Edit Address'
+                  : t('headers.addNewAddress')
+              }
+              showBack={!isList}
+              navigation={navigation}
+              isDark={isDark}
+              isAddress={isList}
+              isFilterActive={isList ? Boolean(route.params?.isAddressFilterActive) : false}
+            />
+          );
+        },
+      })}
+    >
+      <AddressStack.Screen name="AddressList" component={AddressScreen} />
+      <AddressStack.Screen name="AddAddress" component={AddAddressScreen} />
+      <AddressStack.Screen name="EditAddress" component={AddAddressScreen} />
+    </AddressStack.Navigator>
   );
 }
 
 // ─── Main bottom tabs ─────────────────────────────────────────────────────────
 function MainTabs() {
   const theme = useAppStore((state) => state.theme);
+  const { t } = useTranslation();
   const isDark = theme === 'dark';
   const insets = useSafeAreaInsets();
 
@@ -204,10 +270,10 @@ function MainTabs() {
   // Titles for each tab's header
   const tabTitles = {
     Home: 'varavu',
-    Lines: 'Collection Lines',
-    Address: 'Address Book',
-    Vouchers: 'Vouchers & Drawer',
-    Profile: 'Collector Settings',
+    Lines: t('headers.collectionLines'),
+    Address: t('headers.addressBook'),
+    Vouchers: t('headers.vouchersDrawer'),
+    Profile: t('headers.collectorSettings'),
   };
 
   return (
@@ -220,6 +286,8 @@ function MainTabs() {
             navigation={navigation}
             isDark={isDark}
             isHome={route.name === 'Home'}
+            isAddress={route.name === 'Address'}
+            isFilterActive={route.name === 'Address' ? Boolean(route.params?.isAddressFilterActive) : false}
           />
         ),
         tabBarStyle,
@@ -235,11 +303,11 @@ function MainTabs() {
         },
       })}
     >
-      <Tab.Screen name="Home" component={HomeStackNavigator} options={{ headerShown: false }} />
-      <Tab.Screen name="Lines" component={LinesStackNavigator} options={{ headerShown: false }} />
-      <Tab.Screen name="Address" component={AddressScreen} />
-      <Tab.Screen name="Vouchers" component={VouchersScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Settings' }} />
+      <Tab.Screen name="Home" component={HomeStackNavigator} options={{ headerShown: false, tabBarLabel: t('nav.home') }} />
+      <Tab.Screen name="Lines" component={LinesStackNavigator} options={{ headerShown: false, tabBarLabel: t('nav.lines') }} />
+      <Tab.Screen name="Address" component={AddressStackNavigator} options={{ headerShown: false, tabBarLabel: t('nav.address') }} />
+      <Tab.Screen name="Vouchers" component={VouchersScreen} options={{ tabBarLabel: t('nav.vouchers') }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: t('nav.settings') }} />
     </Tab.Navigator>
   );
 }

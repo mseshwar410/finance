@@ -193,6 +193,26 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Line'],
     }),
+    getLineAreas: builder.query({
+      query: () => '/addresses/line-areas',
+      providesTags: ['Address'],
+      keepUnusedDataFor: 0,
+    }),
+    createLineArea: builder.mutation({
+      query: (body) => ({
+        url: '/addresses/line-areas',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Address'],
+    }),
+    toggleLineArea: builder.mutation({
+      query: (id) => ({
+        url: `/addresses/line-areas/${id}/toggle`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: ['Address'],
+    }),
 
     // Client / Organizations endpoints
     getClients: builder.query({
@@ -566,6 +586,9 @@ export const {
   useLazyGetNextLineNumberQuery,
   useCreateLineMutation,
   useUpdateLineSettingsMutation,
+  useGetLineAreasQuery,
+  useCreateLineAreaMutation,
+  useToggleLineAreaMutation,
   useGetClientsQuery,
   useGetClientStatsQuery,
   useCreateClientMutation,

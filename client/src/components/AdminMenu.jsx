@@ -80,6 +80,7 @@ export const useAdminMenu = () => {
         { label: t("line-open"), link: "/line/open" },
         { label: t("line-control"), link: "/line/control" },
         { label: t("line-settings"), link: "/line/settings" },
+        { label: t("line-area") !== "line-area" ? t("line-area") : "Line Area", link: "/line/area" },
       ],
     },
     {

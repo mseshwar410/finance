@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Calendar, CheckCircle2, Search, UserCheck } from 'lucide-react-native';
 import tw from 'twrnc';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { checkAccountAvailabilityRequest, createLoanAccountRequest, fetchCustomerDetailsRequest, fetchLinesRequest, formatApiErrorMessage, getNextAccountNumberRequest, searchAccountRequest } from '../../../services/api/apiClient';
 import DatePickerModal from '../../../shared/components/DatePickerModal';
 import { formatDateFull, getLocalDateString } from '../../../shared/utils/dateUtils';
 import useAppStore from '../../../store/useAppStore';
+import useTranslation from '../../../locales';
 
 const WEEKLY_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -34,6 +35,8 @@ const parseSlashDateToIso = (slashStr) => {
 
 export default function OpenAccountScreen() {
   const navigation = useNavigation();
+  const route = useRoute();
+  const { t } = useTranslation();
   const isDark = useAppStore((state) => state.theme) === 'dark';
 
   const [accountType, setAccountType] = useState('NEW');
@@ -66,6 +69,18 @@ export default function OpenAccountScreen() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const lastLoanAmountForCalcRef = useRef(null);
+
+  useEffect(() => {
+    const passedCode = route.params?.customerCode;
+    const passedDetails = route.params?.customerDetails;
+    if (passedCode) {
+      setAccountType('NEW');
+      setCustomerCode(String(passedCode));
+      if (passedDetails) {
+        setCustomerDetails(passedDetails);
+      }
+    }
+  }, [route.params?.customerCode, route.params?.customerDetails]);
 
   useEffect(() => {
     let active = true;
@@ -343,7 +358,10 @@ export default function OpenAccountScreen() {
         setProcessingAmount(String(res.processingAmount || '0'));
         setOverDueDays(String(res.overDueDays || '100'));
         setNoOfDue(String(res.noOfDue || '100'));
-        setLoanType(res.loanType || 'Daily');
+        const rawLoanType = String(res.loanType || '').trim().toLowerCase();
+        const normalizedLoanType =
+          rawLoanType === 'weekly' ? 'Weekly' : rawLoanType === 'monthly' ? 'Monthly' : 'Daily';
+        setLoanType(normalizedLoanType);
         setWeeklyDay(res.weeklyDay || 'Monday');
         clearFieldError('enteredAccountNo');
         clearFieldError('customerCode');
@@ -405,7 +423,8 @@ export default function OpenAccountScreen() {
         return;
       }
       clearFieldError('previousCustomerAcNo');
-      setCollectionOrderNo(prevAcc);
+      const nextOrder = typeof res.collectionOrder === 'number' ? String(res.collectionOrder + 1) : '';
+      setCollectionOrderNo(nextOrder);
       clearFieldError('collectionOrderNo');
     } catch (_) {
       setErrors((prev) => ({ ...prev, previousCustomerAcNo: 'Previous account not found' }));
@@ -594,7 +613,7 @@ export default function OpenAccountScreen() {
         {/* Account Type Switch */}
         <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-3`}>
           <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2.5`}>
-            Account Type <Text style={tw`text-red-500`}>*</Text>
+            {t('openAccount.accountType')} <Text style={tw`text-red-500`}>*</Text>
           </Text>
           <View style={tw`flex-row gap-2`}>
             {['NEW', 'RENEWAL'].map((type) => {
@@ -603,12 +622,12 @@ export default function OpenAccountScreen() {
                 <Pressable
                   key={type}
                   onPress={() => handleAccountTypeChange(type)}
-                  style={tw`flex-1 py-2.5 rounded-xl items-center border ${
+                  style={tw`flex-1 py-2.5 px-2 rounded-xl items-center border ${
                     selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
                   }`}
                 >
-                  <Text style={tw`text-sm font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
-                    {type === 'NEW' ? 'New Account' : 'Renewal'}
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={tw`text-sm font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
+                    {type === 'NEW' ? t('openAccount.newAccount') : t('openAccount.renewal')}
                   </Text>
                 </Pressable>
               );
@@ -619,7 +638,7 @@ export default function OpenAccountScreen() {
         {/* Customer Lookup */}
         <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-3`}>
           <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>
-            Customer Verification {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
+            {t('openAccount.customerVerification')} {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
           </Text>
           <View style={tw`flex-row items-center gap-2`}>
             <TextInput
@@ -634,7 +653,7 @@ export default function OpenAccountScreen() {
                 clearFieldError('customerCode');
               }}
               editable={accountType === 'NEW'}
-              placeholder={accountType === 'NEW' ? 'Enter Customer Code' : 'Auto-filled on Renewal check'}
+              placeholder={accountType === 'NEW' ? t('openAccount.enterCustomerCode') : t('openAccount.autoFilledRenewal')}
               placeholderTextColor="#94a3b8"
               autoCapitalize="characters"
               style={tw`flex-1 ${accountType === 'NEW' ? 'bg-slate-50' : 'bg-slate-100'} border ${
@@ -652,7 +671,7 @@ export default function OpenAccountScreen() {
                 ) : (
                   <>
                     <Search size={15} color="#ffffff" />
-                    <Text style={tw`text-white font-bold text-xs ml-1.5`}>Verify</Text>
+                    <Text style={tw`text-white font-bold text-xs ml-1.5`}>{t('openAccount.verify')}</Text>
                   </>
                 )}
               </Pressable>
@@ -686,7 +705,7 @@ export default function OpenAccountScreen() {
         {/* Line Selection */}
         <View style={tw`bg-white rounded-2xl border ${errors.lineNumber ? 'border-red-400' : 'border-slate-200'} p-4 mb-3`}>
           <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2.5`}>
-            Collection Line <Text style={tw`text-red-500`}>*</Text>
+            {t('openAccount.collectionLine')} <Text style={tw`text-red-500`}>*</Text>
           </Text>
           {loadingLines ? (
             <ActivityIndicator color="#4f46e5" style={tw`py-2`} />
@@ -714,7 +733,7 @@ export default function OpenAccountScreen() {
             </ScrollView>
           )}
           {lineSelectionDisabled ? (
-            <Text style={tw`text-[11px] text-slate-400 mt-1.5`}>Verify Customer Code first to enable line selection.</Text>
+            <Text style={tw`text-[11px] text-slate-400 mt-1.5`}>{t('openAccount.verifyCustomerFirst')}</Text>
           ) : null}
           {errors.lineNumber ? <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.lineNumber}</Text> : null}
         </View>
@@ -722,7 +741,7 @@ export default function OpenAccountScreen() {
         {/* Account Number & Open Date */}
         <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-3`}>
           <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>
-            Account Number & Date <Text style={tw`text-red-500`}>*</Text>
+            {t('openAccount.accountNumber')} <Text style={tw`text-red-500`}>*</Text>
           </Text>
           <View style={tw`flex-row items-center gap-2 mb-1.5`}>
             <TextInput
@@ -733,7 +752,7 @@ export default function OpenAccountScreen() {
                 setAccountNoVerified(false);
                 clearFieldError('enteredAccountNo');
               }}
-              placeholder="Account Number (1 - 999)"
+              placeholder={t('openAccount.accountNoPlaceholder')}
               placeholderTextColor="#94a3b8"
               keyboardType="numeric"
               maxLength={3}
@@ -749,7 +768,7 @@ export default function OpenAccountScreen() {
               {checkingAccountNo ? (
                 <ActivityIndicator color="#ffffff" size="small" />
               ) : (
-                <Text style={tw`text-white font-bold text-xs`}>Check</Text>
+                <Text style={tw`text-white font-bold text-xs`}>{t('openAccount.check')}</Text>
               )}
             </Pressable>
           </View>
@@ -765,7 +784,7 @@ export default function OpenAccountScreen() {
           )}
 
           <Text style={tw`text-xs font-semibold text-slate-600 mb-1 mt-1`}>
-            Open Date (DD/MM/YYYY) {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
+            {t('openAccount.openDate')} {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
           </Text>
           <View style={tw`flex-row items-center bg-slate-50 border ${errors.openDate ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3.5`}>
             <Pressable
@@ -793,12 +812,12 @@ export default function OpenAccountScreen() {
 
         {/* Financial Terms */}
         <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-4`}>
-          <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-3`}>Loan Terms</Text>
+          <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-3`}>{t('openAccount.loanTerms')}</Text>
 
           <View style={tw`flex-row gap-3 mb-3`}>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                Loan Amount (₹) <Text style={tw`text-red-500`}>*</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                {t('openAccount.loanAmount')} <Text style={tw`text-red-500`}>*</Text>
               </Text>
               <TextInput
                 value={loanAmount}
@@ -814,8 +833,8 @@ export default function OpenAccountScreen() {
               {errors.loanAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.loanAmount}</Text> : null}
             </View>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                Interest Amount (₹) <Text style={tw`text-red-500`}>*</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                {t('openAccount.interestAmount')} <Text style={tw`text-red-500`}>*</Text>
               </Text>
               <TextInput
                 value={interestAmount}
@@ -834,8 +853,8 @@ export default function OpenAccountScreen() {
 
           <View style={tw`flex-row gap-3 mb-3`}>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                Processing Fee (₹) <Text style={tw`text-red-500`}>*</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                {t('openAccount.processingFee')} <Text style={tw`text-red-500`}>*</Text>
               </Text>
               <TextInput
                 value={processingAmount}
@@ -851,8 +870,8 @@ export default function OpenAccountScreen() {
               {errors.processingAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.processingAmount}</Text> : null}
             </View>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                Overdue Days <Text style={tw`text-red-500`}>*</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                {t('openAccount.overdueDays')} <Text style={tw`text-red-500`}>*</Text>
               </Text>
               <TextInput
                 value={overDueDays}
@@ -871,8 +890,8 @@ export default function OpenAccountScreen() {
 
           <View style={tw`flex-row gap-3 mb-3`}>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                No. of Dues (1-999) <Text style={tw`text-red-500`}>*</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                {t('openAccount.noOfDues')} <Text style={tw`text-red-500`}>*</Text>
               </Text>
               <TextInput
                 value={noOfDue}
@@ -889,8 +908,8 @@ export default function OpenAccountScreen() {
               {errors.noOfDue ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.noOfDue}</Text> : null}
             </View>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                Due Amount (₹) <Text style={tw`text-red-500`}>*</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                {t('openAccount.dueAmount')} <Text style={tw`text-red-500`}>*</Text>
               </Text>
               <TextInput
                 value={dueAmount}
@@ -907,7 +926,7 @@ export default function OpenAccountScreen() {
             </View>
           </View>
 
-          <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>Loan Frequency</Text>
+          <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.loanFrequency')}</Text>
           <View style={tw`flex-row gap-2 mb-3`}>
             {loanTypeOptions.map((opt) => {
               const selected = loanType === opt;
@@ -915,11 +934,13 @@ export default function OpenAccountScreen() {
                 <Pressable
                   key={opt}
                   onPress={() => setLoanType(opt)}
-                  style={tw`flex-1 py-2 rounded-xl items-center border ${
+                  style={tw`flex-1 py-2.5 px-1 rounded-xl items-center border ${
                     selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
                   }`}
                 >
-                  <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{opt}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
+                    {t(`openAccount.${opt.toLowerCase()}`)}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -927,7 +948,7 @@ export default function OpenAccountScreen() {
 
           {loanType === 'Weekly' && (
             <View style={tw`mb-3`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>Weekly Collection Day</Text>
+              <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.weeklyCollectionDay')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`gap-1.5`}>
                 {WEEKLY_DAYS.map((day) => {
                   const selected = weeklyDay === day;
@@ -951,7 +972,7 @@ export default function OpenAccountScreen() {
 
           <View style={tw`flex-row gap-3`}>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Prev. Account No.</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.prevAccountNo')}</Text>
               <View style={tw`flex-row items-center gap-1.5`}>
                 <TextInput
                   value={previousCustomerAcNo}
@@ -960,7 +981,7 @@ export default function OpenAccountScreen() {
                     clearFieldError('previousCustomerAcNo');
                   }}
                   onBlur={handleVerifyPreviousAccount}
-                  placeholder="Optional"
+                  placeholder={t('openAccount.optional')}
                   placeholderTextColor="#94a3b8"
                   keyboardType="numeric"
                   maxLength={20}
@@ -971,14 +992,14 @@ export default function OpenAccountScreen() {
               {errors.previousCustomerAcNo ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.previousCustomerAcNo}</Text> : null}
             </View>
             <View style={tw`flex-1`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Order No.</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.orderNo')}</Text>
               <TextInput
                 value={collectionOrderNo}
                 onChangeText={(val) => {
                   setCollectionOrderNo(val);
                   clearFieldError('collectionOrderNo');
                 }}
-                placeholder="Optional"
+                placeholder={t('openAccount.optional')}
                 placeholderTextColor="#94a3b8"
                 keyboardType="numeric"
                 maxLength={20}
@@ -993,14 +1014,14 @@ export default function OpenAccountScreen() {
           onPress={handleSubmit}
           disabled={submitting}
           style={({ pressed }) => [
-            tw`bg-indigo-600 rounded-2xl py-4 items-center justify-center`,
+            tw`bg-indigo-600 rounded-2xl py-4 px-4 items-center justify-center`,
             { opacity: submitting || pressed ? 0.8 : 1 },
           ]}
         >
           {submitting ? (
             <ActivityIndicator color="#ffffff" />
           ) : (
-            <Text style={tw`text-white text-base font-bold`}>Open Loan Account</Text>
+            <Text style={tw`text-white text-base font-bold text-center`}>{t('openAccount.submit')}</Text>
           )}
         </Pressable>
       </ScrollView>

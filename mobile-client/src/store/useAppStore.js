@@ -36,6 +36,36 @@ const useAppStore = create(
       setBiometricsEnabled: (enabled) => set({ biometricsEnabled: enabled }),
       setSavedCredentials: (savedCredentials) => set({ savedCredentials }),
 
+      // ─── Line Areas ─────────────────────────────────────────────────────────────
+      lineAreas: {},
+      disabledLineAreas: {},
+      addLineArea: (lineNumber, areaName) => {
+        const key = String(lineNumber);
+        const clean = String(areaName || '').trim();
+        if (!key || !clean) return;
+        const current = get().lineAreas || {};
+        const existing = current[key] || [];
+        if (existing.some((a) => a.toLowerCase() === clean.toLowerCase())) return;
+        set({
+          lineAreas: {
+            ...current,
+            [key]: [...existing, clean].sort((a, b) => a.localeCompare(b)),
+          },
+        });
+      },
+      toggleLineAreaDisabled: (lineNumber, areaName) => {
+        const key = String(lineNumber);
+        const current = get().disabledLineAreas || {};
+        const existing = current[key] || [];
+        const isDisabled = existing.includes(areaName);
+        set({
+          disabledLineAreas: {
+            ...current,
+            [key]: isDisabled ? existing.filter((a) => a !== areaName) : [...existing, areaName],
+          },
+        });
+      },
+
       setToken: (token) => {
         const { apiUrl } = get();
         configureApiClient(apiUrl, token);
