@@ -260,8 +260,8 @@ function MainTabs() {
     borderTopColor: isDark ? '#334155' : '#e2e8f0',
     borderTopWidth: 1,
     paddingTop: 6,
-    paddingBottom: Math.max(insets.bottom, 6),
-    height: 54 + Math.max(insets.bottom, 0),
+    paddingBottom: Math.max(insets.bottom, 8),
+    height: 56 + Math.max(insets.bottom, 8),
   };
 
   const activeColor = isDark ? '#818cf8' : '#4f46e5';

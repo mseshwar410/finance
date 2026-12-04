@@ -115,6 +115,16 @@ export default function EditAccountScreen() {
   }, []);
 
   const hasMountedFocusRef = useRef(false);
+  const latestFocusStateRef = useRef({
+    lineNo: route.params?.lineNumber || searchLineNo,
+    accNo: route.params?.accountNo || searchAccountNo,
+    hasAccount: Boolean(accountDetails),
+  });
+  latestFocusStateRef.current = {
+    lineNo: route.params?.lineNumber || searchLineNo,
+    accNo: route.params?.accountNo || searchAccountNo,
+    hasAccount: Boolean(accountDetails),
+  };
 
   useEffect(() => {
     if (route.params?.lineNumber && route.params?.accountNo) {
@@ -128,12 +138,11 @@ export default function EditAccountScreen() {
         hasMountedFocusRef.current = true;
         return;
       }
-      const ln = route.params?.lineNumber || searchLineNo;
-      const acc = route.params?.accountNo || searchAccountNo;
-      if (ln && acc && accountDetails) {
-        performSearch(ln, acc, { silent: true });
+      const { lineNo, accNo, hasAccount } = latestFocusStateRef.current;
+      if (lineNo && accNo && hasAccount) {
+        performSearch(lineNo, accNo, { silent: true });
       }
-    }, [route.params?.lineNumber, route.params?.accountNo, searchLineNo, searchAccountNo, accountDetails, performSearch])
+    }, [performSearch])
   );
 
   // Live calculation for Due Amount

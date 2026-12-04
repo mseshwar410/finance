@@ -31,6 +31,7 @@ const LineCustomerItem = ({
   const [showWeekly, setShowWeekly] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [isGpsLoading, setIsGpsLoading] = useState(false);
+  const [isCardHeld, setIsCardHeld] = useState(false);
 
   const handlePhoneCall = (phone) => {
     swipeableRef.current?.close();
@@ -240,9 +241,9 @@ const LineCustomerItem = ({
   return (
     <Swipeable
       ref={swipeableRef}
-      enabled={swipeEnabled}
-      activeOffsetX={[-20, 20]}
-      failOffsetY={[-10, 10]}
+      enabled={swipeEnabled && !isCardHeld}
+      activeOffsetX={[-50, 50]}
+      failOffsetY={[-2, 2]}
       containerStyle={[
         tw`mb-2.5 rounded-xl overflow-hidden`,
         { zIndex: 1 },
@@ -263,13 +264,19 @@ const LineCustomerItem = ({
       renderLeftActions={renderLeftActions}
       renderRightActions={renderRightActions}
       friction={2}
-      leftThreshold={40}
-      rightThreshold={40}
+      leftThreshold={60}
+      rightThreshold={60}
       overshootLeft={false}
       overshootRight={false}
     >
       <TouchableOpacity
         activeOpacity={0.9}
+        delayPressIn={0}
+        delayLongPress={180}
+        onLongPress={() => setIsCardHeld(true)}
+        onPressOut={() => {
+          if (isCardHeld) setIsCardHeld(false);
+        }}
         style={[
           tw`rounded-xl border p-3 shadow-sm`,
           cust.isClosed

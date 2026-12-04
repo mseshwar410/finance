@@ -190,11 +190,8 @@ export default function LineDetailsScreen() {
     }
   }, [toastMessage]);
 
-  const [displayLimit, setDisplayLimit] = useState(150);
-
   const [fetching, setFetching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [isVerticalScrolling, setIsVerticalScrolling] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // null = GPS mode off; { latitude, longitude } = GPS mode on
 
@@ -208,6 +205,8 @@ export default function LineDetailsScreen() {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      isFetchingDataRef.current = false;
+      lastFetchedKeyRef.current = null;
     };
   }, []);
 
@@ -228,11 +227,15 @@ export default function LineDetailsScreen() {
 
   const allCustomers = lineCustomers[lineNumber] || [];
 
+  const activeLineRef = useRef(lineNumber);
+  activeLineRef.current = lineNumber;
+
   // Fetch real live backend data for this line
   const loadLineData = useCallback(async (silent = false, options = {}) => {
     if (!lineNumber) return;
-    if (isFetchingDataRef.current) return;
-    isFetchingDataRef.current = true;
+    const fetchKey = `${lineNumber}_${selectedDate}`;
+    if (isFetchingDataRef.current === fetchKey) return;
+    isFetchingDataRef.current = fetchKey;
     if (!silent) {
       setFetching(true);
     }
@@ -431,18 +434,24 @@ export default function LineDetailsScreen() {
           };
         });
 
-      setLineCustomers(lineNumber, customers);
+      requestAnimationFrame(() => {
+        if (isMountedRef.current && activeLineRef.current === lineNumber) {
+          setLineCustomers(lineNumber, customers);
+        }
+      });
     } catch (err) {
       console.error('LineDetailsScreen fetch error:', err);
-      if (isMountedRef.current) {
+      if (isMountedRef.current && activeLineRef.current === lineNumber) {
         setToastMessage({
           text: formatApiErrorMessage(err),
           type: 'error',
         });
       }
     } finally {
-      isFetchingDataRef.current = false;
-      if (isMountedRef.current) {
+      if (isFetchingDataRef.current === fetchKey) {
+        isFetchingDataRef.current = false;
+      }
+      if (isMountedRef.current && activeLineRef.current === lineNumber) {
         setFetching(false);
       }
     }
@@ -700,6 +709,16 @@ export default function LineDetailsScreen() {
   }, [closeCurrentSwipeable, loadLineData]);
 
   useEffect(() => {
+    setSearchQuery('');
+    setFilterTab('COLLECT');
+    setLoanTypeFilter('All');
+    setWeeklyDayFilter('All');
+    setAreaFilter('All');
+    setUserLocation(null);
+    closeCurrentSwipeable();
+  }, [lineNumber, closeCurrentSwipeable]);
+
+  useEffect(() => {
     if (!lineNumber) return;
     const fetchKey = `${lineNumber}_${selectedDate}`;
     if (lastFetchedKeyRef.current === fetchKey && !isRefreshingRef.current) {
@@ -712,14 +731,20 @@ export default function LineDetailsScreen() {
   const hasSkippedInitialFocusRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
+      let timerId = null;
       if (!hasSkippedInitialFocusRef.current) {
         hasSkippedInitialFocusRef.current = true;
-        return;
+      } else if (lineNumber && lastFetchedKeyRef.current) {
+        timerId = setTimeout(() => {
+          loadLineData(true, { skipCache: true });
+        }, 120);
       }
-      if (lineNumber && lastFetchedKeyRef.current) {
-        loadLineData(true, { skipCache: true });
-      }
-    }, [lineNumber, loadLineData])
+      return () => {
+        if (timerId) clearTimeout(timerId);
+        closeCurrentSwipeable();
+        setToastMessage(null);
+      };
+    }, [lineNumber, loadLineData, closeCurrentSwipeable])
   );
 
   const availableAreas = useMemo(() => {
@@ -941,21 +966,6 @@ export default function LineDetailsScreen() {
     return { gps, nonGps };
   }, [allCustomers]);
 
-  // Reset progressive display limit when filter, search, or GPS mode changes
-  useEffect(() => {
-    setDisplayLimit(150);
-  }, [searchQuery, filterTab, userLocation, isWeeklyLine, areaFilter, loanTypeFilter, weeklyDayFilter]);
-
-  const visibleCustomers = useMemo(() => {
-    return filteredCustomers.slice(0, displayLimit);
-  }, [filteredCustomers, displayLimit]);
-
-  const handleEndReached = useCallback(() => {
-    if (displayLimit < filteredCustomers.length) {
-      setDisplayLimit((prev) => Math.min(prev + 150, filteredCustomers.length));
-    }
-  }, [displayLimit, filteredCustomers.length]);
-
   const isResponseSuccess = (res) => {
     if (!res) return false;
     if (res.statusCode === 200 || res.statusCode === 201 || res.status === 200 || res.status === 201) return true;
@@ -1153,37 +1163,20 @@ export default function LineDetailsScreen() {
 
       <FlatList
         ref={flatListRef}
-        data={visibleCustomers}
+        data={filteredCustomers}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         style={tw`flex-1 w-full`}
         contentContainerStyle={listContentContainerStyle}
-        horizontal={false}
-        showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={true}
-        directionalLockEnabled={true}
-        alwaysBounceHorizontal={false}
-        overScrollMode="never"
-        decelerationRate={0.992}
-        pagingEnabled={false}
-        bounces={false}
-        scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        onScrollBeginDrag={() => {
-          setIsVerticalScrolling(true);
-          Keyboard.dismiss();
-          closeCurrentSwipeable();
-        }}
-        onScrollEndDrag={() => setIsVerticalScrolling(false)}
-        onMomentumScrollBegin={closeCurrentSwipeable}
-        onMomentumScrollEnd={() => setIsVerticalScrolling(false)}
-        initialNumToRender={15}
-        maxToRenderPerBatch={20}
+        getItemLayout={getItemLayout}
+        initialNumToRender={30}
+        maxToRenderPerBatch={50}
         updateCellsBatchingPeriod={16}
-        windowSize={11}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.5}
+        windowSize={31}
+        removeClippedSubviews={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -1217,20 +1210,6 @@ export default function LineDetailsScreen() {
                 </View>
               </View>
             </View>
-          ) : null
-        }
-        ListFooterComponent={
-          displayLimit < filteredCustomers.length ? (
-            <View style={tw`py-3 items-center`}>
-              <ActivityIndicator size="small" color={isDark ? '#818cf8' : '#4f46e5'} />
-              <Text style={tw`${isDark ? 'text-slate-400' : 'text-slate-500'} text-[11px] font-semibold mt-1`}>
-                {t('lines.showingOf', { visible: visibleCustomers.length, total: filteredCustomers.length })}
-              </Text>
-            </View>
-          ) : filteredCustomers.length > 150 ? (
-            <Text style={tw`${isDark ? 'text-slate-500' : 'text-slate-400'} text-[10px] text-center py-2 italic`}>
-              {t('lines.allLoaded', { total: filteredCustomers.length })}
-            </Text>
           ) : null
         }
         ListEmptyComponent={

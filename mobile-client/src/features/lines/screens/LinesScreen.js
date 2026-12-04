@@ -223,23 +223,22 @@ export default function LinesScreen() {
       }
 
       isFetchingRef.current = true;
-      setLoading(true);
+      if ((useAppStore.getState().lines || []).length === 0) {
+        setLoading(true);
+      }
 
-      loadLines(false)
+      loadLines(true)
         .then(async (lineList) => {
-          if (!isMounted) return;
           const currentLines = (lineList && lineList.length > 0) ? lineList : (useAppStore.getState().lines || []);
           await Promise.all(currentLines.map((line) => fetchLineCustomers(line.lineNumber, selectedDate)));
           if (isMounted) {
             lastFetchedRef.current = { date: selectedDate, timestamp: Date.now() };
-            setLoading(false);
           }
         })
-        .catch(() => {
-          if (isMounted) setLoading(false);
-        })
+        .catch(() => {})
         .finally(() => {
           isFetchingRef.current = false;
+          setLoading(false);
         });
 
       return () => {
