@@ -114,6 +114,8 @@ export class ThittamService {
             createdAt: col.createdAt,
             collectionAmount: col.collectionAmount,
             collectedAmount: col.collectedAmount,
+            cashAmount: col.cashAmount ?? (col.paymentMode === 'CASH' ? col.collectedAmount : 0),
+            upiAmount: col.upiAmount ?? (col.paymentMode === 'UPI' ? col.collectedAmount : 0),
             balanceAmount: col.balanceAmount,
             paymentMode: col.paymentMode,
             accountNo: col.loanAccount.accountNo,
@@ -274,14 +276,17 @@ export class ThittamService {
         mappedCollections.forEach(col => {
             if (col.collectedAmount > 0) {
                 dbPaidAccounts++;
-                const isUpi = col.paymentMode === 'UPI';
+                const hasSplitFields = (col.cashAmount || 0) > 0 || (col.upiAmount || 0) > 0;
+                const upiAmt = hasSplitFields
+                    ? Number(col.upiAmount || 0)
+                    : (col.paymentMode === 'UPI' ? col.collectedAmount : 0);
 
                 if (isCollectionOverdue(col.id)) {
                     dbOverdueCollection += col.collectedAmount;
-                    if (isUpi) dbOverdueCollectionUPI += col.collectedAmount;
+                    dbOverdueCollectionUPI += upiAmt;
                 } else {
                     dbCurrentCollection += col.collectedAmount;
-                    if (isUpi) dbCurrentCollectionUPI += col.collectedAmount;
+                    dbCurrentCollectionUPI += upiAmt;
                 }
             }
         });

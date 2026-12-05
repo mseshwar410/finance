@@ -22,6 +22,113 @@ const formatTime = (dateStr) => {
   }
 };
 
+const COLLECTION_ROW_HEIGHT = 54;
+
+const CollectionSummaryRow = React.memo(function CollectionSummaryRow({ item, lineCustList, isDark }) {
+  const amt = Number(item.collectedAmount || item.amount || 0);
+  const mode = String(item.paymentMode || 'CASH').toUpperCase();
+  const isSplit = mode === 'SPLIT';
+  const isUpi = mode === 'UPI' || mode === 'ONLINE' || mode === 'BANK';
+  const cashPart = Number(item.cashAmount || 0);
+  const upiPart = Number(item.upiAmount || 0);
+  const accNo = item.accountNo || item.loanAccount?.accountNo || '—';
+  const name = item.customerName || item.loanAccount?.customer?.name || item.customer?.name || 'Customer';
+  const timeStr = formatTime(item.createdAt || item.collectionDate || item.updatedAt);
+  const matchedCust = item.loanAccountId
+    ? lineCustList.find((c) => String(c.id) === String(item.loanAccountId))
+    : null;
+  const accStatus = String(item.loanAccount?.status || item.accountStatus || matchedCust?.accountStatus || '').toUpperCase();
+  const isClosedAccount = accStatus === 'CLOSED' || Boolean(matchedCust?.isClosed);
+
+  return (
+    <View
+      style={[
+        tw`flex-row justify-between items-center px-3 py-2 border-b ${isClosedAccount
+          ? (isDark ? 'bg-rose-950/35 border-rose-900/60' : 'bg-rose-50/90 border-rose-200/80')
+          : (isDark ? 'border-slate-700/60' : 'border-slate-100')
+          }`,
+        { height: COLLECTION_ROW_HEIGHT },
+      ]}
+    >
+      <View style={tw`flex-1 mr-1`}>
+        <Text
+          style={tw`text-xs font-black ${isClosedAccount
+            ? (isDark ? 'text-rose-300' : 'text-rose-700')
+            : (isDark ? 'text-slate-100' : 'text-slate-900')
+            }`}
+        >
+          {accNo}
+        </Text>
+        <Text
+          style={tw`text-[11px] font-semibold ${isClosedAccount
+            ? (isDark ? 'text-rose-400' : 'text-rose-600')
+            : (isDark ? 'text-slate-400' : 'text-slate-500')
+            }`}
+          numberOfLines={1}
+        >
+          {name}
+        </Text>
+      </View>
+
+      <Text
+        style={tw`w-16 text-[11px] font-bold ${isClosedAccount
+          ? (isDark ? 'text-rose-300' : 'text-rose-600')
+          : (isDark ? 'text-slate-300' : 'text-slate-600')
+          } text-center`}
+      >
+        {timeStr}
+      </Text>
+
+      <View style={tw`w-16 items-center`}>
+        <View
+          style={tw`flex-row items-center justify-center gap-1 w-[52px] py-0.5 rounded-md border ${isClosedAccount
+            ? (isDark ? 'bg-rose-950/60 border-rose-800/70' : 'bg-rose-100 border-rose-300')
+            : isSplit
+              ? (isDark ? 'bg-amber-950/40 border-amber-800/60' : 'bg-amber-50 border-amber-300')
+              : isUpi
+                ? 'bg-blue-50 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900/50'
+                : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/50'
+            }`}
+        >
+          {isUpi ? (
+            <CreditCard color={isClosedAccount ? (isDark ? '#fda4af' : '#be123c') : '#2563eb'} size={10} />
+          ) : (
+            <Wallet color={isClosedAccount ? (isDark ? '#fda4af' : '#be123c') : (isSplit ? '#d97706' : '#16a34a')} size={10} />
+          )}
+          <Text
+            style={tw`text-[9px] font-extrabold ${isClosedAccount
+              ? (isDark ? 'text-rose-300' : 'text-rose-700')
+              : isSplit
+                ? (isDark ? 'text-amber-300' : 'text-amber-700')
+                : isUpi
+                  ? 'text-blue-600 dark:text-blue-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              }`}
+          >
+            {mode}
+          </Text>
+        </View>
+      </View>
+
+      <View style={tw`w-20 items-end justify-center`}>
+        <Text
+          style={tw`text-xs font-black ${isClosedAccount
+            ? (isDark ? 'text-rose-300' : 'text-rose-700')
+            : 'text-emerald-600'
+            } text-right`}
+        >
+          ₹{amt.toLocaleString('en-IN')}
+        </Text>
+        {isSplit && (cashPart > 0 || upiPart > 0) && (
+          <Text style={tw`text-[9px] font-bold ${isClosedAccount ? (isDark ? 'text-rose-300' : 'text-rose-600') : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
+            C:₹{cashPart} U:₹{upiPart}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+});
+
 export default function CurrentCollectionModal({ visible, lineNumber, selectedDate, onClose, theme }) {
   const isDark = theme === 'dark';
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
@@ -37,7 +144,8 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
   }, [maxModalHeight]);
 
   const lineCustomers = useAppStore((state) => state.lineCustomers);
-  const totalLineAccounts = lineCustomers[lineNumber]?.length || collections.length;
+  const lineCustList = lineCustomers[lineNumber] || [];
+  const totalLineAccounts = lineCustList.filter((c) => !c.isClosed && c.accountStatus !== 'CLOSED').length || collections.length;
 
   // Data table sorting state
   const [sortKey, setSortKey] = useState('time'); // 'accountNo', 'time', 'mode', 'amount'
@@ -116,12 +224,25 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
   const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
 
   const totalCollectedSum = paidOnlyCollections.reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
-  const cashCollectedSum = paidOnlyCollections
-    .filter((c) => (c.paymentMode || 'CASH').toUpperCase() === 'CASH')
-    .reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
-  const upiCollectedSum = paidOnlyCollections
-    .filter((c) => (c.paymentMode || '').toUpperCase() === 'UPI')
-    .reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
+  const { cashCollectedSum, upiCollectedSum } = paidOnlyCollections.reduce(
+    (acc, col) => {
+      const cash = Number(col.cashAmount || 0);
+      const upi = Number(col.upiAmount || 0);
+      if (cash > 0 || upi > 0) {
+        acc.cashCollectedSum += cash;
+        acc.upiCollectedSum += upi;
+      } else {
+        const amt = Number(col.collectedAmount || col.amount || 0);
+        if ((col.paymentMode || 'CASH').toUpperCase() === 'UPI') {
+          acc.upiCollectedSum += amt;
+        } else {
+          acc.cashCollectedSum += amt;
+        }
+      }
+      return acc;
+    },
+    { cashCollectedSum: 0, upiCollectedSum: 0 }
+  );
   const paidAccountsCount = paidOnlyCollections.length;
 
   const renderSortArrow = (key) => {
@@ -239,66 +360,26 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
               <FlatList
                 data={sortedCollections}
                 keyExtractor={(item, idx) => String(item.id || idx)}
+                getItemLayout={(_, index) => ({
+                  length: COLLECTION_ROW_HEIGHT,
+                  offset: COLLECTION_ROW_HEIGHT * index,
+                  index,
+                })}
                 style={{ maxHeight: maxListHeight }}
                 contentContainerStyle={tw`pb-1`}
                 showsVerticalScrollIndicator={true}
                 persistentScrollbar={true}
                 nestedScrollEnabled={true}
                 keyboardShouldPersistTaps="handled"
-                initialNumToRender={14}
-                maxToRenderPerBatch={18}
-                updateCellsBatchingPeriod={40}
-                windowSize={9}
-                removeClippedSubviews={Platform.OS === 'android' ? false : true}
-                renderItem={({ item }) => {
-                  const amt = Number(item.collectedAmount || item.amount || 0);
-                  const mode = String(item.paymentMode || 'CASH').toUpperCase();
-                  const isUpi = mode === 'UPI' || mode === 'ONLINE' || mode === 'BANK';
-                  const accNo = item.accountNo || item.loanAccount?.accountNo || '—';
-                  const name = item.customerName || item.loanAccount?.customer?.name || item.customer?.name || 'Customer';
-                  const timeStr = formatTime(item.createdAt || item.collectionDate || item.updatedAt);
-
-                  return (
-                    <View style={tw`flex-row justify-between items-center px-3 py-2 border-b ${isDark ? 'border-slate-700/60' : 'border-slate-100'}`}>
-                      {/* Account No & Customer Name */}
-                      <View style={tw`flex-1 mr-1`}>
-                        <Text style={tw`text-xs font-black ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                          {accNo}
-                        </Text>
-                        <Text style={tw`text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`} numberOfLines={1}>
-                          {name}
-                        </Text>
-                      </View>
-
-                      {/* TIME */}
-                      <Text style={tw`w-16 text-[11px] font-bold ${isDark ? 'text-slate-300' : 'text-slate-600'} text-center`}>
-                        {timeStr}
-                      </Text>
-
-                      {/* MODE BADGE */}
-                      <View style={tw`w-16 items-center`}>
-                        <View style={tw`flex-row items-center justify-center gap-1 w-[52px] py-0.5 rounded-md border ${isUpi
-                          ? 'bg-blue-50 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900/50'
-                          : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/50'
-                          }`}>
-                          {isUpi ? (
-                            <CreditCard color="#2563eb" size={10} />
-                          ) : (
-                            <Wallet color="#16a34a" size={10} />
-                          )}
-                          <Text style={tw`text-[9px] font-extrabold ${isUpi ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                            {mode}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* AMOUNT */}
-                      <Text style={tw`w-16 text-xs font-black text-emerald-600 text-right`}>
-                        ₹{amt.toLocaleString('en-IN')}
-                      </Text>
-                    </View>
-                  );
-                }}
+                decelerationRate={Platform.OS === 'ios' ? 'normal' : 0.995}
+                initialNumToRender={16}
+                maxToRenderPerBatch={20}
+                updateCellsBatchingPeriod={16}
+                windowSize={15}
+                removeClippedSubviews={false}
+                renderItem={({ item }) => (
+                  <CollectionSummaryRow item={item} lineCustList={lineCustList} isDark={isDark} />
+                )}
               />
             )}
           </View>

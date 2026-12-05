@@ -70,21 +70,34 @@ export default function HistoryModal({
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {sortedHistoryList.map((col, i) => {
-                  const isUPI = col.paymentMode === 'UPI';
+                  const mode = String(col.paymentMode || 'CASH').toUpperCase();
+                  const isSplit = mode === 'SPLIT';
+                  const isUPI = mode === 'UPI';
+                  const cashPart = Number(col.cashAmount || 0);
+                  const upiPart = Number(col.upiAmount || 0);
                   return (
                     <tr key={col.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-300">
                       <td className="px-4 py-3.5 font-medium text-slate-400 dark:text-slate-500">{sortedHistoryList.length - i}</td>
                       <td className="px-4 py-3.5 font-semibold text-slate-600 dark:text-slate-400">{formatDate(col.collectionDate)}</td>
                       <td className="px-4 py-3.5 text-center">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isUPI
-                            ? 'bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-900/30'
-                            : 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30'
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isSplit
+                            ? 'bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30'
+                            : isUPI
+                              ? 'bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-900/30'
+                              : 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30'
                           }`}>
                           {isUPI ? <CreditCard size={10} /> : <Wallet size={10} />}
-                          {isUPI ? t('upi') : t('cash') || col.paymentMode || 'CASH'}
+                          {isSplit ? 'SPLIT' : isUPI ? t('upi') : t('cash') || col.paymentMode || 'CASH'}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-right font-bold text-slate-800 dark:text-slate-200">₹{fmt(col.collectedAmount)}</td>
+                      <td className="px-4 py-3.5 text-right font-bold text-slate-800 dark:text-slate-200">
+                        <div>₹{fmt(col.collectedAmount)}</div>
+                        {isSplit && (cashPart > 0 || upiPart > 0) && (
+                          <div className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                            C:₹{fmt(cashPart)} + U:₹{fmt(upiPart)}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -99,7 +112,11 @@ export default function HistoryModal({
             </div>
             <div className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-xs">
               {sortedHistoryList.map((col, i) => {
-                const isUPI = col.paymentMode === 'UPI';
+                const mode = String(col.paymentMode || 'CASH').toUpperCase();
+                const isSplit = mode === 'SPLIT';
+                const isUPI = mode === 'UPI';
+                const cashPart = Number(col.cashAmount || 0);
+                const upiPart = Number(col.upiAmount || 0);
                 return (
                   <div key={col.id} className="px-3 py-2.5 flex items-center justify-between gap-1 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                     {/* Sl No & Date */}
@@ -110,15 +127,22 @@ export default function HistoryModal({
 
                     {/* Payment Mode */}
                     <div className="flex-1 text-center min-w-[50px]">
-                      <span className={`px-1 py-0.2 rounded text-[9px] font-extrabold tracking-wide uppercase ${isUPI ? 'text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20' : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20'
+                      <span className={`px-1 py-0.2 rounded text-[9px] font-extrabold tracking-wide uppercase ${isSplit
+                        ? 'text-amber-700 dark:text-amber-400 bg-amber-50/70 dark:bg-amber-950/30'
+                        : isUPI
+                          ? 'text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20'
+                          : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20'
                         }`}>
-                        {isUPI ? t('upi') : t('cash') || col.paymentMode || 'CASH'}
+                        {isSplit ? 'SPLIT' : isUPI ? t('upi') : t('cash') || col.paymentMode || 'CASH'}
                       </span>
                     </div>
 
                     {/* Collected Amount */}
                     <div className="min-w-[70px] text-right font-bold text-slate-800 dark:text-slate-200 pr-1">
-                      ₹{fmt(col.collectedAmount)}
+                      <div>₹{fmt(col.collectedAmount)}</div>
+                      {isSplit && (cashPart > 0 || upiPart > 0) && (
+                        <div className="text-[9px] font-semibold text-slate-400">C:{cashPart} U:{upiPart}</div>
+                      )}
                     </div>
                   </div>
                 );

@@ -79,7 +79,7 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
         .then((res) => {
           if (Array.isArray(res) && res.length > 0) setLines(res);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [visible, lines, setLines]);
 
@@ -173,7 +173,7 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
               }
             }
           })
-          .catch(() => {})
+          .catch(() => { })
           .finally(() => setIsFetchingCustomer(false));
       }
     }
@@ -285,8 +285,8 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
       const payload = { closedDate: activeCloseDate };
       const res = await closeLoanAccountRequest(customer.id, payload);
       if (res && (res.statusCode === 200 || res.success || res.status === 200 || res.id)) {
-        setStep('NEW_ACCOUNT_FORM');
         onSuccess?.(customer, t('lines.accountClosedSuccess'), false, false);
+        onClose?.();
       } else {
         onSuccess?.(customer, res?.message || 'Failed to close account.', true, false);
       }

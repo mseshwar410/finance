@@ -325,6 +325,8 @@ model Collection {
   collectionDate   DateTime
   collectionAmount Float
   collectedAmount  Float
+  cashAmount       Float       @default(0)
+  upiAmount        Float       @default(0)
   balanceAmount    Float?
   paymentMode      PaymentMode @default(CASH)
 
@@ -353,6 +355,7 @@ enum PaymentMode {
   CASH
   UPI
   BANK
+  SPLIT
 }
 
 model LoanRenewalHistory {

@@ -24,10 +24,9 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
                 }
             },
             log: [
-                // Environment-aware logging configuration
+                // Environment-aware logging configuration (verbose query logging disabled for clean logs)
                 ...(appConfig.server.mode === 'development'
                     ? [
-                        { emit: 'event', level: 'query' }, // Log all queries in development
                         { emit: 'event', level: 'info' }, // Log info messages in development
                         { emit: 'event', level: 'warn' } // Log warnings in development
                     ]
@@ -41,20 +40,7 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
     }
 
     private setupEventHandlers() {
-        // Performance monitoring for development using config thresholds
         if (appConfig.server.mode === 'development') {
-            this.$on('query' as never, (e: Prisma.QueryEvent) => {
-                const duration = e.duration;
-                // Use monitoring configuration for query performance thresholds
-                if (duration > appConfig.monitoring.performance.slowRequestThreshold) {
-                    this.chalk.warn(`Slow query (${duration}ms): ${e.query.substring(0, 100)}...`);
-                } else if (duration > appConfig.monitoring.performance.mediumRequestThreshold) {
-                    this.chalk.debug(`Medium query (${duration}ms): ${e.query.substring(0, 50)}...`);
-                } else if (duration > appConfig.monitoring.performance.fastRequestThreshold) {
-                    this.chalk.debug(`Query (${duration}ms): ${e.query.substring(0, 50)}...`);
-                }
-            });
-
             this.$on('info' as never, (e: Prisma.LogEvent) => {
                 this.chalk.info(e.message);
             });

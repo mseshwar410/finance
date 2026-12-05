@@ -10,32 +10,76 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
   const isEditing = customer?.status === 'PAID';
   const isClosed = customer?.isClosed || customer?.accountStatus === 'CLOSED';
 
-  const [collectionAmount, setCollectionAmount] = useState('');
-  const [paymentMode, setPaymentMode] = useState('CASH');
-  const [isFocused, setIsFocused] = useState(false);
+  const [cashAmount, setCashAmount] = useState('');
+  const [upiAmount, setUpiAmount] = useState('');
+  const [focusedField, setFocusedField] = useState(null);
 
-  const inputRef = useRef(null);
+  const cashInputRef = useRef(null);
+  const upiInputRef = useRef(null);
+
+  const isUpiOnlyEdit = isEditing && Number(customer?.collectedAmount || 0) > 0 && Number(customer?.cashAmount || 0) === 0 && (Number(customer?.upiAmount || 0) > 0 || String(customer?.paymentMode || '').toUpperCase() === 'UPI');
 
   const focusInput = () => {
     if (isClosed) return;
-    inputRef.current?.focus();
+    const targetRef = isUpiOnlyEdit ? upiInputRef : cashInputRef;
+    targetRef.current?.focus();
   };
 
   useEffect(() => {
     if (customer && visible) {
-      const initialAmt = isEditing && customer.collectedAmount > 0
-        ? customer.collectedAmount.toString()
-        : '';
-      setCollectionAmount(initialAmt);
-      setPaymentMode(customer.paymentMode || 'CASH');
-      focusInput();
+      let nextCash = '';
+      let nextUpi = '';
+      const totalCollected = Number(customer.collectedAmount || 0);
+
+      if (isEditing && totalCollected > 0) {
+        const storedCash = Number(customer.cashAmount || 0);
+        const storedUpi = Number(customer.upiAmount || 0);
+        if (storedCash > 0 || storedUpi > 0) {
+          nextCash = storedCash > 0 ? String(storedCash) : '';
+          nextUpi = storedUpi > 0 ? String(storedUpi) : '';
+        } else {
+          const modeUpper = (customer.paymentMode || 'CASH').toUpperCase();
+          nextCash = modeUpper === 'UPI' ? '' : String(totalCollected);
+          nextUpi = modeUpper === 'UPI' ? String(totalCollected) : '';
+        }
+      }
+
+      setCashAmount(nextCash);
+      setUpiAmount(nextUpi);
+
+      const initialField = !nextCash && nextUpi ? 'upi' : 'cash';
+      setFocusedField(isClosed ? null : initialField);
+      requestAnimationFrame(focusInput);
+    } else if (!visible) {
+      setFocusedField(null);
     }
   }, [customer, visible, isEditing, isClosed]);
 
-  const handleAmountChange = (text) => {
-    // Strictly allow digits only (0-9) - strip any spaces, hyphens, symbols, or decimals
-    const digitsOnly = (text || '').replace(/[^0-9]/g, '');
-    setCollectionAmount(digitsOnly);
+  const sanitizeDigits = (text) => (text || '').replace(/[^0-9]/g, '');
+
+  const handleCashChange = (text) => {
+    setCashAmount(sanitizeDigits(text));
+  };
+
+  const handleUpiChange = (text) => {
+    setUpiAmount(sanitizeDigits(text));
+  };
+
+  const cashNum = parseInt(sanitizeDigits(cashAmount), 10) || 0;
+  const upiNum = parseInt(sanitizeDigits(upiAmount), 10) || 0;
+  const totalAmount = cashNum + upiNum;
+  const derivedMode = cashNum > 0 && upiNum > 0 ? 'SPLIT' : (upiNum > 0 ? 'UPI' : 'CASH');
+
+  const handleDueTargetPress = () => {
+    if (isClosed) return;
+    const dueStr = String(Math.round(Number(customer?.dueAmount || 0)) || '');
+    if (focusedField === 'upi') {
+      setUpiAmount(dueStr);
+      setCashAmount('');
+    } else {
+      setCashAmount(dueStr);
+      setUpiAmount('');
+    }
   };
 
   const handleSubmit = () => {
@@ -43,13 +87,16 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
       alert(t('lines.closedAccountCannotPay') || 'Account is closed. Collection updates and payments are disabled.');
       return;
     }
-    const cleanAmount = (collectionAmount || '').replace(/[^0-9]/g, '');
-    const amountNum = parseInt(cleanAmount, 10);
-    if (!cleanAmount || isNaN(amountNum) || amountNum <= 0) {
+    if (totalAmount <= 0) {
       alert(t('modal.validAmountAlert'));
       return;
     }
-    onSave(amountNum, paymentMode);
+    onSave({
+      cashAmount: cashNum,
+      upiAmount: upiNum,
+      totalAmount,
+      paymentMode: derivedMode,
+    });
   };
 
   return (
@@ -91,16 +138,21 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
                 <TouchableOpacity
                   onPress={onClose}
                   disabled={loading}
-                  style={tw`w-6 h-6 rounded-full ${isDark ? 'bg-rose-950/80 border border-rose-800/60' : 'bg-rose-100'} justify-center items-center ${loading ? 'opacity-40' : ''}`}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  style={tw`w-12 h-12 min-w-[48px] min-h-[48px] -mr-2 -mt-2 justify-center items-center ${loading ? 'opacity-40' : ''}`}
                 >
-                  <X color={isDark ? '#f87171' : '#e11d48'} size={13} />
+                  <View style={tw`w-8 h-8 rounded-full ${isDark ? 'bg-rose-950/80 border border-rose-800/60' : 'bg-rose-100'} justify-center items-center`}>
+                    <X color={isDark ? '#f87171' : '#e11d48'} size={16} />
+                  </View>
                 </TouchableOpacity>
               </View>
 
               {/* Due Target Chip */}
               <TouchableOpacity
                 activeOpacity={0.75}
-                onPress={() => setCollectionAmount((customer?.dueAmount || 0).toString())}
+                onPress={handleDueTargetPress}
                 style={tw`flex-row justify-between items-center mb-3 px-3 py-2 rounded-lg border ${isDark ? 'bg-indigo-950/50 border-indigo-800/60' : 'bg-indigo-50 border-indigo-200'}`}
               >
                 <View style={tw`flex-row items-center gap-1.5`}>
@@ -117,78 +169,119 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
                 </View>
               </TouchableOpacity>
 
-              {/* Amount Input */}
-              <View style={tw`mb-3`}>
-                <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase tracking-wider mb-1`}>
-                  {t('modal.collectedAmount')}
-                </Text>
-                <View style={tw`flex-row items-center rounded-xl border-2 px-3.5 h-12 ${isFocused
-                  ? (isDark ? 'bg-slate-800 border-indigo-500' : 'bg-indigo-50/50 border-indigo-600')
-                  : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200')
-                  }`}>
-                  <Text style={tw`text-lg font-black ${isFocused ? (isDark ? 'text-indigo-400' : 'text-indigo-600') : (isDark ? 'text-slate-400' : 'text-indigo-500')} mr-1.5`}>₹</Text>
-                  <TextInput
-                    key={visible ? `input-${customer?.id || 'active'}` : 'input-off'}
-                    ref={inputRef}
-                    style={[
-                      tw`flex-1 ${isDark ? 'text-slate-100' : 'text-slate-900'} text-lg font-black p-0 m-0`,
-                      { textAlignVertical: 'center', includeFontPadding: false }
-                    ]}
-                    value={collectionAmount}
-                    onChangeText={handleAmountChange}
-                    keyboardType="number-pad"
-                    placeholder="0"
-                    placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
-                    autoFocus={!isClosed}
-                    editable={!isClosed}
-                    showSoftInputOnFocus={!isClosed}
-                    returnKeyType="done"
-                    onSubmitEditing={handleSubmit}
-                    multiline={false}
-                    scrollEnabled={false}
-                    onFocus={() => setIsFocused(true)}
-                    onBlur={() => setIsFocused(false)}
-                  />
-                  {!!collectionAmount && !isClosed && (
-                    <TouchableOpacity onPress={() => setCollectionAmount('')} style={tw`p-1`}>
-                      <XCircle color={isDark ? '#64748b' : '#94a3b8'} size={16} />
-                    </TouchableOpacity>
-                  )}
+              {/* Dedicated Independent Cash & UPI Inputs */}
+              <View style={tw`flex-row gap-2.5 mb-3`}>
+                {/* Cash Input */}
+                <View style={tw`flex-1`}>
+                  <View style={tw`flex-row items-center gap-1 mb-1`}>
+                    <Wallet color="#10b981" size={11} />
+                    <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'} uppercase tracking-wider`}>
+                      {t('modal.cashAmount') || 'Cash'}
+                    </Text>
+                  </View>
+                  <View style={tw`flex-row items-center rounded-xl border-2 px-2.5 h-11 ${focusedField === 'cash'
+                    ? (isDark ? 'bg-slate-800 border-emerald-500' : 'bg-emerald-50/40 border-emerald-600')
+                    : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200')
+                    }`}>
+                    <Text style={tw`text-base font-black ${focusedField === 'cash' ? 'text-emerald-500' : (isDark ? 'text-slate-400' : 'text-slate-500')} mr-1`}>₹</Text>
+                    <TextInput
+                      key={visible ? `cash-${customer?.id || 'active'}` : 'cash-off'}
+                      ref={cashInputRef}
+                      style={[
+                        tw`flex-1 ${isDark ? 'text-slate-100' : 'text-slate-900'} text-base font-black p-0 m-0`,
+                        { textAlignVertical: 'center', includeFontPadding: false }
+                      ]}
+                      value={cashAmount}
+                      onChangeText={handleCashChange}
+                      keyboardType="number-pad"
+                      placeholder="0"
+                      placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
+                      autoFocus={!isClosed && !isUpiOnlyEdit}
+                      editable={!isClosed}
+                      showSoftInputOnFocus={!isClosed}
+                      returnKeyType="next"
+                      onSubmitEditing={() => upiInputRef.current?.focus()}
+                      multiline={false}
+                      scrollEnabled={false}
+                      onFocus={() => setFocusedField('cash')}
+                      onBlur={() => setFocusedField((prev) => (prev === 'cash' ? null : prev))}
+                    />
+                    {!!cashAmount && !isClosed && (
+                      <TouchableOpacity onPress={() => setCashAmount('')} style={tw`p-0.5`}>
+                        <XCircle color={isDark ? '#64748b' : '#94a3b8'} size={14} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+
+                {/* UPI Input */}
+                <View style={tw`flex-1`}>
+                  <View style={tw`flex-row items-center gap-1 mb-1`}>
+                    <CreditCard color="#8b5cf6" size={11} />
+                    <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-violet-400' : 'text-violet-700'} uppercase tracking-wider`}>
+                      {t('modal.upiAmount') || 'UPI'}
+                    </Text>
+                  </View>
+                  <View style={tw`flex-row items-center rounded-xl border-2 px-2.5 h-11 ${focusedField === 'upi'
+                    ? (isDark ? 'bg-slate-800 border-violet-500' : 'bg-violet-50/40 border-violet-600')
+                    : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200')
+                    }`}>
+                    <Text style={tw`text-base font-black ${focusedField === 'upi' ? 'text-violet-500' : (isDark ? 'text-slate-400' : 'text-slate-500')} mr-1`}>₹</Text>
+                    <TextInput
+                      key={visible ? `upi-${customer?.id || 'active'}` : 'upi-off'}
+                      ref={upiInputRef}
+                      style={[
+                        tw`flex-1 ${isDark ? 'text-slate-100' : 'text-slate-900'} text-base font-black p-0 m-0`,
+                        { textAlignVertical: 'center', includeFontPadding: false }
+                      ]}
+                      value={upiAmount}
+                      onChangeText={handleUpiChange}
+                      keyboardType="number-pad"
+                      placeholder="0"
+                      placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
+                      autoFocus={!isClosed && isUpiOnlyEdit}
+                      editable={!isClosed}
+                      showSoftInputOnFocus={!isClosed}
+                      returnKeyType="done"
+                      onSubmitEditing={handleSubmit}
+                      multiline={false}
+                      scrollEnabled={false}
+                      onFocus={() => setFocusedField('upi')}
+                      onBlur={() => setFocusedField((prev) => (prev === 'upi' ? null : prev))}
+                    />
+                    {!!upiAmount && !isClosed && (
+                      <TouchableOpacity onPress={() => setUpiAmount('')} style={tw`p-0.5`}>
+                        <XCircle color={isDark ? '#64748b' : '#94a3b8'} size={14} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               </View>
 
-              {/* Payment Mode */}
-              <View style={tw`mb-4`}>
-                <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase tracking-wider mb-1`}>
-                  {t('modal.paymentMode')}
-                </Text>
-                <View style={tw`flex-row gap-2`}>
-                  <TouchableOpacity
-                    disabled={isClosed}
-                    style={tw`flex-1 flex-row items-center justify-center gap-1.5 py-2 rounded-xl border-2 ${paymentMode === 'CASH'
-                      ? 'bg-emerald-600 border-emerald-600'
-                      : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
-                      } ${isClosed ? 'opacity-60' : ''}`}
-                    onPress={() => setPaymentMode('CASH')}
-                  >
-                    <Wallet color={paymentMode === 'CASH' ? '#fff' : (isDark ? '#64748b' : '#94a3b8')} size={13} />
-                    <Text style={tw`text-[11px] font-extrabold ${paymentMode === 'CASH' ? 'text-white' : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
-                      CASH
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    disabled={isClosed}
-                    style={tw`flex-1 flex-row items-center justify-center gap-1.5 py-2 rounded-xl border-2 ${paymentMode === 'UPI'
-                      ? 'bg-violet-600 border-violet-600'
-                      : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
-                      } ${isClosed ? 'opacity-60' : ''}`}
-                    onPress={() => setPaymentMode('UPI')}
-                  >
-                    <CreditCard color={paymentMode === 'UPI' ? '#fff' : (isDark ? '#64748b' : '#94a3b8')} size={13} />
-                    <Text style={tw`text-[11px] font-extrabold ${paymentMode === 'UPI' ? 'text-white' : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
-                      UPI
-                    </Text>
-                  </TouchableOpacity>
+              {/* Derived Total & Payment Mode Summary */}
+              <View style={tw`mb-4 flex-row items-center justify-between px-3 py-2 rounded-xl border ${isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+                <View>
+                  <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'} uppercase tracking-wider`}>
+                    {t('modal.totalCollected') || 'Total Collected'}
+                  </Text>
+                  <Text style={tw`text-base font-black ${totalAmount > 0 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
+                    ₹{totalAmount.toLocaleString('en-IN')}
+                  </Text>
+                </View>
+                <View style={tw`px-2.5 py-1 rounded-lg border ${derivedMode === 'SPLIT'
+                  ? (isDark ? 'bg-amber-950/60 border-amber-700/60' : 'bg-amber-50 border-amber-300')
+                  : derivedMode === 'UPI'
+                    ? (isDark ? 'bg-violet-950/60 border-violet-700/60' : 'bg-violet-50 border-violet-300')
+                    : (isDark ? 'bg-emerald-950/60 border-emerald-700/60' : 'bg-emerald-50 border-emerald-300')
+                  }`}>
+                  <Text style={tw`text-[10px] font-black ${derivedMode === 'SPLIT'
+                    ? (isDark ? 'text-amber-300' : 'text-amber-700')
+                    : derivedMode === 'UPI'
+                      ? (isDark ? 'text-violet-300' : 'text-violet-700')
+                      : (isDark ? 'text-emerald-300' : 'text-emerald-700')
+                    }`}>
+                    {derivedMode === 'SPLIT' ? (t('modal.split') || 'SPLIT') : derivedMode}
+                  </Text>
                 </View>
               </View>
 

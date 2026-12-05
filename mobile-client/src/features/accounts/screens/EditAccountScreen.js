@@ -6,10 +6,12 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { fetchLinesRequest, formatApiErrorMessage, invalidateApiCache, searchAccountRequest, updateLoanAccountRequest } from '../../../services/api/apiClient';
 import { formatDateFull } from '../../../shared/utils/dateUtils';
 import useAppStore from '../../../store/useAppStore';
+import useTranslation from '../../../locales';
 
 export default function EditAccountScreen() {
   const navigation = useNavigation();
   const route = useRoute();
+  const { t } = useTranslation();
   const isDirectFromList = Boolean(route.params?.lineNumber && route.params?.accountNo);
   const lines = useAppStore((state) => state.lines) || [];
   const setLines = useAppStore((state) => state.setLines);
@@ -293,10 +295,10 @@ export default function EditAccountScreen() {
           <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-3`}>
             <View style={tw`flex-row items-center mb-3`}>
               <Search size={16} color="#0369a1" />
-              <Text style={tw`text-xs font-bold uppercase text-slate-600 ml-1.5`}>Find Account</Text>
+              <Text style={tw`text-xs font-bold uppercase text-slate-600 ml-1.5`}>{t('editAccount.findAccount')}</Text>
             </View>
 
-            <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>Line Number</Text>
+            <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('editAccount.lineNumber')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={tw`mb-3`}>
               <View style={tw`flex-row gap-2`}>
                 {lines.map((line) => {
@@ -314,7 +316,7 @@ export default function EditAccountScreen() {
                       style={tw`px-3.5 py-2 rounded-xl border ${selected ? 'bg-sky-600 border-sky-600' : 'bg-slate-50 border-slate-200'}`}
                     >
                       <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
-                        Line {ln}{line.lineName ? ` - ${line.lineName}` : ''}
+                        {t('openAccount.linePrefix')} {ln}{line.lineName ? ` - ${line.lineName}` : ''}
                       </Text>
                     </Pressable>
                   );
@@ -322,7 +324,7 @@ export default function EditAccountScreen() {
               </View>
             </ScrollView>
 
-            <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Account Number</Text>
+            <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.accountNumber')}</Text>
             <View style={tw`flex-row items-center gap-2`}>
               <TextInput
                 value={searchAccountNo}
@@ -342,7 +344,7 @@ export default function EditAccountScreen() {
                 style={tw`flex-row items-center gap-1.5 bg-sky-600 rounded-xl px-4 py-2.5 ${searching ? 'opacity-60' : ''}`}
               >
                 {searching ? <ActivityIndicator size="small" color="#ffffff" /> : <Search size={15} color="#ffffff" />}
-                <Text style={tw`text-xs font-bold text-white`}>Search</Text>
+                <Text style={tw`text-xs font-bold text-white`}>{t('editAccount.search')}</Text>
               </Pressable>
             </View>
             {searchError ? <Text style={tw`text-[11px] text-rose-600 font-semibold mt-1.5`}>{searchError}</Text> : null}
@@ -350,7 +352,7 @@ export default function EditAccountScreen() {
         ) : searching && !accountDetails ? (
           <View style={tw`bg-white rounded-2xl border border-slate-200 p-6 mb-3 items-center justify-center`}>
             <ActivityIndicator size="small" color="#0369a1" />
-            <Text style={tw`text-xs text-slate-500 mt-2`}>Loading account details...</Text>
+            <Text style={tw`text-xs text-slate-500 mt-2`}>{t('editAccount.loadingDetails')}</Text>
           </View>
         ) : searchError && !accountDetails ? (
           <View style={tw`bg-rose-50 rounded-2xl border border-rose-200 p-4 mb-3`}>
@@ -367,7 +369,7 @@ export default function EditAccountScreen() {
                   <View style={tw`w-7 h-7 rounded-lg bg-sky-50 items-center justify-center mr-2`}>
                     <User size={15} color="#0369a1" />
                   </View>
-                  <Text style={tw`text-xs font-bold uppercase tracking-wider text-slate-700`}>Account Summary</Text>
+                  <Text style={tw`text-xs font-bold uppercase tracking-wider text-slate-700`}>{t('editAccount.accountSummary')}</Text>
                 </View>
                 <View style={tw`px-2.5 py-1 rounded-full ${accountDetails.status === 'ACTIVE' ? 'bg-emerald-50 border border-emerald-200' : 'bg-rose-50 border border-rose-200'}`}>
                   <Text style={tw`text-[10px] font-extrabold tracking-wide ${accountDetails.status === 'ACTIVE' ? 'text-emerald-700' : 'text-rose-700'}`}>
@@ -378,14 +380,14 @@ export default function EditAccountScreen() {
 
               <View style={tw`flex-row gap-2.5 mb-2.5`}>
                 <View style={tw`flex-1 bg-slate-50 rounded-xl p-3 border border-slate-200/80`}>
-                  <Text style={tw`text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5`}>Customer Name</Text>
+                  <Text style={tw`text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5`}>{t('editAccount.customerName')}</Text>
                   <Text style={tw`text-base font-extrabold text-slate-900`} numberOfLines={2}>
                     {accountDetails.customerName || accountDetails.name || '-'}
                   </Text>
                 </View>
                 <View style={tw`w-24 bg-slate-50 rounded-xl p-3 border border-slate-200/80 justify-center`}>
-                  <Text style={tw`text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5`}>Line No</Text>
-                  <Text style={tw`text-sm font-extrabold text-slate-800`}>Line {accountDetails.lineNumber || searchLineNo}</Text>
+                  <Text style={tw`text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5`}>{t('editAccount.lineNo')}</Text>
+                  <Text style={tw`text-sm font-extrabold text-slate-800`}>{t('openAccount.linePrefix')} {accountDetails.lineNumber || searchLineNo}</Text>
                 </View>
               </View>
 
@@ -395,14 +397,14 @@ export default function EditAccountScreen() {
                   style={tw`flex-1 flex-row items-center justify-between bg-sky-50/70 rounded-xl p-2.5 border border-sky-200`}
                 >
                   <View>
-                    <Text style={tw`text-[10px] font-semibold uppercase text-sky-600 mb-0.5`}>Customer Code</Text>
+                    <Text style={tw`text-[10px] font-semibold uppercase text-sky-600 mb-0.5`}>{t('lines.customerIdLabel')}</Text>
                     <Text style={tw`text-xs font-extrabold text-sky-800`}>{accountDetails.customerCode || '-'}</Text>
                   </View>
                   <ChevronRight size={15} color="#0284c7" />
                 </Pressable>
 
                 <View style={tw`flex-1 bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 justify-center`}>
-                  <Text style={tw`text-[10px] font-semibold uppercase text-slate-500 mb-0.5`}>Credit Limit</Text>
+                  <Text style={tw`text-[10px] font-semibold uppercase text-slate-500 mb-0.5`}>{t('openAccount.creditLimit')}</Text>
                   <Text style={tw`text-xs font-extrabold text-emerald-700`}>₹{accountDetails.creditLimit ?? '-'}</Text>
                 </View>
               </View>
@@ -411,7 +413,7 @@ export default function EditAccountScreen() {
                 <View style={tw`flex-row items-center gap-2 bg-rose-50 border border-rose-200 rounded-xl p-2.5 mt-3`}>
                   <AlertTriangle size={14} color="#be123c" />
                   <Text style={tw`text-[11px] font-semibold text-rose-700 flex-1`}>
-                    Only ACTIVE accounts can be edited.
+                    {t('editAccount.onlyActiveEditable')}
                   </Text>
                 </View>
               ) : null}
@@ -423,12 +425,12 @@ export default function EditAccountScreen() {
                 <View style={tw`w-7 h-7 rounded-lg bg-sky-50 items-center justify-center mr-2`}>
                   <Edit3 size={15} color="#0369a1" />
                 </View>
-                <Text style={tw`text-xs font-bold uppercase tracking-wider text-slate-700`}>Edit Account Details</Text>
+                <Text style={tw`text-xs font-bold uppercase tracking-wider text-slate-700`}>{t('editAccount.editAccountDetails')}</Text>
               </View>
 
               <View style={tw`flex-row gap-3 mb-3`}>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Open Date</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('lines.dateLabel')}</Text>
                   <View style={tw`flex-row items-center bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5`}>
                     <Calendar size={13} color="#64748b" />
                     <Text style={tw`text-sm text-slate-500 ml-1.5`} numberOfLines={1}>
@@ -437,7 +439,7 @@ export default function EditAccountScreen() {
                   </View>
                 </View>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Account No *</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.accountNumber')} *</Text>
                   <TextInput
                     value={accountNo}
                     editable={false}
@@ -448,7 +450,7 @@ export default function EditAccountScreen() {
                 </View>
               </View>
               <View style={tw`mb-3`}>
-                <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Loan Amount *</Text>
+                <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.loanAmount')} *</Text>
                 <TextInput
                   value={loanAmount}
                   onChangeText={(val) => {
@@ -463,7 +465,7 @@ export default function EditAccountScreen() {
 
               <View style={tw`flex-row gap-3 mb-3`}>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Interest Amount *</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.interestAmount')} *</Text>
                   <TextInput
                     value={interestAmount}
                     onChangeText={(val) => {
@@ -476,7 +478,7 @@ export default function EditAccountScreen() {
                   {fieldErrors.interestAmount ? <Text style={tw`text-[11px] text-rose-600 mt-1`}>{fieldErrors.interestAmount}</Text> : null}
                 </View>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>No. of Dues *</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.noOfDues')} *</Text>
                   <TextInput
                     value={noOfDue}
                     onChangeText={(val) => {
@@ -492,7 +494,7 @@ export default function EditAccountScreen() {
 
               <View style={tw`flex-row gap-3 mb-3`}>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Due Amount *</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.dueAmount')} *</Text>
                   <TextInput
                     value={dueAmount}
                     onChangeText={(val) => {
@@ -505,7 +507,7 @@ export default function EditAccountScreen() {
                   {fieldErrors.dueAmount ? <Text style={tw`text-[11px] text-rose-600 mt-1`}>{fieldErrors.dueAmount}</Text> : null}
                 </View>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Processing Fee</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.processingFee')}</Text>
                   <TextInput
                     value={processingAmount}
                     onChangeText={(val) => {
@@ -521,7 +523,7 @@ export default function EditAccountScreen() {
 
               <View style={tw`flex-row gap-3 mb-4`}>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Overdue Days</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.overdueDays')}</Text>
                   <TextInput
                     value={overDueDays}
                     onChangeText={(val) => {
@@ -534,11 +536,11 @@ export default function EditAccountScreen() {
                   {fieldErrors.overDueDays ? <Text style={tw`text-[11px] text-rose-600 mt-1`}>{fieldErrors.overDueDays}</Text> : null}
                 </View>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>Prev. Customer A/C</Text>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.prevAccountNo')}</Text>
                   <TextInput
                     value={previousCustomerAcNo}
                     onChangeText={setPreviousCustomerAcNo}
-                    placeholder="Optional"
+                    placeholder={t('openAccount.optional')}
                     placeholderTextColor="#94a3b8"
                     style={tw`bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800`}
                   />
@@ -546,7 +548,7 @@ export default function EditAccountScreen() {
               </View>
 
               <View style={tw`mb-4`}>
-                <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>Loan Frequency</Text>
+                <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.loanFrequency')}</Text>
                 <View style={tw`flex-row gap-2`}>
                   {['Daily', 'Weekly', 'Monthly'].map((freq) => {
                     const selected = loanType === freq;
@@ -556,7 +558,7 @@ export default function EditAccountScreen() {
                         onPress={() => setLoanType(freq)}
                         style={tw`flex-1 py-2.5 rounded-xl border items-center ${selected ? 'bg-sky-600 border-sky-600' : 'bg-slate-50 border-slate-200'}`}
                       >
-                        <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{freq}</Text>
+                        <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{t(`openAccount.${freq.toLowerCase()}`)}</Text>
                       </Pressable>
                     );
                   })}
@@ -565,26 +567,24 @@ export default function EditAccountScreen() {
 
               {loanType === 'Weekly' ? (
                 <View style={tw`mb-4`}>
-                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>Collection Day *</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View style={tw`flex-row gap-2`}>
-                      {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day) => {
-                        const selected = weeklyDay === day;
-                        return (
-                          <Pressable
-                            key={day}
-                            onPress={() => {
-                              setWeeklyDay(day);
-                              clearFieldError('weeklyDay');
-                            }}
-                            style={tw`px-3.5 py-2 rounded-xl border ${selected ? 'bg-sky-600 border-sky-600' : 'bg-slate-50 border-slate-200'}`}
-                          >
-                            <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{day}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
+                  <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.weeklyCollectionDay')} *</Text>
+                  <View style={tw`flex-row flex-wrap gap-1.5`}>
+                    {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day) => {
+                      const selected = weeklyDay === day;
+                      return (
+                        <Pressable
+                          key={day}
+                          onPress={() => {
+                            setWeeklyDay(day);
+                            clearFieldError('weeklyDay');
+                          }}
+                          style={tw`px-3 py-2 rounded-xl border ${selected ? 'bg-sky-600 border-sky-600' : 'bg-slate-50 border-slate-200'}`}
+                        >
+                          <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{t(`filterModal.${day.toLowerCase()}`)}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                   {fieldErrors.weeklyDay ? <Text style={tw`text-[11px] text-rose-600 mt-1`}>{fieldErrors.weeklyDay}</Text> : null}
                 </View>
               ) : null}
@@ -595,7 +595,7 @@ export default function EditAccountScreen() {
                 style={tw`flex-row items-center justify-center gap-2 bg-sky-600 rounded-xl py-3.5 ${(submitting || accountDetails.status !== 'ACTIVE') ? 'opacity-50' : ''}`}
               >
                 {submitting ? <ActivityIndicator size="small" color="#ffffff" /> : <Save size={16} color="#ffffff" />}
-                <Text style={tw`text-sm font-bold text-white`}>Save Changes</Text>
+                <Text style={tw`text-sm font-bold text-white`}>{t('editAccount.saveChanges')}</Text>
               </Pressable>
             </View>
           </>

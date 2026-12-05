@@ -4,7 +4,7 @@ import { Search, XCircle, MapPin, Banknote, Map as MapIcon } from 'lucide-react-
 import tw from 'twrnc';
 import useTranslation from '../../../locales';
 
-export default function LineHeaderFilters({
+function LineHeaderFilters({
   searchQuery,
   setSearchQuery,
   gpsNearbyList,
@@ -102,3 +102,5 @@ export default function LineHeaderFilters({
     </View>
   );
 }
+
+export default React.memo(LineHeaderFilters);

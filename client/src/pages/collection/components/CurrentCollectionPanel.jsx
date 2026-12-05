@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Banknote, Clock, Wallet, CreditCard, RotateCw, ArrowUpDown, Check, X } from 'lucide-react';
-import dayjs from 'dayjs';
+import { Banknote, Clock, CreditCard, Wallet, RotateCw, ArrowUpDown } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import CollectionListRows from './CollectionListRows';
 
 export default function CurrentCollectionPanel({
   isFetching,
@@ -26,14 +26,20 @@ export default function CurrentCollectionPanel({
   const mergedList = [...curColList.map(item => ({ ...item, isSynced: true, queueStatus: 'success' }))];
 
   queue.forEach(qItem => {
-    const exists = curColList.some(col => col.accountNo === qItem.accountNo);
+    const exists = curColList.some(col =>
+      qItem.loanAccountId ? String(col.loanAccountId) === String(qItem.loanAccountId) : col.accountNo === qItem.accountNo
+    );
     if (!exists) {
       mergedList.push({
         id: qItem.id,
+        loanAccountId: qItem.loanAccountId,
         accountNo: qItem.accountNo,
         customerName: qItem.customerName,
         collectedAmount: qItem.collectedAmount,
+        cashAmount: qItem.cashAmount || 0,
+        upiAmount: qItem.upiAmount || 0,
         paymentMode: qItem.paymentMode,
+        status: qItem.accountStatus || 'ACTIVE',
         createdAt: qItem.createdAt,
         isSynced: false,
         queueStatus: qItem.status,
@@ -68,7 +74,9 @@ export default function CurrentCollectionPanel({
     );
   };
 
-  const sortedColList = [...mergedList].sort((a, b) => {
+  const paidOnlyList = mergedList.filter(c => Number(c.collectedAmount || 0) > 0);
+
+  const sortedColList = [...paidOnlyList].sort((a, b) => {
     if (sortKey === 'accountNo') {
       const valA = String(a.accountNo || '');
       const valB = String(b.accountNo || '');
@@ -92,13 +100,24 @@ export default function CurrentCollectionPanel({
   const accountsPaidCount = mergedList.filter(c => c.collectedAmount > 0).length;
   const totalCollectedSum = mergedList.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
 
-  const cashCollectedSum = mergedList
-    .filter(c => c.collectedAmount > 0 && c.paymentMode !== 'UPI')
-    .reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
-
-  const upiCollectedSum = mergedList
-    .filter(c => c.collectedAmount > 0 && c.paymentMode === 'UPI')
-    .reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
+  const { cashCollectedSum, upiCollectedSum } = mergedList.reduce(
+    (acc, col) => {
+      const amt = Number(col.collectedAmount || 0);
+      if (amt <= 0) return acc;
+      const cash = Number(col.cashAmount || 0);
+      const upi = Number(col.upiAmount || 0);
+      if (cash > 0 || upi > 0) {
+        acc.cashCollectedSum += cash;
+        acc.upiCollectedSum += upi;
+      } else if ((col.paymentMode || 'CASH').toUpperCase() === 'UPI') {
+        acc.upiCollectedSum += amt;
+      } else {
+        acc.cashCollectedSum += amt;
+      }
+      return acc;
+    },
+    { cashCollectedSum: 0, upiCollectedSum: 0 }
+  );
 
   const failedCount = queue.filter(item => item.status === 'failed').length;
 
@@ -167,79 +186,26 @@ export default function CurrentCollectionPanel({
               <button
                 type="button"
                 onClick={() => handleSort('time')}
-                className="flex items-center justify-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider w-20 flex-none"
+                className="flex items-center justify-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider w-14 sm:w-20 shrink-0"
               >
                 {t('time') || 'TIME'} {getSortIcon('time')}
               </button>
+              <span className="w-14 sm:w-16 text-center font-bold uppercase tracking-wider shrink-0">
+                {t('mode') || 'MODE'}
+              </span>
               <button
                 type="button"
                 onClick={() => handleSort('collectedAmount')}
-                className="flex items-center justify-end gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider w-28 flex-none"
+                className="flex items-center justify-end gap-1 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer font-bold uppercase tracking-wider w-16 sm:w-24 shrink-0"
               >
-                {t('total-collected-label') || 'COLLECTED'} {getSortIcon('collectedAmount')}
+                AMOUNT {getSortIcon('collectedAmount')}
               </button>
             </div>
-            <div className="overflow-y-auto max-h-[350px] divide-y divide-slate-100 dark:divide-slate-800/50 flex-1">
-              {sortedColList.map((col) => {
-                const isPaid = col.collectedAmount > 0;
-                const isUPI = col.paymentMode === 'UPI';
-                return (
-                  <div key={col.id} className="px-3 py-2 flex items-center justify-between hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-all">
-                    <div className="min-w-0 flex-1 pr-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{col.accountNo}</p>
-                        {isPaid && (
-                          <span className={`inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded-md uppercase tracking-wider ${isUPI
-                              ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40'
-                              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40'
-                            }`}>
-                            {isUPI ? <CreditCard size={11} /> : <Wallet size={11} />}
-                            {isUPI ? t('upi') : t('cash') || col.paymentMode || 'CASH'}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs font-medium text-slate-600 dark:text-slate-400 truncate max-w-[120px]">
-                        {col.customerName}
-                      </p>
-                    </div>
-                    <div className="w-20 text-center flex-none">
-                      {isPaid && col.createdAt ? (
-                        <span className="inline-flex items-center text-xs font-semibold text-slate-600 dark:text-slate-400 bg-slate-100/70 dark:bg-slate-800/60 px-1 py-0.5 rounded">
-                          {dayjs(col.createdAt).format('hh:mm A')}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-400 dark:text-slate-600">-</span>
-                      )}
-                    </div>
-                    <div className="w-28 text-right flex-none flex items-center justify-end gap-1.5">
-                      {col.queueStatus === 'pending' && (
-                        <div className="w-3.5 h-3.5 border-2 border-slate-200 border-t-yellow-500 rounded-full animate-spin" title={t('syncing') || "Uploading..."} />
-                      )}
-                      {col.queueStatus === 'failed' && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onReuploadSingle(col.rawItem)}
-                            className="p-0.5 hover:bg-red-50 text-red-500 rounded transition-colors cursor-pointer"
-                            title={col.error || "Retry Upload"}
-                          >
-                            <RotateCw size={11} className="hover:rotate-45 transition-transform" />
-                          </button>
-                          <X size={12} className="text-red-500 font-extrabold" title={col.error} />
-                        </div>
-                      )}
-                      {col.queueStatus === 'success' && (
-                        <Check size={12} className="text-emerald-500 font-extrabold" title={t('synced') || "Synced Successfully"} />
-                      )}
-                      <span className={`text-xs font-extrabold ${isPaid ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
-                        }`}>
-                        ₹{fmt(col.collectedAmount)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <CollectionListRows
+              sortedColList={sortedColList}
+              fmt={fmt}
+              onReuploadSingle={onReuploadSingle}
+            />
           </div>
         )}
       </div>

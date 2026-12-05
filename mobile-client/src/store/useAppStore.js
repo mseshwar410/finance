@@ -28,7 +28,9 @@ const useAppStore = create(
       sessionExpiresAt: null,
       user: null,
       clientId: null,
-      apiUrl: process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.35:5050',
+      apiUrl: process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.36:5050',
+      _hasHydrated: false,
+      setHasHydrated: (hasHydrated) => set({ _hasHydrated: hasHydrated }),
       biometricsEnabled: false,
       savedCredentials: null,
 
@@ -123,7 +125,7 @@ const useAppStore = create(
           };
         }),
 
-      addCollection: (lineId, amountNum, mode, customer, collectionDate = null, apiResult = null) =>
+      addCollection: (lineId, amountNum, mode, customer, collectionDate = null, apiResult = null, splitAmounts = null) =>
         set((state) => {
           const targetKey = Object.keys(state.lineCustomers).find((k) => String(k) === String(lineId)) || lineId;
           const list = state.lineCustomers[targetKey] || state.lineCustomers[lineId] || [];
@@ -170,6 +172,35 @@ const useAppStore = create(
 
             const prevMode = existingEntry?.paymentMode || c.paymentMode || customer?.paymentMode || 'CASH';
 
+            // Derive previous Cash & UPI breakdown accurately (including legacy non-split records)
+            const rawPrevCash = Number(
+              existingEntry?.cashAmount !== undefined
+                ? existingEntry.cashAmount
+                : (c.cashAmount !== undefined ? c.cashAmount : (customer?.cashAmount || 0))
+            ) || 0;
+            const rawPrevUpi = Number(
+              existingEntry?.upiAmount !== undefined
+                ? existingEntry.upiAmount
+                : (c.upiAmount !== undefined ? c.upiAmount : (customer?.upiAmount || 0))
+            ) || 0;
+            const hasPrevSplit = rawPrevCash > 0 || rawPrevUpi > 0;
+            const prevCash = hasPrevSplit ? rawPrevCash : ((prevAmount > 0 && prevMode === 'CASH') ? prevAmount : 0);
+            const prevUpi = hasPrevSplit ? rawPrevUpi : ((prevAmount > 0 && prevMode === 'UPI') ? prevAmount : 0);
+
+            // Derive new Cash, UPI & PaymentMode from splitAmounts or server response
+            const serverCol = apiResult?.collection || apiResult?.data?.collection;
+            const newCash = splitAmounts?.cashAmount !== undefined
+              ? (Number(splitAmounts.cashAmount) || 0)
+              : (serverCol?.cashAmount !== undefined && (Number(serverCol.cashAmount) > 0 || Number(serverCol.upiAmount) > 0)
+                ? (Number(serverCol.cashAmount) || 0)
+                : ((amountNum > 0 && mode === 'CASH') ? amountNum : 0));
+            const newUpi = splitAmounts?.upiAmount !== undefined
+              ? (Number(splitAmounts.upiAmount) || 0)
+              : (serverCol?.upiAmount !== undefined && (Number(serverCol.cashAmount) > 0 || Number(serverCol.upiAmount) > 0)
+                ? (Number(serverCol.upiAmount) || 0)
+                : ((amountNum > 0 && mode === 'UPI') ? amountNum : 0));
+            const effectiveMode = serverCol?.paymentMode || (newCash > 0 && newUpi > 0 ? 'SPLIT' : (newUpi > 0 ? 'UPI' : (mode || 'CASH')));
+
             // 2. Authoritative server amounts if apiResult provided
             const serverPaid = apiResult?.paidAmount ?? apiResult?.data?.paidAmount;
             const serverBalance = apiResult?.collection?.balanceAmount ?? apiResult?.data?.collection?.balanceAmount;
@@ -201,8 +232,10 @@ const useAppStore = create(
                   ...col,
                   collectionAmount: c.dueAmount,
                   collectedAmount: amountNum,
+                  cashAmount: newCash,
+                  upiAmount: newUpi,
                   balanceAmount: newBalanceAmount,
-                  paymentMode: mode,
+                  paymentMode: effectiveMode,
                   collectionDate: targetDate,
                 };
               }
@@ -215,17 +248,14 @@ const useAppStore = create(
                 collectionDate: targetDate,
                 collectionAmount: c.dueAmount,
                 collectedAmount: amountNum,
+                cashAmount: newCash,
+                upiAmount: newUpi,
                 balanceAmount: newBalanceAmount,
-                paymentMode: mode,
+                paymentMode: effectiveMode,
               });
             }
 
             // 5. Calculate deltas for dashboard and line summary
-            const prevCash = (prevAmount > 0 && prevMode === 'CASH') ? prevAmount : 0;
-            const prevUpi = (prevAmount > 0 && prevMode === 'UPI') ? prevAmount : 0;
-            const newCash = (amountNum > 0 && mode === 'CASH') ? amountNum : 0;
-            const newUpi = (amountNum > 0 && mode === 'UPI') ? amountNum : 0;
-
             todayDelta = amountNum - prevAmount;
             cashDelta = newCash - prevCash;
             upiDelta = newUpi - prevUpi;
@@ -235,7 +265,9 @@ const useAppStore = create(
               ...c,
               status: newStatus,
               collectedAmount: amountNum,
-              paymentMode: mode,
+              cashAmount: newCash,
+              upiAmount: newUpi,
+              paymentMode: effectiveMode,
               paidAmount: newPaidAmount,
               balanceAmount: newBalanceAmount,
               paidDuesCount: newPaidDuesCount,
@@ -311,12 +343,14 @@ const useAppStore = create(
         // Enforce strict 24-hour re-authentication policy
         if (state?.sessionExpiresAt && Date.now() > state.sessionExpiresAt) {
           state.logout();
+          state.setHasHydrated(true);
           return;
         }
-        const activeUrl = process.env.EXPO_PUBLIC_API_URL || state?.apiUrl || 'http://192.168.1.35:5050';
+        const activeUrl = process.env.EXPO_PUBLIC_API_URL || state?.apiUrl || 'http://192.168.1.36:5050';
         if (activeUrl) {
           configureApiClient(activeUrl, state?.token || null);
         }
+        state?.setHasHydrated?.(true);
       },
     }
   ));

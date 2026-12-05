@@ -38,25 +38,79 @@ const AddressStack = createStackNavigator();
 // ─── Shared custom header ─────────────────────────────────────────────────────
 function AppHeader({ title, showBack, navigation, isDark, isHome, isLineDetails, isAddress, isFilterActive }) {
   const insets = useSafeAreaInsets();
+  const user = useAppStore((state) => state.user);
+  const { t } = useTranslation();
   const todayLabel = formatDateFull(getLocalDateString());
 
   if (isHome) {
+    const orgTitle =
+      user?.organizationName ||
+      user?.organization?.name ||
+      user?.clientName ||
+      user?.client?.name ||
+      user?.companyName ||
+      user?.businessName ||
+      null;
+    const displayName = user?.name || orgTitle || t('dashboard.defaultAgent');
+    const subtitleText = orgTitle && user?.name && orgTitle !== user?.name ? orgTitle : null;
+    const initials = displayName
+      .split(' ')
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || 'U';
+
     return (
       <View
         style={[
-          tw`bg-white border-b border-slate-200 px-4 pb-3 flex-row items-center justify-between`,
+          tw`${isDark ? 'bg-slate-800 border-b border-slate-700' : 'bg-white border-b border-slate-200'} px-4 pb-3`,
           { paddingTop: insets.top + 8 },
         ]}
       >
-        <View style={tw`w-20`} />
-        <Text style={tw`text-[20px] font-extrabold tracking-tight text-slate-700`}>
-          varavu
-        </Text>
-        <View style={tw`flex-row items-center justify-end w-24`}>
-          <Calendar color="#475569" size={14} />
-          <Text style={tw`text-[12px] font-semibold text-slate-600 ml-1`} numberOfLines={1}>
-            {todayLabel}
-          </Text>
+        {/* Top Row: Stylized Brand Lockup & Date Pill */}
+        <View style={tw`flex-row items-center justify-between mb-2.5`}>
+          <View style={tw`flex-row items-center`}>
+            <View style={tw`w-8 h-8 rounded-xl bg-indigo-600 justify-center items-center mr-2 shadow-sm`}>
+              <Text style={tw`text-[16px] font-black text-white leading-5`}>V</Text>
+            </View>
+            <View style={tw`flex-row items-baseline`}>
+              <Text style={tw`text-[22px] font-black tracking-tight ${isDark ? 'text-slate-50' : 'text-slate-900'}`}>
+                vara
+              </Text>
+              <Text style={tw`text-[22px] font-black tracking-tight ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>
+                vu
+              </Text>
+              <View style={tw`w-2 h-2 rounded-full bg-emerald-500 ml-1 mb-0.5`} />
+            </View>
+          </View>
+
+          <View style={tw`flex-row items-center px-2.5 py-1.5 rounded-xl ${isDark ? 'bg-slate-700/70 border border-slate-600' : 'bg-slate-100 border border-slate-200'}`}>
+            <Calendar color={isDark ? '#cbd5e1' : '#475569'} size={13} />
+            <Text style={tw`text-[11px] font-bold ${isDark ? 'text-slate-200' : 'text-slate-600'} ml-1.5`} numberOfLines={1}>
+              {todayLabel}
+            </Text>
+          </View>
+        </View>
+
+        {/* Bottom Row: Personalized Greeting */}
+        <View style={tw`flex-row items-center px-3 py-2 rounded-xl ${isDark ? 'bg-slate-900/60 border border-slate-700/80' : 'bg-indigo-50/70 border border-indigo-100'}`}>
+          <View style={tw`w-8 h-8 rounded-full bg-indigo-600 justify-center items-center mr-2.5`}>
+            <Text style={tw`text-[11px] font-extrabold text-white`}>{initials}</Text>
+          </View>
+          <View style={tw`flex-1`}>
+            <Text style={tw`text-[12px] font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`} numberOfLines={1}>
+              {t('dashboard.welcomeBack')}{' '}
+              <Text style={tw`text-[13px] font-extrabold ${isDark ? 'text-slate-50' : 'text-slate-900'}`}>
+                {displayName}
+              </Text>
+            </Text>
+            {subtitleText ? (
+              <Text style={tw`text-[11px] font-bold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} mt-0.5`} numberOfLines={1}>
+                {subtitleText}
+              </Text>
+            ) : null}
+          </View>
         </View>
       </View>
     );
@@ -128,7 +182,7 @@ function HomeStackNavigator() {
             route.name === 'AccountManagement'
               ? t('headers.accountManagement')
               : route.name === 'OpenAccount'
-              ? t('headers.openAccount')
+              ? (route.params?.accountType === 'RENEWAL' ? t('headers.renewalAccount') : t('headers.openAccount'))
               : route.name === 'EditAccount'
               ? t('headers.editAccount')
               : route.name === 'EditAddress'
@@ -182,13 +236,14 @@ function LinesStackNavigator() {
           const showBack = route.name !== 'LinesList';
           const paramDate = route.params?.date || todayStr;
           const dateTag = formatDateFull(paramDate);
-          const lineTitle = route.params?.name || (route.params?.lineNumber ? `Line #${route.params.lineNumber}` : 'Due Sheet');
+          const lineTitle = route.params?.name || (route.params?.lineNumber ? `${t('openAccount.linePrefix')} #${route.params.lineNumber}` : 'Due Sheet');
           const title =
             route.name === 'LinesList' ? t('headers.collectionLines')
               : route.name === 'LineDetails' ? `${lineTitle} (${dateTag})`
                 : route.name === 'EditAccount' ? t('headers.editAccount')
-                  : route.name === 'EditAddress' ? 'Edit Address'
-                    : 'Borrower Profile';
+                  : route.name === 'OpenAccount' ? (route.params?.accountType === 'RENEWAL' ? t('headers.renewalAccount') : t('headers.openAccount'))
+                    : route.name === 'EditAddress' ? 'Edit Address'
+                      : 'Borrower Profile';
           return (
             <AppHeader
               title={title}
@@ -204,6 +259,7 @@ function LinesStackNavigator() {
     >
       <LinesStack.Screen name="LinesList" component={LinesScreen} />
       <LinesStack.Screen name="LineDetails" component={LineDetailsScreen} />
+      <LinesStack.Screen name="OpenAccount" component={OpenAccountScreen} />
       <LinesStack.Screen name="EditAccount" component={EditAccountScreen} />
       <LinesStack.Screen name="EditAddress" component={AddAddressScreen} />
     </LinesStack.Navigator>
@@ -278,11 +334,12 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
+      backBehavior="history"
       screenOptions={({ route, navigation }) => ({
         header: () => (
           <AppHeader
             title={tabTitles[route.name] || route.name}
-            showBack={false}
+            showBack={route.name === 'Profile' && navigation.canGoBack()}
             navigation={navigation}
             isDark={isDark}
             isHome={route.name === 'Home'}
@@ -290,6 +347,9 @@ function MainTabs() {
             isFilterActive={route.name === 'Address' ? Boolean(route.params?.isAddressFilterActive) : false}
           />
         ),
+        freezeOnBlur: true,
+        lazy: true,
+        detachInactiveScreens: true,
         tabBarStyle,
         tabBarActiveTintColor: activeColor,
         tabBarInactiveTintColor: inactiveColor,
@@ -315,6 +375,11 @@ function MainTabs() {
 // ─── Root navigator ───────────────────────────────────────────────────────────
 export default function AppNavigator() {
   const token = useAppStore((state) => state.token);
+  const hasHydrated = useAppStore((state) => state._hasHydrated);
+
+  if (!hasHydrated) {
+    return <View style={tw`flex-1 bg-slate-50`} />;
+  }
 
   return (
     <NavigationContainer>

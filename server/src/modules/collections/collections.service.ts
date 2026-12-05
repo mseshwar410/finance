@@ -52,8 +52,34 @@ export class CollectionsService {
         return parsedDate;
     }
 
+    private resolveSplitAmounts(data: SaveCollectionDto): {
+        cashAmount: number;
+        upiAmount: number;
+        collectedAmount: number;
+        paymentMode: 'CASH' | 'UPI' | 'SPLIT';
+    } {
+        const hasExplicitSplit = data.cashAmount !== undefined || data.upiAmount !== undefined;
+        const cashAmount = hasExplicitSplit
+            ? Number(data.cashAmount || 0)
+            : (data.paymentMode === 'UPI' ? 0 : Number(data.collectedAmount || 0));
+        const upiAmount = hasExplicitSplit
+            ? Number(data.upiAmount || 0)
+            : (data.paymentMode === 'UPI' ? Number(data.collectedAmount || 0) : 0);
+        const collectedAmount = hasExplicitSplit
+            ? cashAmount + upiAmount
+            : Number(data.collectedAmount ?? cashAmount + upiAmount);
+        const paymentMode: 'CASH' | 'UPI' | 'SPLIT' =
+            cashAmount > 0 && upiAmount > 0
+                ? 'SPLIT'
+                : upiAmount > 0
+                    ? 'UPI'
+                    : (data.paymentMode === 'UPI' ? 'UPI' : 'CASH');
+        return { cashAmount, upiAmount, collectedAmount, paymentMode };
+    }
+
     async upsertCollection(clientId: number, data: SaveCollectionDto, superAdminId?: number) {
         const parsedDate = this.normalizeDate(data.collectionDate);
+        const resolved = this.resolveSplitAmounts(data);
 
         // Verify loan account exists and belongs to client
         const loanAccount = await this.prisma.loanAccount.findFirst({
@@ -90,8 +116,10 @@ export class CollectionsService {
                         where: { id: existing.id },
                         data: {
                             collectionAmount: data.collectionAmount,
-                            collectedAmount: data.collectedAmount,
-                            paymentMode: data.paymentMode || 'CASH',
+                            collectedAmount: resolved.collectedAmount,
+                            cashAmount: resolved.cashAmount,
+                            upiAmount: resolved.upiAmount,
+                            paymentMode: resolved.paymentMode,
                             updatedBy: superAdminId ?? null
                         }
                     });
@@ -102,8 +130,10 @@ export class CollectionsService {
                             loanAccountId: data.loanAccountId,
                             collectionDate: parsedDate,
                             collectionAmount: data.collectionAmount,
-                            collectedAmount: data.collectedAmount,
-                            paymentMode: data.paymentMode || 'CASH',
+                            collectedAmount: resolved.collectedAmount,
+                            cashAmount: resolved.cashAmount,
+                            upiAmount: resolved.upiAmount,
+                            paymentMode: resolved.paymentMode,
                             createdBy: superAdminId ?? null,
                             updatedBy: superAdminId ?? null
                         }
@@ -197,7 +227,7 @@ export class CollectionsService {
             deletedAt: null
         };
 
-        if (lineNumber !== undefined && lineNumber !== null) {
+        if (lineNumber !== undefined && lineNumber !== null && !Number.isNaN(lineNumber)) {
             whereClause.loanAccount = {
                 lineNumber: lineNumber
             };
@@ -233,6 +263,8 @@ export class CollectionsService {
             createdAt: col.createdAt,
             collectionAmount: col.collectionAmount,
             collectedAmount: col.collectedAmount,
+            cashAmount: col.cashAmount ?? (col.paymentMode === 'CASH' ? col.collectedAmount : 0),
+            upiAmount: col.upiAmount ?? (col.paymentMode === 'UPI' ? col.collectedAmount : 0),
             amount: col.collectedAmount,
             balanceAmount: col.balanceAmount,
             paymentMode: col.paymentMode,
@@ -323,6 +355,7 @@ export class CollectionsService {
         // 3. Process each input collection in-memory
         for (const input of collections) {
             const parsedDate = this.normalizeDate(input.collectionDate);
+            const resolved = this.resolveSplitAmounts(input);
             const accountCols = collectionsByAccount.get(input.loanAccountId) || [];
 
             // Find if there's an existing collection for this date
@@ -334,8 +367,10 @@ export class CollectionsService {
                 // Update in-memory
                 const existing = accountCols[existingIndex];
                 existing.collectionAmount = input.collectionAmount;
-                existing.collectedAmount = input.collectedAmount;
-                existing.paymentMode = input.paymentMode || 'CASH';
+                existing.collectedAmount = resolved.collectedAmount;
+                existing.cashAmount = resolved.cashAmount;
+                existing.upiAmount = resolved.upiAmount;
+                existing.paymentMode = resolved.paymentMode;
                 existing.updatedBy = superAdminId ?? null;
             } else {
                 // Create a temporary object in-memory
@@ -344,8 +379,10 @@ export class CollectionsService {
                     loanAccountId: input.loanAccountId,
                     collectionDate: parsedDate,
                     collectionAmount: input.collectionAmount,
-                    collectedAmount: input.collectedAmount,
-                    paymentMode: input.paymentMode || 'CASH',
+                    collectedAmount: resolved.collectedAmount,
+                    cashAmount: resolved.cashAmount,
+                    upiAmount: resolved.upiAmount,
+                    paymentMode: resolved.paymentMode,
                     createdBy: superAdminId ?? null,
                     updatedBy: superAdminId ?? null,
                     balanceAmount: 0 // Will be calculated below
@@ -382,6 +419,8 @@ export class CollectionsService {
                                 data: {
                                     collectionAmount: c.collectionAmount,
                                     collectedAmount: c.collectedAmount,
+                                    cashAmount: c.cashAmount ?? 0,
+                                    upiAmount: c.upiAmount ?? 0,
                                     paymentMode: c.paymentMode,
                                     balanceAmount,
                                     updatedBy: superAdminId ?? null
@@ -403,6 +442,8 @@ export class CollectionsService {
                                     data: {
                                         collectionAmount: c.collectionAmount,
                                         collectedAmount: c.collectedAmount,
+                                        cashAmount: c.cashAmount ?? 0,
+                                        upiAmount: c.upiAmount ?? 0,
                                         paymentMode: c.paymentMode,
                                         updatedBy: superAdminId ?? null
                                     }
@@ -421,6 +462,8 @@ export class CollectionsService {
                                 collectionDate: c.collectionDate,
                                 collectionAmount: c.collectionAmount,
                                 collectedAmount: c.collectedAmount,
+                                cashAmount: c.cashAmount ?? 0,
+                                upiAmount: c.upiAmount ?? 0,
                                 paymentMode: c.paymentMode,
                                 balanceAmount: c.balanceAmount,
                                 createdBy: c.createdBy,

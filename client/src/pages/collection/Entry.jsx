@@ -55,9 +55,14 @@ export default function CollectionEntry() {
   const [lineNo, setLineNo] = useState('');
   const [accountNoSuffix, setAccountNoSuffix] = useState('');
   const [collectionDate, setCollectionDate] = useState(dayjs());
-  const [collectionAmount, setCollectionAmount] = useState('');
+  const [cashAmount, setCashAmount] = useState('');
+  const [upiAmount, setUpiAmount] = useState('');
   const [collectedAmount, setCollectedAmount] = useState('0.00');
-  const [paymentMode, setPaymentMode] = useState('CASH');
+
+  const cashNum = Math.max(0, parseFloat(cashAmount) || 0);
+  const upiNum = Math.max(0, parseFloat(upiAmount) || 0);
+  const totalCollectionNum = Number((cashNum + upiNum).toFixed(2));
+  const paymentMode = cashNum > 0 && upiNum > 0 ? 'SPLIT' : (upiNum > 0 ? 'UPI' : 'CASH');
 
   // ── confirmation modal state ──
   const [confirmModal, setConfirmModal] = useState({
@@ -282,8 +287,9 @@ export default function CollectionEntry() {
           loanAccountId: item.loanAccountId,
           collectionDate: item.date,
           collectionAmount: item.collectionAmount,
+          cashAmount: item.cashAmount ?? 0,
+          upiAmount: item.upiAmount ?? 0,
           collectedAmount: item.collectedAmount,
-          paymentMode: item.paymentMode
         }));
         await saveBulkCollection(payload).unwrap();
 
@@ -357,25 +363,37 @@ export default function CollectionEntry() {
     });
   }, [queue, dispatch, t]);
 
-  // Update collectedAmount when curColList or accountDetails changes
+  // Update collectedAmount and Cash/UPI inputs when curColList or accountDetails changes
   useEffect(() => {
     if (accountDetails && accountDetails.accountNo) {
       const match = curColList.find(
         (col) => col.accountNo === accountDetails.accountNo
       );
       if (match) {
-        setCollectedAmount(Number(match.collectedAmount).toFixed(2));
-        setCollectionAmount(String(match.collectedAmount));
-        setPaymentMode(match.paymentMode || 'CASH');
+        const total = Number(match.collectedAmount || 0);
+        setCollectedAmount(total.toFixed(2));
+        const storedCash = Number(match.cashAmount || 0);
+        const storedUpi = Number(match.upiAmount || 0);
+        if (storedCash > 0 || storedUpi > 0) {
+          setCashAmount(storedCash > 0 ? String(storedCash) : '');
+          setUpiAmount(storedUpi > 0 ? String(storedUpi) : '');
+        } else if (total > 0) {
+          const isUpi = String(match.paymentMode || 'CASH').toUpperCase() === 'UPI';
+          setCashAmount(isUpi ? '' : String(total));
+          setUpiAmount(isUpi ? String(total) : '');
+        } else {
+          setCashAmount('0');
+          setUpiAmount('');
+        }
       } else {
         setCollectedAmount('0.00');
-        setCollectionAmount(String(accountDetails.dueAmount));
-        setPaymentMode('CASH');
+        setCashAmount(String(accountDetails.dueAmount ?? ''));
+        setUpiAmount('');
       }
     } else {
       setCollectedAmount('0.00');
-      setCollectionAmount('');
-      setPaymentMode('CASH');
+      setCashAmount('');
+      setUpiAmount('');
     }
   }, [curColList, accountDetails]);
 
@@ -391,7 +409,8 @@ export default function CollectionEntry() {
     const cachedDetails = lineCustomerEntryData[lineNo]?.[fullAccNo];
     if (cachedDetails) {
       setAccountDetails(cachedDetails);
-      setCollectionAmount(String(cachedDetails.dueAmount));
+      setCashAmount(String(cachedDetails.dueAmount ?? ''));
+      setUpiAmount('');
       setErrors((p) => ({ ...p, accountNo: undefined }));
       if (cachedDetails.accountNo) {
         setAccountNoSuffix(cachedDetails.accountNo);
@@ -409,7 +428,8 @@ export default function CollectionEntry() {
 
       if (res.status !== 'ACTIVE') {
         setAccountDetails(null);
-        setCollectionAmount('');
+        setCashAmount('');
+        setUpiAmount('');
         lastSearchedRef.current = '';
         setErrors((p) => ({
           ...p,
@@ -429,7 +449,8 @@ export default function CollectionEntry() {
       }));
 
       setAccountDetails(res);
-      setCollectionAmount(String(res.dueAmount));
+      setCashAmount(String(res.dueAmount ?? ''));
+      setUpiAmount('');
       setErrors((p) => ({ ...p, accountNo: undefined }));
 
       if (res.accountNo) {
@@ -442,7 +463,8 @@ export default function CollectionEntry() {
       return res;
     } catch (err) {
       setAccountDetails(null);
-      setCollectionAmount('');
+      setCashAmount('');
+      setUpiAmount('');
       lastSearchedRef.current = '';
       setErrors((p) => ({
         ...p,
@@ -506,7 +528,8 @@ export default function CollectionEntry() {
     setLineNo(selected);
     setAccountNoSuffix('');
     setAccountDetails(null);
-    setCollectionAmount('');
+    setCashAmount('');
+    setUpiAmount('');
     setCollectedAmount('0.00');
     setErrors({});
     lastSearchedRef.current = '';
@@ -543,11 +566,12 @@ export default function CollectionEntry() {
   // ── Save collection entry ──
   const handleSave = async () => {
     const newErrors = {};
+    const hasAnyInput = (cashAmount !== '' && cashAmount !== null) || (upiAmount !== '' && upiAmount !== null);
     if (!lineNo) newErrors.lineNo = t('val-first-name-req') || 'Required';
     if (!accountNoSuffix) newErrors.accountNo = t('val-first-name-req') || 'Required';
     if (!collectionDate) newErrors.collectionDate = t('val-first-name-req') || 'Required';
-    if (!collectionAmount || Number(collectionAmount) < 0) {
-      newErrors.collectionAmount = t('val-due-amt-pos') || 'Enter a valid amount';
+    if (!hasAnyInput || Number(cashAmount || 0) < 0 || Number(upiAmount || 0) < 0) {
+      newErrors.cashAmount = t('val-due-amt-pos') || 'Enter a valid amount';
     }
     if (!accountDetails) newErrors.accountNo = t('no-customer-loaded') || 'Load account first';
 
@@ -563,7 +587,9 @@ export default function CollectionEntry() {
         lineNumber: lineNo,
         date: collectionDate.format('YYYY-MM-DD'),
         collectionAmount: accountDetails.dueAmount,
-        collectedAmount: parseFloat(collectionAmount),
+        cashAmount: cashNum,
+        upiAmount: upiNum,
+        collectedAmount: totalCollectionNum,
         paymentMode
       };
 
@@ -584,7 +610,8 @@ export default function CollectionEntry() {
         // Reset and refocus for next account entry
         setAccountNoSuffix('');
         setAccountDetails(null);
-        setCollectionAmount('');
+        setCashAmount('');
+        setUpiAmount('');
         setCollectedAmount('0.00');
         lastSearchedRef.current = '';
         setTimeout(() => {
@@ -594,7 +621,8 @@ export default function CollectionEntry() {
     };
 
     const parsedCollected = parseFloat(collectedAmount || '0');
-    const parsedEntered = parseFloat(collectionAmount || '0');
+    const parsedEntered = totalCollectionNum;
+    const enteredStr = totalCollectionNum.toFixed(2);
 
     if (parsedCollected > 0) {
       if (parsedCollected === parsedEntered) {
@@ -602,7 +630,7 @@ export default function CollectionEntry() {
           isOpen: true,
           mode: 'info',
           existingAmount: collectedAmount,
-          newAmount: collectionAmount,
+          newAmount: enteredStr,
           onConfirm: null
         });
       } else {
@@ -610,7 +638,7 @@ export default function CollectionEntry() {
           isOpen: true,
           mode: 'confirm',
           existingAmount: collectedAmount,
-          newAmount: collectionAmount,
+          newAmount: enteredStr,
           onConfirm: executeSave
         });
       }
@@ -725,10 +753,18 @@ export default function CollectionEntry() {
                 accountDetails={accountDetails}
                 activeAccounts={activeAccounts}
                 currentIdx={currentIdx}
-                collectionAmount={collectionAmount}
-                onCollectionAmountChange={(val) => setCollectionAmount(val)}
+                cashAmount={cashAmount}
+                onCashAmountChange={(val) => {
+                  setCashAmount(val);
+                  setErrors((p) => ({ ...p, cashAmount: undefined }));
+                }}
+                upiAmount={upiAmount}
+                onUpiAmountChange={(val) => {
+                  setUpiAmount(val);
+                  setErrors((p) => ({ ...p, cashAmount: undefined }));
+                }}
+                totalCollectionAmount={totalCollectionNum}
                 paymentMode={paymentMode}
-                onPaymentModeChange={(mode) => setPaymentMode(mode)}
                 collectedAmount={collectedAmount}
                 collectionDate={collectionDate}
                 onCollectionDateChange={(v) => {
@@ -861,87 +897,82 @@ export default function CollectionEntry() {
                         )}
                       </FieldWrapper>
 
-                      {/* Collection Amount (actual money collected, pre-filled with dueAmount, editable) */}
-                      <FieldWrapper label={t('collection-amount-label') || 'Collection Amount (User can edit)'} icon={Wallet} required error={errors.collectionAmount} id="collection-amount-input">
+                      {/* Independent Cash & UPI Collection Inputs */}
+                      <FieldWrapper label={t('cash') || 'Cash Amount'} icon={Wallet} error={errors.cashAmount} id="cash-amount-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
                           <input
-                            id="collection-amount-input"
+                            id="cash-amount-input"
                             type="number"
                             disabled={isSaving || !accountDetails}
-                            value={collectionAmount}
+                            value={cashAmount}
                             placeholder="0.00"
                             step="0.01"
                             min="0"
                             onChange={(e) => {
-                              setCollectionAmount(e.target.value);
-                              setErrors((p) => ({ ...p, collectionAmount: undefined }));
+                              setCashAmount(e.target.value);
+                              setErrors((p) => ({ ...p, cashAmount: undefined }));
                             }}
                             onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
                             onWheel={(e) => e.target.blur()}
-                            className={inputClass(errors.collectionAmount, isSaving || !accountDetails)}
+                            className={inputClass(errors.cashAmount, isSaving || !accountDetails)}
                           />
                         )}
                       </FieldWrapper>
 
-                      {/* Payment Mode */}
-                      <FieldWrapper label={t('mode') || 'Payment Mode'} icon={CreditCard} required error={errors.paymentMode}>
-                        <div className="flex gap-2" role="group" aria-label="Payment Mode">
-                          <button
-                            type="button"
-                            disabled={isSearching || isSaving || !accountDetails}
-                            onClick={() => {
-                              setPaymentMode('CASH');
-                              setErrors((p) => ({ ...p, paymentMode: undefined }));
-                            }}
-                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${isSearching || isSaving || !accountDetails
-                              ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800'
-                              : paymentMode === 'CASH'
-                                ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20'
-                                : 'bg-slate-50 dark:bg-slate-955 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
-                              }`}
-                          >
-                            <Wallet size={14} />
-                            {t('cash') || 'CASH'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isSearching || isSaving || !accountDetails}
-                            onClick={() => {
-                              setPaymentMode('UPI');
-                              setErrors((p) => ({ ...p, paymentMode: undefined }));
-                            }}
-                            className={`flex-1 py-2.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${isSearching || isSaving || !accountDetails
-                              ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800'
-                              : paymentMode === 'UPI'
-                                ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
-                                : 'bg-slate-50 dark:bg-slate-955 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300'
-                              }`}
-                          >
-                            <CreditCard size={14} />
-                            {t('upi') || 'UPI'}
-                          </button>
-                        </div>
-                      </FieldWrapper>
-
-                      {/* Collected Amount (Read-only status for that date) */}
-                      <FieldWrapper label={t('paid-on-date') || 'Collected Amount (Existing on this Date)'} icon={TrendingUp} id="collected-amount-input">
+                      <FieldWrapper label={t('upi') || 'UPI Amount'} icon={CreditCard} error={errors.upiAmount} id="upi-amount-input">
                         {isSearching ? (
                           <InputSkeleton />
                         ) : (
-                          <div className="relative">
+                          <input
+                            id="upi-amount-input"
+                            type="number"
+                            disabled={isSaving || !accountDetails}
+                            value={upiAmount}
+                            placeholder="0.00"
+                            step="0.01"
+                            min="0"
+                            onChange={(e) => {
+                              setUpiAmount(e.target.value);
+                              setErrors((p) => ({ ...p, cashAmount: undefined, upiAmount: undefined }));
+                            }}
+                            onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
+                            onWheel={(e) => e.target.blur()}
+                            className={inputClass(errors.upiAmount, isSaving || !accountDetails)}
+                          />
+                        )}
+                      </FieldWrapper>
+
+                      {/* Total Entry & Derived Payment Mode Summary */}
+                      <FieldWrapper label={t('total-collected-label') || 'Total & Existing on Date'} icon={TrendingUp} id="collected-amount-input">
+                        {isSearching ? (
+                          <InputSkeleton />
+                        ) : (
+                          <div className="relative flex items-center">
                             <input
                               id="collected-amount-input"
                               type="text"
                               readOnly
                               disabled={isSaving || !accountDetails}
-                              value={collectedAmount > 0 ? `₹${fmt(collectedAmount)}` : t('no-entry') || 'No entry for this date'}
-                              className={inputClass(undefined, isSaving || !accountDetails)}
+                              value={
+                                accountDetails
+                                  ? `₹${fmt(totalCollectionNum)}${Number(collectedAmount) > 0 ? ` (Saved: ₹${fmt(collectedAmount)})` : ''}`
+                                  : ''
+                              }
+                              placeholder="₹0.00"
+                              className={`${inputClass(undefined, isSaving || !accountDetails)} pr-20 font-bold`}
                             />
-                            {collectedAmount > 0 && (
-                              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                                {t('paid-badge') || 'Paid'}
+                            {accountDetails && (
+                              <span
+                                className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase border ${paymentMode === 'SPLIT'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50'
+                                  : paymentMode === 'UPI'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/50'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50'
+                                  }`}
+                              >
+                                {paymentMode}
                               </span>
                             )}
                           </div>

@@ -3,10 +3,13 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Sc
 import { Calculator, Calendar, Layers, Percent, RefreshCw, RotateCcw, Save, Sliders } from 'lucide-react-native';
 import tw from 'twrnc';
 import { fetchLinesRequest, formatApiErrorMessage, updateLineSettingsRequest } from '../../../services/api/apiClient';
+import useAppStore from '../../../store/useAppStore';
 
 export default function LineSettingsScreen() {
-  const [lines, setLines] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const storeLines = useAppStore((state) => state.lines);
+  const setStoreLines = useAppStore((state) => state.setLines);
+  const [lines, setLines] = useState(() => storeLines || []);
+  const [loading, setLoading] = useState(() => !(storeLines && storeLines.length > 0));
   const [saving, setSaving] = useState(false);
   const [selectedLineNumber, setSelectedLineNumber] = useState('');
 
@@ -17,18 +20,20 @@ export default function LineSettingsScreen() {
 
   const loadLines = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await fetchLinesRequest({ headers: { 'x-skip-cache': 'true' } });
+      const hasExisting = (useAppStore.getState().lines || []).length > 0;
+      if (!hasExisting) setLoading(true);
+      const res = await fetchLinesRequest();
       const list = res?.data || res || [];
       if (Array.isArray(list)) {
         setLines(list);
+        setStoreLines(list);
       }
     } catch (err) {
       Alert.alert('Lines Error', formatApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setStoreLines]);
 
   useEffect(() => {
     loadLines();

@@ -42,26 +42,16 @@ export class ActiveDaysSchedulerService implements OnApplicationBootstrap {
 
     async updateActiveDays() {
         try {
-            const activeAccounts = await this.prisma.loanAccount.findMany({
-                where: { status: 'ACTIVE' }
-            });
-
             const d2 = this.toISTMidnightUTC(new Date());
-
-            let updatedCount = 0;
-            for (const acc of activeAccounts) {
-                const d1 = new Date(acc.openDate);
-                const diffTime = d2.getTime() - d1.getTime();
-                const noOfDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
-
-                if (acc.noOfDays !== noOfDays) {
-                    await this.prisma.loanAccount.update({
-                        where: { id: acc.id },
-                        data: { noOfDays }
-                    });
-                    updatedCount++;
-                }
-            }
+            const updatedCount = await this.prisma.$executeRaw`
+                UPDATE loan_accounts
+                SET noOfDays = GREATEST(0, FLOOR(TIMESTAMPDIFF(SECOND, openDate, ${d2}) / 86400))
+                WHERE status = 'ACTIVE'
+                  AND (
+                    noOfDays IS NULL
+                    OR noOfDays <> GREATEST(0, FLOOR(TIMESTAMPDIFF(SECOND, openDate, ${d2}) / 86400))
+                  )
+            `;
 
             this.logger.log(`Active loan days update completed. Updated ${updatedCount} active accounts.`);
         } catch (error) {

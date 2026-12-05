@@ -11,11 +11,21 @@ let currentToken = null;
 const inFlightRequests = new Map();
 const responseCache = new Map();
 const CACHE_TTL_MS = 2500;
+let cacheGeneration = 0;
+
+const safeClone = (data) => {
+  if (data === undefined || data === null) return data;
+  try {
+    return JSON.parse(JSON.stringify(data));
+  } catch (_) {
+    return data;
+  }
+};
 
 export const invalidateApiCache = () => {
-  inFlightRequests.clear();
+  cacheGeneration += 1;
   responseCache.clear();
-  console.log('🧹 [API CACHE] In-flight requests and response cache cleared.');
+  console.log('🧹 [API CACHE] Response cache cleared (gen=' + cacheGeneration + ').');
 };
 
 export const formatApiErrorMessage = (error, customUrl = null) => {
@@ -56,8 +66,22 @@ export const configureApiClient = (url, token = null) => {
     timeout: 30000
   });
 
-  // API Call Debug Logging Interceptors
+  // API Call Debug Logging & Token Synchronization Interceptors
   clientInstance.interceptors.request.use((config) => {
+    if (!config.headers) config.headers = {};
+    if (!config.headers.Authorization) {
+      let activeToken = currentToken;
+      if (!activeToken) {
+        try {
+          const useAppStore = require('../../store/useAppStore').default;
+          activeToken = useAppStore.getState().token;
+          if (activeToken) currentToken = activeToken;
+        } catch (_) { }
+      }
+      if (activeToken) {
+        config.headers.Authorization = `Bearer ${activeToken}`;
+      }
+    }
     console.log(`🌐 [API REQ] ${config.method?.toUpperCase()} ${config.baseURL || ''}${config.url}`, config.params || '');
     return config;
   }, (error) => {
@@ -107,7 +131,9 @@ export const configureApiClient = (url, token = null) => {
 
     const skipCache = config.skipCache || config.headers?.['x-skip-cache'] === 'true';
     const paramsStr = config.params ? JSON.stringify(config.params) : '';
-    const dedupeKey = `GET:${config.url || ''}:${paramsStr}`;
+    const reqGeneration = cacheGeneration;
+    const authScope = currentToken ? 'auth' : 'anon';
+    const dedupeKey = `GET:${reqGeneration}:${currentBaseUrl}:${authScope}:${config.url || ''}:${paramsStr}`;
 
     if (!skipCache) {
       // 1. Check short-lived cache (absorbs dual mounts/focus)
@@ -116,7 +142,7 @@ export const configureApiClient = (url, token = null) => {
         console.log(`⚡ [API CACHE] Returning cached data for: ${config.url}`);
         return {
           ...cached.response,
-          data: JSON.parse(JSON.stringify(cached.response.data)),
+          data: safeClone(cached.response.data),
           config: { ...config, _fromCache: true }
         };
       }
@@ -132,12 +158,12 @@ export const configureApiClient = (url, token = null) => {
     const requestPromise = (async () => {
       try {
         const response = await origAdapter(config);
-        if (!skipCache && response && response.status >= 200 && response.status < 300) {
+        if (!skipCache && reqGeneration === cacheGeneration && response && response.status >= 200 && response.status < 300) {
           responseCache.set(dedupeKey, {
             timestamp: Date.now(),
             response: {
               ...response,
-              data: JSON.parse(JSON.stringify(response.data))
+              data: safeClone(response.data)
             }
           });
         }

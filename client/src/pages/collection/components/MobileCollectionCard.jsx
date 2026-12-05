@@ -21,10 +21,12 @@ export default function MobileCollectionCard({
   accountDetails,
   activeAccounts = [],
   currentIdx = -1,
-  collectionAmount,
-  onCollectionAmountChange,
+  cashAmount,
+  onCashAmountChange,
+  upiAmount,
+  onUpiAmountChange,
+  totalCollectionAmount,
   paymentMode,
-  onPaymentModeChange,
   collectedAmount,
   collectionDate,
   onCollectionDateChange,
@@ -1000,54 +1002,81 @@ export default function MobileCollectionCard({
 
           </div>
 
-          {/* Collection input strip */}
+          {/* Collection input strip - Independent Cash & UPI Inputs */}
           <div className="border-t border-slate-200 bg-slate-50/60 px-3 pt-2 pb-2 space-y-1.5 flex-shrink-0">
-            <div>
-              <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">{t('collection-amount-label') || 'Collection Amount'}</p>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">₹</span>
-                <input
-                  type="number"
-                  value={collectionAmount}
-                  onChange={(e) => onCollectionAmountChange?.(e.target.value)}
-                  onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
-                  onWheel={(e) => e.target.blur()}
-                  placeholder="0.00"
-                  min="0"
-                  step="0.01"
-                  className="w-full pl-7 pr-14 py-2 text-sm font-bold text-slate-800 bg-white border border-violet-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400/40 focus:border-violet-400 transition-all"
-                />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <p className="text-[9px] font-bold text-emerald-700 uppercase tracking-wider mb-0.5 flex items-center gap-1">
+                  <Wallet size={10} />
+                  {t('cash') || 'CASH'}
+                </p>
+                <div className="relative">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">₹</span>
+                  <input
+                    type="number"
+                    value={cashAmount}
+                    onChange={(e) => onCashAmountChange?.(e.target.value)}
+                    onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
+                    onWheel={(e) => e.target.blur()}
+                    placeholder="0.00"
+                    min="0"
+                    step="0.01"
+                    className="w-full pl-6 pr-2 py-1.5 text-sm font-bold text-slate-800 bg-white border border-emerald-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-400 transition-all"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[9px] font-bold text-violet-700 uppercase tracking-wider mb-0.5 flex items-center gap-1">
+                  <CreditCard size={10} />
+                  {t('upi') || 'UPI'}
+                </p>
+                <div className="relative">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">₹</span>
+                  <input
+                    type="number"
+                    value={upiAmount}
+                    onChange={(e) => onUpiAmountChange?.(e.target.value)}
+                    onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
+                    onWheel={(e) => e.target.blur()}
+                    placeholder="0.00"
+                    min="0"
+                    step="0.01"
+                    className="w-full pl-6 pr-2 py-1.5 text-sm font-bold text-slate-800 bg-white border border-violet-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400/40 focus:border-violet-400 transition-all"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-white border border-slate-200">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase">Total:</span>
+                <span className="text-xs font-extrabold text-slate-900">
+                  ₹{fmt(totalCollectionAmount || 0)}
+                </span>
                 {Number(collectedAmount) > 0 && (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700">
+                  <span
+                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${paymentMode === 'SPLIT'
+                      ? 'bg-purple-50 text-purple-700 border-purple-200'
+                      : paymentMode === 'UPI'
+                        ? 'bg-blue-50 text-blue-700 border-blue-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                  >
                     {t('paid-badge') || 'PAID'}
                   </span>
                 )}
               </div>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => onPaymentModeChange?.('CASH')}
-                className={`flex-1 py-1.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${paymentMode === 'CASH'
-                  ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-600'
+              <span
+                className={`text-[9px] font-extrabold px-2 py-0.5 rounded uppercase border ${paymentMode === 'SPLIT'
+                  ? 'bg-purple-100 text-purple-700 border-purple-300'
+                  : paymentMode === 'UPI'
+                    ? 'bg-blue-100 text-blue-700 border-blue-300'
+                    : 'bg-emerald-100 text-emerald-700 border-emerald-300'
                   }`}
               >
-                <Wallet size={12} />
-                {t('cash') || 'CASH'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onPaymentModeChange?.('UPI')}
-                className={`flex-1 py-1.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${paymentMode === 'UPI'
-                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'
-                  }`}
-              >
-                <CreditCard size={12} />
-                {t('upi') || 'UPI'}
-              </button>
+                {paymentMode}
+              </span>
             </div>
           </div>
         </div>

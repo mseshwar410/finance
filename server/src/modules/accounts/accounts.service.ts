@@ -508,6 +508,8 @@ export class AccountsService {
                     id: c.id,
                     collectionDate: c.collectionDate,
                     collectedAmount: c.collectedAmount,
+                    cashAmount: c.cashAmount ?? 0,
+                    upiAmount: c.upiAmount ?? 0,
                     paymentMode: c.paymentMode
                 }))
             };

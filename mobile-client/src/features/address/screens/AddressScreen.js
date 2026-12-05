@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Text, View, FlatList, TouchableOpacity, TextInput, Linking, RefreshControl, ActivityIndicator, Alert, Modal, Pressable, ScrollView } from 'react-native';
+import { Text, View, FlatList, TouchableOpacity, TextInput, Linking, RefreshControl, ActivityIndicator, Alert, Modal, Pressable, ScrollView, Platform } from 'react-native';
 import { Search, MapPin, Phone, Navigation, Plus, PlusCircle, RefreshCw, User, X, Filter, CheckCircle, Edit3 } from 'lucide-react-native';
 import tw from 'twrnc';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
@@ -310,6 +310,13 @@ export default function AddressScreen() {
           renderItem={renderItem}
           keyExtractor={(item) => String(item.customerCode || item.id || Math.random())}
           contentContainerStyle={tw`p-3.5 pb-10 flex-grow`}
+          decelerationRate={Platform.OS === 'ios' ? 'normal' : 0.995}
+          scrollEventThrottle={16}
+          initialNumToRender={16}
+          maxToRenderPerBatch={20}
+          updateCellsBatchingPeriod={16}
+          windowSize={21}
+          removeClippedSubviews={false}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -370,13 +377,12 @@ export default function AddressScreen() {
                     <TouchableOpacity
                       key={opt.value}
                       onPress={() => setLoanStatusFilter(opt.value)}
-                      style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${
-                        selected
-                          ? 'bg-indigo-600 border-indigo-600'
-                          : isDark
+                      style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
+                        ? 'bg-indigo-600 border-indigo-600'
+                        : isDark
                           ? 'bg-slate-900/50 border-slate-700'
                           : 'bg-slate-50 border-slate-200'
-                      }`}
+                        }`}
                     >
                       <Text style={tw`text-sm font-semibold ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                         {opt.label}
@@ -401,13 +407,12 @@ export default function AddressScreen() {
                     <TouchableOpacity
                       key={opt.value}
                       onPress={() => setSortBy(opt.value)}
-                      style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${
-                        selected
-                          ? 'bg-indigo-600 border-indigo-600'
-                          : isDark
+                      style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
+                        ? 'bg-indigo-600 border-indigo-600'
+                        : isDark
                           ? 'bg-slate-900/50 border-slate-700'
                           : 'bg-slate-50 border-slate-200'
-                      }`}
+                        }`}
                     >
                       <Text style={tw`text-sm font-semibold ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                         {opt.label}

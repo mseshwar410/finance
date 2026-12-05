@@ -5,6 +5,60 @@ import tw from 'twrnc';
 import { fetchCollectionsByAccount } from '../../services/api/apiClient';
 import { formatDateFull } from '../utils/dateUtils';
 
+const HISTORY_ROW_HEIGHT = 40;
+
+const PaymentHistoryRow = React.memo(function PaymentHistoryRow({ item, sno, isDark, formatCurrency }) {
+  const mode = String(item.paymentMode || 'CASH').toUpperCase();
+  const isSplit = mode === 'SPLIT';
+  const isUpi = mode === 'UPI' || mode === 'ONLINE' || mode === 'BANK';
+  const cashPart = Number(item.cashAmount || 0);
+  const upiPart = Number(item.upiAmount || 0);
+
+  return (
+    <View
+      style={[
+        tw`flex-row justify-between items-center px-3 py-2 border-b ${isDark ? 'border-slate-700/60' : 'border-slate-100'}`,
+        { height: HISTORY_ROW_HEIGHT },
+      ]}
+    >
+      <Text style={tw`w-10 text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
+        {sno}
+      </Text>
+      <Text style={tw`flex-1 text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+        {formatDateFull(item.collectionDate || item.date)}
+      </Text>
+      <View style={tw`w-20 items-center`}>
+        <View style={tw`flex-row items-center justify-center gap-1 w-[60px] py-0.5 rounded-md border ${isSplit
+          ? 'bg-amber-50 border-amber-200 dark:bg-amber-950/40 dark:border-amber-900/50'
+          : isUpi
+            ? 'bg-blue-50 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900/50'
+            : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/50'
+          }`}>
+          {isUpi ? <CreditCard color="#2563eb" size={10} /> : <Banknote color={isSplit ? '#d97706' : '#16a34a'} size={10} />}
+          <Text style={tw`text-[10px] font-extrabold ${isSplit
+            ? 'text-amber-700 dark:text-amber-400'
+            : isUpi
+              ? 'text-blue-600 dark:text-blue-400'
+              : 'text-emerald-600 dark:text-emerald-400'
+            }`}>
+            {mode}
+          </Text>
+        </View>
+      </View>
+      <View style={tw`w-24 items-end justify-center`}>
+        <Text style={tw`text-xs font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'} text-right`}>
+          {formatCurrency(item.collectedAmount || item.amount)}
+        </Text>
+        {isSplit && (cashPart > 0 || upiPart > 0) && (
+          <Text style={tw`text-[9px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            C:{cashPart} + U:{upiPart}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+});
+
 export default function PaymentHistoryModal({ visible, customer, onClose, theme }) {
   const isDark = theme === 'dark';
   const [history, setHistory] = useState([]);
@@ -121,48 +175,26 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
               <FlatList
                 data={history}
                 keyExtractor={(item, idx) => String(item.id || idx)}
+                getItemLayout={(_, index) => ({
+                  length: HISTORY_ROW_HEIGHT,
+                  offset: HISTORY_ROW_HEIGHT * index,
+                  index,
+                })}
                 style={tw`max-h-[350px]`}
-                renderItem={({ item, index }) => {
-                  const sno = history.length - index;
-                  const mode = String(item.paymentMode || 'CASH').toUpperCase();
-                  const isUpi = mode === 'UPI' || mode === 'ONLINE' || mode === 'BANK';
-
-                  return (
-                    <View style={tw`flex-row justify-between items-center px-3 py-2.5 border-b ${isDark ? 'border-slate-700/60' : 'border-slate-100'}`}>
-                      {/* SNO */}
-                      <Text style={tw`w-10 text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                        {sno}
-                      </Text>
-
-                      {/* PAID DATE */}
-                      <Text style={tw`flex-1 text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                        {formatDateFull(item.collectionDate || item.date)}
-                      </Text>
-
-                      {/* MODE BADGE */}
-                      <View style={tw`w-20 items-center`}>
-                        <View style={tw`flex-row items-center justify-center gap-1 w-[60px] py-0.5 rounded-md border ${isUpi
-                          ? 'bg-blue-50 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900/50'
-                          : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900/50'
-                          }`}>
-                          {isUpi ? (
-                            <CreditCard color="#2563eb" size={10} />
-                          ) : (
-                            <Banknote color="#16a34a" size={10} />
-                          )}
-                          <Text style={tw`text-[10px] font-extrabold ${isUpi ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                            {mode}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* TOTAL COLLECTED */}
-                      <Text style={tw`w-24 text-xs font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'} text-right`}>
-                        {formatCurrency(item.collectedAmount || item.amount)}
-                      </Text>
-                    </View>
-                  );
-                }}
+                showsVerticalScrollIndicator={true}
+                initialNumToRender={15}
+                maxToRenderPerBatch={15}
+                updateCellsBatchingPeriod={16}
+                windowSize={11}
+                removeClippedSubviews={false}
+                renderItem={({ item, index }) => (
+                  <PaymentHistoryRow
+                    item={item}
+                    sno={history.length - index}
+                    isDark={isDark}
+                    formatCurrency={formatCurrency}
+                  />
+                )}
               />
             )}
           </View>
