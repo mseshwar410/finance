@@ -70,9 +70,6 @@ const AdminDashboard = () => {
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight break-all">
                 {user?.name || user?.clientName || 'Admin'}
               </h1>
-              <p className="text-blue-100/90 text-sm sm:text-base max-w-xl">
-                {t('dashboard-desc')}
-              </p>
             </div>
 
             {/* Quick Search */}
