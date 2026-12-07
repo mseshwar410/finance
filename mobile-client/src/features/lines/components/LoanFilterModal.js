@@ -241,7 +241,7 @@ function LoanFilterModal({
                   </View>
                 )}
 
-                <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>Area</Text>
+                <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>{t('filterModal.area')}</Text>
                 <View style={tw`gap-2 mb-3`}>
                   {areaOptions.map((area) => {
                     const selected = areaFilter === area;

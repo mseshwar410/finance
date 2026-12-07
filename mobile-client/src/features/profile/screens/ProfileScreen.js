@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Text, View, ScrollView, TouchableOpacity, Alert, Animated } from 'react-native';
+import { Text, View, ScrollView, TouchableOpacity, TextInput, Alert, Animated } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { LogOut, Sun, Moon, Fingerprint, CheckCircle, XCircle, Languages } from 'lucide-react-native';
+import { LogOut, Sun, Moon, Fingerprint, CheckCircle, XCircle, Languages, Wallet, Banknote, Plus, RotateCcw, X } from 'lucide-react-native';
 import tw from 'twrnc';
 import useAppStore from '../../../store/useAppStore';
 import useTranslation from '../../../locales';
@@ -14,11 +14,31 @@ export default function ProfileScreen() {
   const setTheme = useAppStore((state) => state.setTheme);
   const biometricsEnabled = useAppStore((state) => state.biometricsEnabled);
   const setBiometricsEnabled = useAppStore((state) => state.setBiometricsEnabled);
+  const quickAmounts = useAppStore((state) => state.quickAmounts);
+  const setQuickAmounts = useAppStore((state) => state.setQuickAmounts);
+  const showCustomerBalanceInModal = useAppStore((state) => state.showCustomerBalanceInModal);
+  const setShowCustomerBalanceInModal = useAppStore((state) => state.setShowCustomerBalanceInModal);
   const logout = useAppStore((state) => state.logout);
   const isDark = theme === 'dark';
   const { t, language, setLanguage } = useTranslation();
 
   const [toastMessage, setToastMessage] = useState(null);
+  const [newQuickAmount, setNewQuickAmount] = useState('');
+
+  const handleAddQuickAmount = () => {
+    const parsed = parseInt((newQuickAmount || '').replace(/[^0-9]/g, ''), 10);
+    if (!parsed || parsed <= 0) return;
+    setQuickAmounts([...(quickAmounts || []), parsed]);
+    setNewQuickAmount('');
+  };
+
+  const handleRemoveQuickAmount = (amt) => {
+    setQuickAmounts((quickAmounts || []).filter((item) => item !== amt));
+  };
+
+  const handleResetQuickAmounts = () => {
+    setQuickAmounts([100, 200, 500, 1000]);
+  };
 
   useEffect(() => {
     if (toastMessage) {
@@ -154,7 +174,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* Fingerprint Login Switch with Smooth Animation */}
-        <View style={tw`flex-row justify-between items-center py-2.5 min-h-[46px]`}>
+        <View style={tw`flex-row justify-between items-center py-2.5 min-h-[46px] border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
           <View style={tw`flex-row items-center gap-2`}>
             <Fingerprint color="#6366f1" size={17} />
             <Text style={[tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`, { includeFontPadding: false, textAlignVertical: 'center' }]}>
@@ -193,6 +213,102 @@ export default function ProfileScreen() {
               />
             </Animated.View>
           </TouchableOpacity>
+        </View>
+
+        {/* Customer Balance Button Toggle in Collection Modal */}
+        <View style={tw`flex-row justify-between items-center py-2.5 min-h-[46px] border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+          <View style={tw`flex-row items-center gap-2 flex-1 mr-3`}>
+            <Wallet color="#10b981" size={17} />
+            <View style={tw`flex-1`}>
+              <Text style={[tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`, { includeFontPadding: false }]}>
+                {t('profile.customerBalanceToggle')}
+              </Text>
+              <Text style={tw`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`} numberOfLines={1}>
+                {t('profile.customerBalanceSubtitle')}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setShowCustomerBalanceInModal(!showCustomerBalanceInModal)}
+            style={tw`w-12 h-6.5 rounded-full justify-center px-0.5 ${showCustomerBalanceInModal ? 'bg-emerald-600' : (isDark ? 'bg-slate-700' : 'bg-slate-300')}`}
+          >
+            <View
+              style={[
+                tw`w-5 h-5 rounded-full bg-white shadow-md`,
+                { transform: [{ translateX: showCustomerBalanceInModal ? 22 : 2 }] },
+              ]}
+            />
+          </TouchableOpacity>
+        </View>
+
+        {/* Quick Amount Presets Config */}
+        <View style={tw`pt-3 pb-1`}>
+          <View style={tw`flex-row justify-between items-center mb-2`}>
+            <View style={tw`flex-row items-center gap-2 flex-1 mr-2`}>
+              <Banknote color="#6366f1" size={17} />
+              <View style={tw`flex-1`}>
+                <Text style={tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                  {t('profile.quickAmountsTitle')}
+                </Text>
+                <Text style={tw`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {t('profile.quickAmountsSubtitle')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={handleResetQuickAmounts}
+              style={tw`flex-row items-center gap-1 px-2.5 py-1 rounded-lg ${isDark ? 'bg-slate-700' : 'bg-slate-100'}`}
+            >
+              <RotateCcw color={isDark ? '#cbd5e1' : '#475569'} size={12} />
+              <Text style={tw`text-[10px] font-bold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                {t('profile.resetDefaults')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={tw`flex-row flex-wrap gap-1.5 mb-2.5`}>
+            {(quickAmounts || []).map((amt) => (
+              <View
+                key={amt}
+                style={tw`flex-row items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-lg border ${isDark ? 'bg-indigo-950/50 border-indigo-800/60' : 'bg-indigo-50 border-indigo-200'}`}
+              >
+                <Text style={tw`text-xs font-extrabold ${isDark ? 'text-indigo-300' : 'text-indigo-700'}`}>
+                  ₹{amt}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => handleRemoveQuickAmount(amt)}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
+                  style={tw`p-0.5`}
+                >
+                  <X color={isDark ? '#a5b4fc' : '#6366f1'} size={12} />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+
+          <View style={tw`flex-row items-center gap-2`}>
+            <View style={tw`flex-1 flex-row items-center rounded-xl border px-3 h-9 ${isDark ? 'bg-slate-900/60 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+              <Text style={tw`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'} mr-1`}>₹</Text>
+              <TextInput
+                value={newQuickAmount}
+                onChangeText={(txt) => setNewQuickAmount(txt.replace(/[^0-9]/g, ''))}
+                keyboardType="number-pad"
+                placeholder={t('profile.addQuickAmountPlaceholder')}
+                placeholderTextColor={isDark ? '#475569' : '#94a3b8'}
+                returnKeyType="done"
+                onSubmitEditing={handleAddQuickAmount}
+                style={tw`flex-1 text-xs font-bold ${isDark ? 'text-slate-100' : 'text-slate-800'} p-0`}
+              />
+            </View>
+            <TouchableOpacity
+              onPress={handleAddQuickAmount}
+              style={tw`h-9 px-3.5 rounded-xl bg-indigo-600 flex-row items-center justify-center gap-1`}
+            >
+              <Plus color="#ffffff" size={14} />
+              <Text style={tw`text-xs font-bold text-white`}>{t('profile.add')}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 

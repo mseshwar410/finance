@@ -208,19 +208,19 @@ export default function AddressScreen() {
         </View>
 
         {/* Bottom row: Phone & Action buttons */}
-        <View style={tw`flex-row justify-between items-center pt-2.5 mt-1 border-t ${isDark ? 'border-slate-700/60' : 'border-slate-100'}`}>
-          <Text style={tw`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+        <View style={tw`flex-row flex-wrap justify-between items-center gap-x-2 gap-y-2 pt-2.5 mt-1 border-t ${isDark ? 'border-slate-700/60' : 'border-slate-100'}`}>
+          <Text style={tw`text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'} shrink-0`} numberOfLines={1}>
             {item.mobileNumber || item.phone || 'No Phone'}
           </Text>
 
-          <View style={tw`flex-row items-center gap-2`}>
+          <View style={tw`flex-row flex-wrap items-center justify-end gap-1.5 flex-1`}>
             {/* Call button */}
             <TouchableOpacity
               onPress={() => handleCall(item.mobileNumber || item.phone)}
-              style={tw`flex-row items-center gap-1 px-3 py-1.5 rounded-xl ${isDark ? 'bg-slate-700' : 'bg-slate-100'} active:scale-95`}
+              style={tw`flex-row items-center gap-1 px-2.5 py-1.5 rounded-xl ${isDark ? 'bg-slate-700' : 'bg-slate-100'} active:scale-95`}
             >
-              <Phone size={12} color={isDark ? '#818cf8' : '#4f46e5'} />
-              <Text style={tw`text-[11px] font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-700'}`}>
+              <Phone size={11} color={isDark ? '#818cf8' : '#4f46e5'} />
+              <Text style={tw`text-[10px] font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-700'}`} numberOfLines={1}>
                 {t('address.call')}
               </Text>
             </TouchableOpacity>
@@ -228,10 +228,10 @@ export default function AddressScreen() {
             {/* Map button */}
             <TouchableOpacity
               onPress={() => handleOpenMap(item)}
-              style={tw`flex-row items-center gap-1 px-3 py-1.5 rounded-xl ${hasGps ? 'bg-emerald-600' : isDark ? 'bg-indigo-600' : 'bg-indigo-600'} active:scale-95`}
+              style={tw`flex-row items-center gap-1 px-2.5 py-1.5 rounded-xl ${hasGps ? 'bg-emerald-600' : 'bg-indigo-600'} active:scale-95`}
             >
-              <Navigation size={12} color="#ffffff" />
-              <Text style={tw`text-[11px] font-bold text-white`}>
+              <Navigation size={11} color="#ffffff" />
+              <Text style={tw`text-[10px] font-bold text-white`} numberOfLines={1}>
                 {t('address.openMap')}
               </Text>
             </TouchableOpacity>
@@ -239,18 +239,18 @@ export default function AddressScreen() {
             {/* Edit Address button */}
             <TouchableOpacity
               onPress={() => navigation.navigate('EditAddress', { addressItem: item })}
-              style={tw`flex-row items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 active:scale-95`}
+              style={tw`flex-row items-center gap-1 px-2 py-1.5 rounded-xl border ${isDark ? 'bg-slate-700 border-slate-600' : 'bg-slate-100 border-slate-200'} active:scale-95`}
             >
-              <Edit3 size={12} color="#334155" />
-              <Text style={tw`text-[11px] font-bold text-slate-700`}>Edit</Text>
+              <Edit3 size={11} color={isDark ? '#e2e8f0' : '#334155'} />
+              <Text style={tw`text-[10px] font-bold ${isDark ? 'text-slate-200' : 'text-slate-700'}`} numberOfLines={1}>Edit</Text>
             </TouchableOpacity>
 
             {/* Open Loan Account button */}
             <TouchableOpacity
               onPress={() => handleOpenLoanAccount(item)}
-              style={tw`w-8 h-8 rounded-xl bg-amber-500 items-center justify-center active:scale-95`}
+              style={tw`w-7 h-7 rounded-xl bg-amber-500 items-center justify-center active:scale-95`}
             >
-              <PlusCircle size={16} color="#ffffff" />
+              <PlusCircle size={15} color="#ffffff" />
             </TouchableOpacity>
           </View>
         </View>

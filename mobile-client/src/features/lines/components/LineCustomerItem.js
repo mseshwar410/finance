@@ -78,7 +78,7 @@ const LineCustomerItem = ({
     swipeableRef.current.close();
     closeFallbackTimerRef.current = setTimeout(() => {
       flushPendingAction();
-    }, 500);
+    }, 180);
   };
 
   const handleSwipeCloseComplete = () => {
@@ -301,8 +301,8 @@ const LineCustomerItem = ({
     <Swipeable
       ref={swipeableRef}
       enabled={swipeEnabled}
-      activeOffsetX={[-42, 42]}
-      failOffsetY={[-4, 4]}
+      activeOffsetX={[-18, 18]}
+      failOffsetY={[-12, 12]}
       containerStyle={[
         tw`mb-2.5 rounded-xl overflow-hidden`,
         cust.isClosed
@@ -320,16 +320,17 @@ const LineCustomerItem = ({
       onSwipeableClose={handleSwipeCloseComplete}
       renderLeftActions={renderLeftActions}
       renderRightActions={renderRightActions}
-      friction={2}
-      leftThreshold={72}
-      rightThreshold={72}
+      friction={1.35}
+      leftThreshold={40}
+      rightThreshold={40}
       overshootLeft={false}
       overshootRight={false}
-      animationOptions={{ mass: 1.5, damping: 32, stiffness: 140, overshootClamping: true }}
+      animationOptions={{ mass: 0.8, damping: 24, stiffness: 260, overshootClamping: true }}
     >
       <TouchableOpacity
         activeOpacity={0.85}
         delayPressIn={0}
+        pressRetentionOffset={{ top: 12, left: 12, bottom: 12, right: 12 }}
         style={[
           tw`rounded-xl border p-3`,
           cust.isClosed

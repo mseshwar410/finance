@@ -100,6 +100,21 @@ const useAppStore = create(
       language: 'ta',
       setLanguage: (language) => set({ language }),
 
+      // ─── Collection Modal Preferences ───────────────────────────────────────────
+      quickAmounts: [100, 200, 500, 1000],
+      setQuickAmounts: (amounts) => {
+        const sanitized = Array.from(
+          new Set(
+            (Array.isArray(amounts) ? amounts : [])
+              .map((n) => Math.round(Number(n)))
+              .filter((n) => Number.isFinite(n) && n > 0)
+          )
+        ).sort((a, b) => a - b);
+        set({ quickAmounts: sanitized });
+      },
+      showCustomerBalanceInModal: true,
+      setShowCustomerBalanceInModal: (enabled) => set({ showCustomerBalanceInModal: Boolean(enabled) }),
+
       // ─── Operational Data ───────────────────────────────────────────────────────
       dashboard: INITIAL_DASHBOARD,
       selectedDate: getTodayIso(),
@@ -338,6 +353,8 @@ const useAppStore = create(
         clientId: state.clientId,
         theme: state.theme,
         language: state.language,
+        quickAmounts: state.quickAmounts,
+        showCustomerBalanceInModal: state.showCustomerBalanceInModal,
       }),
       onRehydrateStorage: () => (state) => {
         // Enforce strict 24-hour re-authentication policy
