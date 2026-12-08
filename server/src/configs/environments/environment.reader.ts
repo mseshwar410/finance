@@ -11,7 +11,7 @@ export class ConfigReader {
     private static readonly configCache = new Map<string, Partial<AppConfig>>();
 
     private constructor() {
-        const env = process.env.NODE_ENV;
+        const env = process.env.NODE_ENV || 'production';
 
         try {
             // Load .env file if present

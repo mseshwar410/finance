@@ -14,10 +14,6 @@
     ],
     "rewrites": [
         {
-            "source": "/api/:path*",
-            "destination": "https://loan-management-qk98.onrender.com/api/:path*"
-        },
-        {
             "source": "/(.*)",
             "destination": "/index.html"
         }

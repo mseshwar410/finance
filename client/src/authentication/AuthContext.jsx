@@ -42,7 +42,9 @@ export const AuthProvider = ({ children }) => {
 
   const refreshAccessToken = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}/auth/refresh`, {
+      const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
+      const apiVersion = import.meta.env.VITE_API_VERSION || 'v1';
+      const response = await fetch(`${apiBaseUrl}/api/${apiVersion}/auth/refresh`, {
         method: 'POST',
         credentials: 'include', // Include cookies
       });

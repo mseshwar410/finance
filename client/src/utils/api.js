@@ -6,8 +6,8 @@ export function useApi() {
 
   const request = async (path, options = {}) => {
     const { showErrorToast = true, showSuccessToast = false, successMessage, ...fetchOptions } = options;
-    const baseUrl = import.meta.env.VITE_API_BASE_URL;
-    const version = import.meta.env.VITE_API_VERSION;
+    const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
+    const version = import.meta.env.VITE_API_VERSION || 'v1';
     const url = `${baseUrl}/api/${version}${path.startsWith('/') ? path : `/${path}`}`;
 
     try {

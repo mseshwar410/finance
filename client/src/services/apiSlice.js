@@ -18,8 +18,10 @@ const customBaseQuery = async (args, api, extraOptions) => {
           const isExpired = payload.exp * 1000 <= Date.now();
           if (isExpired) {
             // Token is expired, try to refresh
+            const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
+            const apiVersion = import.meta.env.VITE_API_VERSION || 'v1';
             const refreshResponse = await fetch(
-              `${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}/auth/refresh`,
+              `${apiBaseUrl}/api/${apiVersion}/auth/refresh`,
               {
                 method: 'POST',
                 credentials: 'include',
@@ -47,7 +49,9 @@ const customBaseQuery = async (args, api, extraOptions) => {
     }
   }
 
-  const baseUrl = `${import.meta.env.VITE_API_BASE_URL}/api/${import.meta.env.VITE_API_VERSION}`;
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
+  const apiVersion = import.meta.env.VITE_API_VERSION || 'v1';
+  const baseUrl = `${apiBaseUrl}/api/${apiVersion}`;
   const rawBaseQuery = fetchBaseQuery({
     baseUrl,
     prepareHeaders: (headers) => {
