@@ -8,6 +8,9 @@
     "dev:client": "npm --prefix client run dev",
     "dev:mobile": "npm --prefix mobile-client run start"
   },
+  "dependencies": {
+    "@fastify/compress": "^8.0.1"
+  },
   "devDependencies": {
     "concurrently": "^9.1.2"
   }
