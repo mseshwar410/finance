@@ -178,7 +178,7 @@
   "loading-addresses": "Loading addresses...",
   "failed-to-load-addresses": "Failed to load addresses",
   "retry": "Retry",
-  "total-count": "{{count}} Total",
+  "total-count": "Total {{count}}",
   "search-address-placeholder": "Search by name, mobile, city, or ID...",
   "filter": "Filter",
   "add-new": "Add New",
