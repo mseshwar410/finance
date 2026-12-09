@@ -103,11 +103,6 @@
     "database": {
         "sql": {
             "connectionLimit": 10,
-            "host": "varavu112026-finserdeveloper-5937.j.aivencloud.com",
-            "port": 25383,
-            "username": "avnadmin",
-            "password": "AVNS_3xbRk0U5Gz1YzytrlnF",
-            "database": "ak_dev",
             "allowSeed": false,
             "performance": {
                 "poolTimeout": 60,

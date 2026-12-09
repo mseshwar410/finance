@@ -126,11 +126,11 @@ export const interceptorSchema = z.object({
 // -------------------------------------------- Database --------------------------------------------
 
 const sqlRule = z.object({
-    host: z.string(),
-    port: z.number().min(1).max(65535),
-    username: z.string().min(1),
-    password: z.string().min(1),
-    database: z.string().min(1),
+    host: z.string().optional(),
+    port: z.number().min(1).max(65535).optional(),
+    username: z.string().min(1).optional(),
+    password: z.string().min(1).optional(),
+    database: z.string().min(1).optional(),
     connectionLimit: z.number(),
     allowSeed: z.boolean(),
     performance: z.object({

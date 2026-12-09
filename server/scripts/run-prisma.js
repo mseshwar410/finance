@@ -48,18 +48,22 @@ async function runPrismaCommand() {
             }
         }
 
-        // Get the config instance
-        const appConfig = ConfigReader.getInstance().config;
+        // Load environment variables via ConfigReader (.env support) without constructing DB credentials
+        ConfigReader.getInstance();
 
-        // Extract database configuration
-        const dbConfig = appConfig.database?.sql || {};
-        const { username, password, host, port, database } = dbConfig;
+        const DATABASE_URL = process.env.DATABASE_URL;
+        if (!DATABASE_URL) {
+            throw new Error('DATABASE_URL environment variable is required.');
+        }
 
-        const encodedPassword = encodeURIComponent(password);
-        const DATABASE_URL = `mysql://${username}:${encodedPassword}@${host}:${port}/${database}?connection_limit=${1}`;
-        console.log(`Using DATABASE_URL: mysql://${username}:***@${host}:${port}/${database}`);
+        try {
+            const parsed = new URL(DATABASE_URL);
+            console.log(`Using DATABASE_URL: ${parsed.protocol}//${parsed.username}:***@${parsed.host}${parsed.pathname}`);
+        } catch {
+            console.log('Using DATABASE_URL from environment');
+        }
 
-        // Run Prisma command with the constructed DATABASE_URL
+        // Run Prisma command strictly with DATABASE_URL from environment
         const result = spawnSync('npx', ['prisma', ...prismaArgs], {
             stdio: 'inherit',
             env: {

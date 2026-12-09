@@ -72,21 +72,6 @@ export class ConfigReader {
                 mergedConfigs.server.host = '0.0.0.0';
             }
 
-            // Database overrides from environment variables
-            if (process.env.DB_HOST || process.env.DB_PORT || process.env.DB_USERNAME || process.env.DB_PASSWORD || process.env.DB_DATABASE) {
-                if (!mergedConfigs.database) {
-                    mergedConfigs.database = {} as any;
-                }
-                if (!mergedConfigs.database.sql) {
-                    mergedConfigs.database.sql = {} as any;
-                }
-                if (process.env.DB_HOST) mergedConfigs.database.sql.host = process.env.DB_HOST;
-                if (process.env.DB_PORT) mergedConfigs.database.sql.port = Number(process.env.DB_PORT);
-                if (process.env.DB_USERNAME) mergedConfigs.database.sql.username = process.env.DB_USERNAME;
-                if (process.env.DB_PASSWORD) mergedConfigs.database.sql.password = process.env.DB_PASSWORD;
-                if (process.env.DB_DATABASE) mergedConfigs.database.sql.database = process.env.DB_DATABASE;
-            }
-
             // Validate and initialize the configuration
             this.config = this.applyValidation(mergedConfigs as AppConfig);
 

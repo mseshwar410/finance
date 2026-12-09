@@ -7,7 +7,7 @@ import { seedDatabase } from './seed';
 const { sql } = appConfig.database;
 
 if (!process.env.DATABASE_URL) {
-    process.env.DATABASE_URL = `mysql://${sql.username}:${sql.password}@${sql.host}:${sql.port}/${sql.database}?connection_limit=${sql.connectionLimit}&pool_timeout=${sql.performance.poolTimeout}&socket_timeout=${sql.performance.socketTimeout}&connect_timeout=${sql.performance.connectTimeout}&sslmode=PREFERRED&query_timeout=${sql.performance.queryTimeout}`;
+    throw new Error('DATABASE_URL environment variable is required.');
 }
 
 @Injectable()
@@ -131,10 +131,19 @@ export class PrismaService extends PrismaClient implements OnApplicationBootstra
 
     // Add connection pool status for monitoring
     getConnectionInfo() {
+        let maskedConnectionString = 'not-configured';
+        if (process.env.DATABASE_URL) {
+            try {
+                const parsed = new URL(process.env.DATABASE_URL);
+                maskedConnectionString = `${parsed.protocol}//${parsed.username}:***@${parsed.host}${parsed.pathname}`;
+            } catch {
+                maskedConnectionString = 'configured';
+            }
+        }
         return {
             isConnected: PrismaService.isConnected,
             isSeeded: PrismaService.isSeeded,
-            connectionString: `mysql://${sql.username}:***@${sql.host}:${sql.port}/${sql.database}`, // Masked connection string
+            connectionString: maskedConnectionString,
             performanceConfig: {
                 poolTimeout: sql.performance.poolTimeout,
                 socketTimeout: sql.performance.socketTimeout,
