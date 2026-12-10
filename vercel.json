@@ -3,11 +3,16 @@
   "services": {
     "client": {
       "root": "client",
-      "framework": "vite"
+      "framework": "vite",
+      "installCommand": "npm install --include=dev",
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist"
     },
     "server": {
       "root": "server",
-      "framework": "nestjs"
+      "framework": "nestjs",
+      "installCommand": "npm install --include=dev",
+      "buildCommand": "npm run build"
     }
   },
   "rewrites": [

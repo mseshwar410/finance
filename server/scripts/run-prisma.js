@@ -51,16 +51,19 @@ async function runPrismaCommand() {
         // Load environment variables via ConfigReader (.env support) without constructing DB credentials
         ConfigReader.getInstance();
 
+        const isGenerateOnly = prismaArgs[0] === 'generate';
         const DATABASE_URL = process.env.DATABASE_URL;
-        if (!DATABASE_URL) {
+        if (!DATABASE_URL && !isGenerateOnly) {
             throw new Error('DATABASE_URL environment variable is required.');
         }
 
-        try {
-            const parsed = new URL(DATABASE_URL);
-            console.log(`Using DATABASE_URL: ${parsed.protocol}//${parsed.username}:***@${parsed.host}${parsed.pathname}`);
-        } catch {
-            console.log('Using DATABASE_URL from environment');
+        if (DATABASE_URL) {
+            try {
+                const parsed = new URL(DATABASE_URL);
+                console.log(`Using DATABASE_URL: ${parsed.protocol}//${parsed.username}:***@${parsed.host}${parsed.pathname}`);
+            } catch {
+                console.log('Using DATABASE_URL from environment');
+            }
         }
 
         // Run Prisma command strictly with DATABASE_URL from environment
@@ -68,7 +71,7 @@ async function runPrismaCommand() {
             stdio: 'inherit',
             env: {
                 ...process.env,
-                DATABASE_URL
+                ...(DATABASE_URL ? { DATABASE_URL } : {})
             }
         });
 
