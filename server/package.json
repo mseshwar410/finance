@@ -6,7 +6,7 @@
     "private": true,
     "license": "UNLICENSED",
     "scripts": {
-        "build": "nest build && cross-env NODE_ENV=production node scripts/run-prisma.js generate",
+        "build": "nest build && cross-env NODE_ENV=production node scripts/run-prisma.js generate && node scripts/bundle.js",
         "debug": "nest start --debug --watch",
         "predev": "cross-env NODE_ENV=development node scripts/run-prisma.js generate",
         "dev": "cross-env NODE_ENV=development nest start --watch",
@@ -79,6 +79,7 @@
         "@types/node": "^22.15.32",
         "@types/nodemailer": "^8.0.1",
         "@types/supertest": "^6.0.2",
+        "esbuild": "^0.28.2",
         "jest": "^29.7.0",
         "source-map-support": "^0.5.21",
         "supertest": "^7.0.0",

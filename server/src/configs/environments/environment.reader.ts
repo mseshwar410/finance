@@ -14,10 +14,18 @@ export class ConfigReader {
         const env = process.env.NODE_ENV || 'production';
 
         try {
+            const resolveConfigPath = (relativePath: string): string => {
+                const candidates = [
+                    path.resolve(process.cwd(), relativePath),
+                    path.resolve(__dirname, relativePath),
+                    path.resolve(__dirname, '..', relativePath),
+                    path.resolve(__dirname, '../../../', relativePath)
+                ];
+                return candidates.find(candidate => fs.existsSync(candidate)) || candidates[0];
+            };
+
             // Load .env file if present
-            const envFilePath = fs.existsSync(path.resolve(process.cwd(), '.env'))
-                ? path.resolve(process.cwd(), '.env')
-                : path.resolve(__dirname, '../../../.env');
+            const envFilePath = resolveConfigPath('.env');
             if (fs.existsSync(envFilePath)) {
                 const content = fs.readFileSync(envFilePath, 'utf8');
                 for (const line of content.split('\n')) {
@@ -44,13 +52,9 @@ export class ConfigReader {
                 return;
             }
 
-            // Construct absolute paths to the JSON configuration files with fallback relative to __dirname
-            const basePath = fs.existsSync(path.resolve(process.cwd(), 'envs/base.json'))
-                ? path.resolve(process.cwd(), 'envs/base.json')
-                : path.resolve(__dirname, '../../../envs/base.json');
-            const envPath = fs.existsSync(path.resolve(process.cwd(), `envs/${env}.json`))
-                ? path.resolve(process.cwd(), `envs/${env}.json`)
-                : path.resolve(__dirname, `../../../envs/${env}.json`);
+            // Construct absolute paths to the JSON configuration files with bundled & unbundled fallbacks
+            const basePath = resolveConfigPath('envs/base.json');
+            const envPath = resolveConfigPath(`envs/${env}.json`);
 
             // Read configurations in parallel
             const [baseConfig, envConfig] = this.readConfigFilesParallel(basePath, envPath);

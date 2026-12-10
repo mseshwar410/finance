@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import compression from '@fastify/compress';
 import fastifyCookies from '@fastify/cookie';
@@ -7,18 +8,13 @@ import fastifyHelmet from '@fastify/helmet';
 import fastifyMultipart from '@fastify/multipart';
 import fastifyRateLimit from '@fastify/rate-limit';
 import { fastifyStatic } from '@fastify/static';
+import fastifyView from '@fastify/view';
 import { Logger, VersioningType } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import * as chalk from 'chalk';
-import {
-    Chalk,
-    HttpExceptionFilter,
-    PayloadGuard,
-    RequestX,
-    ResponseTransformInterceptor,
-    fileCleaner
-} from '~/common';
+import * as handlebars from 'handlebars';
+import { Chalk, HttpExceptionFilter, PayloadGuard, RequestX, ResponseTransformInterceptor, fileCleaner } from '~/common';
 import { AppModule } from './app.module';
 import { appConfig } from './configs';
 
@@ -173,15 +169,23 @@ class App {
 
         // Register static file serving with optimization settings
         if (appConfig.plugins.static.enabled) {
-            await this.app.register(fastifyStatic, {
-                root: join(__dirname, '..', appConfig.plugins.static.root), // Root directory for static files
-                prefix: appConfig.plugins.static.prefix, // URL prefix for static files
-                cacheControl: appConfig.plugins.static.cacheControl, // Enable Cache-Control headers
-                maxAge: appConfig.plugins.static.maxAge, // Cache duration for static files
-                etag: appConfig.plugins.static.etag, // Enable ETags for better caching
-                lastModified: appConfig.plugins.static.lastModified, // Enable Last-Modified headers
-                immutable: appConfig.plugins.static.immutable // Mark static assets as immutable for better caching
-            });
+            const staticRoot = [
+                join(process.cwd(), 'public'),
+                join(__dirname, 'public'),
+                join(__dirname, '..', appConfig.plugins.static.root)
+            ].find(candidate => existsSync(candidate));
+
+            if (staticRoot) {
+                await this.app.register(fastifyStatic, {
+                    root: staticRoot, // Root directory for static files
+                    prefix: appConfig.plugins.static.prefix, // URL prefix for static files
+                    cacheControl: appConfig.plugins.static.cacheControl, // Enable Cache-Control headers
+                    maxAge: appConfig.plugins.static.maxAge, // Cache duration for static files
+                    etag: appConfig.plugins.static.etag, // Enable ETags for better caching
+                    lastModified: appConfig.plugins.static.lastModified, // Enable Last-Modified headers
+                    immutable: appConfig.plugins.static.immutable // Mark static assets as immutable for better caching
+                });
+            }
         }
 
         // Configure rate limiting with settings from config if enabled
@@ -304,13 +308,24 @@ class App {
         }
     }
 
-    // Set up the view engine using configuration
-    setupViewEngine() {
-        this.app.setViewEngine({
+    // Set up the view engine using static imports so esbuild bundles without dynamic require()
+    async setupViewEngine() {
+        const templatesDir = [
+            join(process.cwd(), appConfig.views.templatesDir),
+            join(__dirname, 'views'),
+            join(__dirname, '../..', appConfig.views.templatesDir)
+        ].find(candidate => existsSync(candidate));
+
+        if (!templatesDir) {
+            return;
+        }
+
+        const appInstance = this.app.getHttpAdapter().getInstance();
+        await appInstance.register(fastifyView as any, {
             engine: {
-                [appConfig.views.engine]: require(appConfig.views.engine) // Template engine (handlebars, ejs, etc.)
+                handlebars
             },
-            templates: join(__dirname, '../..', appConfig.views.templatesDir) // Templates directory
+            root: templatesDir
         });
     }
 
@@ -331,7 +346,7 @@ class App {
                 Promise.resolve(this.setupGuards()),
                 Promise.resolve(this.setUpFilters()),
                 Promise.resolve(this.setUpInterceptors()),
-                Promise.resolve(this.setupViewEngine()),
+                this.setupViewEngine(),
                 this.enableShutdownHooks()
             ]);
 
