@@ -69,13 +69,19 @@ async function runPrismaCommand() {
         // Run Prisma command strictly with DATABASE_URL from environment
         const result = spawnSync('npx', ['prisma', ...prismaArgs], {
             stdio: 'inherit',
+            shell: process.platform === 'win32',
             env: {
                 ...process.env,
                 ...(DATABASE_URL ? { DATABASE_URL } : {})
             }
         });
 
-        process.exit(result.status ?? 0);
+        if (result.error) {
+            console.error('Failed to execute prisma:', result.error);
+            process.exit(1);
+        }
+
+        process.exit(result.status ?? 1);
     } catch (error) {
         console.error('Failed to load configuration:', error.message);
         console.error('Error details:', error);

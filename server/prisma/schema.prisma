@@ -193,6 +193,7 @@ model Customer {
 
   @@index([customerCode])
   @@index([phone])
+  @@map("customer")
 }
 
 model Document {
@@ -205,6 +206,8 @@ model Document {
   docUrl    String? // File upload URL
 
   uploadedAt DateTime @default(now())
+
+  @@map("document")
 }
 
 model Subscription {
@@ -221,6 +224,8 @@ model Subscription {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@map("subscription")
 }
 
 model Line {
