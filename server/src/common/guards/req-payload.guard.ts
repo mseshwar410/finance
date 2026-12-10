@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { BadRequestException, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -58,16 +59,27 @@ export class PayloadGuard implements CanActivate {
     private readonly uploadDir: string;
 
     constructor(private readonly reflector: Reflector) {
-        this.uploadDir = path.resolve('uploads');
-        // Ensure upload directory exists at startup
-        this.ensureUploadDir();
+        const isServerless = Boolean(
+            process.env.VERCEL === '1' ||
+            process.env.AWS_LAMBDA_FUNCTION_NAME ||
+            process.env.NOW_REGION
+        );
+        this.uploadDir = isServerless
+            ? path.join(os.tmpdir(), 'uploads')
+            : path.resolve('uploads');
+        // Ensure upload directory exists at startup without crashing on read-only filesystems
+        void this.ensureUploadDir();
     }
 
     private async ensureUploadDir(): Promise<void> {
         try {
             await fs.promises.access(this.uploadDir);
         } catch {
-            await fs.promises.mkdir(this.uploadDir, { recursive: true });
+            try {
+                await fs.promises.mkdir(this.uploadDir, { recursive: true });
+            } catch {
+                // Ignore directory creation failures on read-only filesystems
+            }
         }
     }
 
