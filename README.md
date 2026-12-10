@@ -117,3 +117,9 @@ cd client
 npm install
 npm run dev        # Runs React Vite server
 ```
+
+---
+
+## Deployment Note
+- Deployed on Vercel / Railway with environment-based `DATABASE_URL` configuration.
+
