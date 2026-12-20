@@ -123,7 +123,52 @@ export class AddNewAddressService {
         });
     }
 
+    private async syncActiveCustomerAreas(clientId: number) {
+        const [customerRows, existingRows] = await Promise.all([
+            this.prisma.customer.findMany({
+                where: {
+                    clientId,
+                    status: 'ACTIVE',
+                    area: { not: null }
+                },
+                select: { area: true },
+                distinct: ['area']
+            }),
+            (this.prisma as any).lineArea.findMany({
+                where: { clientId },
+                select: { name: true }
+            })
+        ]);
+
+        const existingNames = new Set(
+            existingRows.map((r: any) => String(r.name || '').trim().toLowerCase()).filter(Boolean)
+        );
+        const toCreate: { clientId: number; name: string; lineNumber: null; isActive: boolean }[] = [];
+
+        for (const row of customerRows) {
+            const clean = String(row.area || '').trim();
+            if (!clean || clean === '—' || clean === '-') continue;
+            const key = clean.toLowerCase();
+            if (existingNames.has(key)) continue;
+            existingNames.add(key);
+            toCreate.push({
+                clientId,
+                name: clean,
+                lineNumber: null,
+                isActive: true
+            });
+        }
+
+        if (toCreate.length > 0) {
+            await (this.prisma as any).lineArea.createMany({
+                data: toCreate,
+                skipDuplicates: true
+            });
+        }
+    }
+
     async getStoredAreas(clientId: number) {
+        await this.syncActiveCustomerAreas(clientId);
         const rows = await (this.prisma as any).lineArea.findMany({
             where: {
                 clientId,
@@ -137,6 +182,7 @@ export class AddNewAddressService {
     }
 
     async getLineAreas(clientId: number) {
+        await this.syncActiveCustomerAreas(clientId);
         return (this.prisma as any).lineArea.findMany({
             where: {
                 clientId,
@@ -148,7 +194,7 @@ export class AddNewAddressService {
 
     async createLineArea(clientId: number, name: string, lineNumber?: number | null) {
         const cleanName = String(name || '').trim();
-        if (!cleanName) {
+        if (!cleanName || cleanName === '—' || cleanName === '-') {
             throw new BadRequestException('Area name is required');
         }
 
@@ -166,14 +212,32 @@ export class AddNewAddressService {
             });
         }
 
-        return (this.prisma as any).lineArea.create({
-            data: {
-                clientId,
-                name: cleanName,
-                lineNumber: lineNumber ?? null,
-                isActive: true
+        try {
+            return await (this.prisma as any).lineArea.create({
+                data: {
+                    clientId,
+                    name: cleanName,
+                    lineNumber: lineNumber ?? null,
+                    isActive: true
+                }
+            });
+        } catch (err: any) {
+            if (err?.code === 'P2002') {
+                const retryExisting = await (this.prisma as any).lineArea.findFirst({
+                    where: { clientId, name: cleanName }
+                });
+                if (retryExisting) {
+                    return (this.prisma as any).lineArea.update({
+                        where: { id: retryExisting.id },
+                        data: {
+                            isActive: true,
+                            ...(lineNumber !== undefined ? { lineNumber } : {})
+                        }
+                    });
+                }
             }
-        });
+            throw err;
+        }
     }
 
     async toggleLineArea(clientId: number, id: number) {

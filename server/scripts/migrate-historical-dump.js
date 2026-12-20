@@ -346,6 +346,22 @@ async function runMigration() {
       });
     }
 
+    if (!args.dryRun) {
+      const syncedAreas = await prisma.$executeRawUnsafe(
+        "INSERT IGNORE INTO `line_areas` (`clientId`, `name`, `isActive`, `createdAt`, `updatedAt`) " +
+        "SELECT DISTINCT `clientId`, TRIM(`area`), 1, NOW(), NOW() FROM `customer` " +
+        "WHERE `status` = 'ACTIVE' AND `area` IS NOT NULL AND TRIM(`area`) NOT IN ('', '—', '-')"
+      );
+      const areaCountRows = await prisma.$queryRawUnsafe('SELECT COUNT(*) AS total FROM `line_areas`');
+      summary.push({
+        table: 'line_areas (synced)',
+        dumpRows: 0,
+        inserted: Number(syncedAreas || 0),
+        skipped: 0,
+        dbTotalAfter: Number(areaCountRows[0]?.total || 0),
+      });
+    }
+
     console.log('\nMigration Summary:');
     console.table(summary);
     if (args.dryRun) {
