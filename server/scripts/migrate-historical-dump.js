@@ -20,6 +20,27 @@ const TABLE_NAME_MAP = {
 
 const SKIP_TABLES = new Set(['_prisma_migrations']);
 
+const TRUNCATE_ORDER = [
+  'chits_entry',
+  'chits',
+  'vouchers',
+  'cash_in_hand',
+  'collections',
+  'loan_renewal_history',
+  'loan_accounts',
+  'expense_masters',
+  'document',
+  'subscription',
+  'customer',
+  'line_areas',
+  'lines',
+  'organztion',
+  'organztion_users',
+  'role_permissions',
+  'permissions',
+  'roles',
+];
+
 const MIGRATION_ORDER = [
   'roles',
   'permissions',
@@ -58,12 +79,14 @@ const AUTO_INCREMENT_TABLES = new Set([
 ]);
 
 function parseArgs(argv) {
-  const args = { file: null, dryRun: false, batchSize: 100 };
+  const args = { file: null, dryRun: false, append: false, batchSize: 100 };
   for (const arg of argv) {
     if (arg.startsWith('--file=')) {
       args.file = arg.slice('--file='.length);
     } else if (arg === '--dry-run') {
       args.dryRun = true;
+    } else if (arg === '--append') {
+      args.append = true;
     } else if (arg.startsWith('--batch-size=')) {
       const n = Number.parseInt(arg.slice('--batch-size='.length), 10);
       if (Number.isFinite(n) && n > 0 && n <= 500) args.batchSize = n;
@@ -266,6 +289,13 @@ async function runMigration() {
   try {
     if (!args.dryRun) {
       await prisma.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0');
+      if (!args.append) {
+        console.log('Truncating existing tables in target database...');
+        for (const tableName of TRUNCATE_ORDER) {
+          await prisma.$executeRawUnsafe(`TRUNCATE TABLE \`${tableName}\``);
+        }
+        console.log(`Cleared ${TRUNCATE_ORDER.length} tables.`);
+      }
     }
 
     for (const tableName of MIGRATION_ORDER) {
