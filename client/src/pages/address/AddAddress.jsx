@@ -6,7 +6,7 @@ import { useFormContext } from 'react-hook-form';
 import { FormContainer, FormSection, InputField, SelectField, TextAreaField } from '~components/forms';
 import { getAddressSchema } from '~src/schemas/addressSchema';
 import { useGetPincodeDetailsQuery } from '~services/pincodeApi';
-import { useCreateAddressMutation, useGetAddressesQuery, useLazyGetAddressByIdQuery } from '~services/apiSlice';
+import { useCreateAddressMutation, useGetLineAreasQuery, useLazyGetAddressByIdQuery } from '~services/apiSlice';
 import { toast } from 'sonner';
 
 import MapModal from '../../components/MapModal';
@@ -184,13 +184,20 @@ function AddressFormFields({ isSubmitting }) {
     }
   };
 
-  const { data: allAddressesData } = useGetAddressesQuery();
-  const storedAreaOptions = useMemo(() => {
-    const list = allAddressesData?.data || allAddressesData || [];
+  const { data: lineAreasData, isLoading: isLoadingLineAreas } = useGetLineAreasQuery();
+  const enabledLineAreaOptions = useMemo(() => {
+    const list = lineAreasData?.data || lineAreasData || [];
     if (!Array.isArray(list)) return [];
-    const unique = Array.from(new Set(list.map((a) => String(a.area || '').trim()).filter(Boolean)));
-    return unique.sort((a, b) => a.localeCompare(b)).map((a) => ({ value: a, label: a }));
-  }, [allAddressesData]);
+    const unique = Array.from(
+      new Set(
+        list
+          .filter((item) => item && item.isActive)
+          .map((item) => String(item.name || '').trim())
+          .filter(Boolean)
+      )
+    );
+    return unique.sort((a, b) => a.localeCompare(b)).map((name) => ({ value: name, label: name }));
+  }, [lineAreasData]);
 
   const pincode = watch('pincode');
 
@@ -201,9 +208,18 @@ function AddressFormFields({ isSubmitting }) {
   useEffect(() => {
     const isValid = pincode && /^\d{6}$/.test(pincode);
     if (!isValid) {
-      // Prioritize stored areas when PIN Code is not provided
-      const stored = Array.isArray(storedAreaOptions) ? storedAreaOptions : [];
-      setAreaOptions([{ value: '', label: t('select-area') }, ...stored]);
+      if (isLoadingLineAreas) {
+        setIsLoadingAreas(true);
+        setAreaOptions([{ value: '', label: t('loading-areas') }]);
+        return;
+      }
+
+      const options = [...enabledLineAreaOptions];
+      const currentArea = String(getValues('area') || '').trim();
+      if (currentArea && !options.some((opt) => opt.value === currentArea)) {
+        options.push({ value: currentArea, label: currentArea });
+      }
+      setAreaOptions([{ value: '', label: t('select-area') }, ...options]);
       setIsLoadingAreas(false);
       return;
     }
@@ -242,7 +258,7 @@ function AddressFormFields({ isSubmitting }) {
     } else {
       setAreaOptions([{ value: '', label: t('no-areas-found') }]);
     }
-  }, [pincode, pincodeData, isFetchingPincode, pincodeError, storedAreaOptions, setValue, getValues, t]);
+  }, [pincode, pincodeData, isFetchingPincode, pincodeError, enabledLineAreaOptions, isLoadingLineAreas, setValue, getValues, t]);
 
   const tabs = [
     { id: 'personal', label: t('personal-info'), icon: User, color: 'blue' },
@@ -288,7 +304,7 @@ function AddressFormFields({ isSubmitting }) {
     <div className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col min-h-[460px] md:min-h-[500px]">
       {/* Tabs Navigation */}
       <div className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-3 py-2 sm:px-4">
-        <div className="flex flex-wrap gap-1 sm:gap-2">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -298,7 +314,7 @@ function AddressFormFields({ isSubmitting }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${isActive
+                className={`relative flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${isActive
                   ? 'bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-md shadow-purple-500/20'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
@@ -318,7 +334,7 @@ function AddressFormFields({ isSubmitting }) {
       </div>
 
       {/* Tab Panels */}
-      <div className="p-4 sm:p-6 flex-1">
+      <div className="p-3 sm:p-6 flex-1">
         {/* Personal Information Tab (Required Fields) */}
         <div className={activeTab === 'personal' ? 'block' : 'hidden'}>
           <FormSection
@@ -327,12 +343,12 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="blue"
             className="mb-0"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               <SelectField name="title" label={t('title')} options={titleOptions} compact />
               <InputField name="name" label={t('first-name')} placeholder="First name" compact required />
               <InputField name="surname" label={t('surname')} placeholder="Surname" compact />
-              <div className="flex items-end gap-2">
-                <div className="flex-1">
+              <div className="flex flex-row items-end gap-2">
+                <div className="flex-1 min-w-0">
                   <InputField name="mobileNumber" label={t('mobile-number')} type="tel" placeholder="10-digit mobile" compact required />
                 </div>
                 {extraPhoneCount < 2 && (
@@ -400,15 +416,15 @@ function AddressFormFields({ isSubmitting }) {
               </div>
             </div>
             <div className="mt-3 sm:mt-4">
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <span>{t('full-address')}</span>
                   <span className="text-red-500">*</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => setIsMapOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/30 rounded-lg text-xs font-semibold hover:bg-blue-100 dark:hover:bg-blue-950/30 active:bg-blue-200 dark:active:bg-blue-950/40 transition-all cursor-pointer font-inter animate-pulse hover:animate-none"
+                  className="shrink-0 flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/30 rounded-lg text-xs font-semibold hover:bg-blue-100 dark:hover:bg-blue-950/30 active:bg-blue-200 dark:active:bg-blue-950/40 transition-all cursor-pointer font-inter animate-pulse hover:animate-none"
                 >
                   <MapPin size={13} className="text-blue-500" />
                   {t('locate-on-map')}
@@ -434,7 +450,7 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="blue"
             className="mb-0"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               <SelectField name="fatherTitle" label={t('father-title')} options={fatherTitleOptions} compact />
               <InputField name="fatherName" label={t('father-name')} placeholder="Father's name" compact />
               <InputField name="dob" label={t('dob')} type="date" compact />
@@ -451,7 +467,7 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="orange"
             className="mb-0"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <InputField name="idProof1" label={t('id-proof-1')} placeholder="e.g. PAN card" compact />
               <InputField name="idProof2" label={t('id-proof-2')} placeholder="e.g. Voter ID" compact />
               <InputField name="addressProof1" label={t('address-proof-1')} placeholder="e.g. Utility bill" compact />
@@ -468,7 +484,7 @@ function AddressFormFields({ isSubmitting }) {
             iconColor="cyan"
             className="mb-0"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <InputField name="shopType" label={t('shop-type')} placeholder="e.g. Retail" compact />
               <InputField name="shopName" label={t('shop-name')} placeholder="Shop name" compact />
             </div>
@@ -477,13 +493,13 @@ function AddressFormFields({ isSubmitting }) {
       </div>
 
       {/* Footer Navigation Buttons */}
-      <div className="bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 px-4 py-3 sm:px-6 flex justify-between items-center">
+      <div className="bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 px-3 py-3 sm:px-6 flex flex-wrap justify-between items-center gap-2">
         <div>
           {activeTab !== 'personal' && (
             <button
               type="button"
               onClick={handlePrev}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 border border-slate-300 dark:border-slate-700 shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 border border-slate-300 dark:border-slate-700 shadow-sm cursor-pointer"
             >
               <ChevronLeft size={16} />
               {t('previous')}
@@ -491,12 +507,12 @@ function AddressFormFields({ isSubmitting }) {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           {activeTab !== 'business' && (
             <button
               type="button"
               onClick={handleNext}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 border border-slate-300 dark:border-slate-700 shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 border border-slate-300 dark:border-slate-700 shadow-sm cursor-pointer"
             >
               {t('next')}
               <ChevronRight size={16} />
@@ -507,7 +523,7 @@ function AddressFormFields({ isSubmitting }) {
             type="submit"
             form="address-form"
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white rounded-xl transition-all duration-200 shadow-md shadow-purple-500/25 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="flex items-center gap-1.5 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white rounded-xl transition-all duration-200 shadow-md shadow-purple-500/25 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <Save size={16} />
             {isSubmitting ? t('saving') : t('save-address')}

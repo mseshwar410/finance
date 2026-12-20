@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Calculator, Calendar, Coins, FileText, Search, TrendingDown, TrendingUp, X } from 'lucide-react-native';
 import tw from 'twrnc';
@@ -11,6 +11,60 @@ const fmt = (v) => {
   if (v === undefined || v === null || isNaN(v)) return '0';
   return Number(v).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 };
+
+const ThittamDetailModal = React.memo(function ThittamDetailModal({ detailModal, onClose }) {
+  if (!detailModal.visible) return null;
+
+  return (
+    <Modal
+      visible={detailModal.visible}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+    >
+      <Pressable
+        onPress={onClose}
+        style={tw`flex-1 bg-black/50 justify-center items-center px-5`}
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={tw`w-full max-w-sm bg-white rounded-2xl border border-slate-200 p-4`}
+        >
+          <View style={tw`flex-row items-center justify-between pb-3 border-b border-slate-100`}>
+            <Text style={tw`text-base font-bold text-slate-800`}>{detailModal.title}</Text>
+            <TouchableOpacity onPress={onClose} style={tw`p-1`}>
+              <X size={18} color="#64748b" />
+            </TouchableOpacity>
+          </View>
+
+          {detailModal.items.length === 0 ? (
+            <Text style={tw`text-xs text-slate-500 text-center py-6`}>No records found for this date.</Text>
+          ) : (
+            <ScrollView style={tw`mt-2 max-h-80`} showsVerticalScrollIndicator={false}>
+              {detailModal.items.map((item, idx) => (
+                <View key={item.id || idx} style={tw`flex-row items-center justify-between py-2.5 border-b border-slate-100`}>
+                  <View style={tw`flex-1 mr-2`}>
+                    <Text style={tw`text-xs font-bold text-slate-800`} numberOfLines={1}>
+                      {detailModal.type === 'chit'
+                        ? item.chitName || item.name || `Chit #${idx + 1}`
+                        : `${item.accountNo || ''} · ${item.customerName || item.name || 'Customer'}`}
+                    </Text>
+                    {item.paymentMode ? (
+                      <Text style={tw`text-[10px] text-slate-500 mt-0.5`}>{item.paymentMode}</Text>
+                    ) : null}
+                  </View>
+                  <Text style={tw`text-xs font-extrabold text-slate-800`}>
+                    ₹{fmt(item.amount || item.paidAmount || item.chitAmount || 0)}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+});
 
 function SheetRow({ label, value, isCurrency = true, badge = null, onPress = null, highlight = null }) {
   const bgStyle =
@@ -357,53 +411,10 @@ export default function ThittamScreen() {
       />
 
       {/* Breakdown Modal for Current/Overdue Collections & Chit Fund */}
-      <Modal
-        visible={detailModal.visible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDetailModal((prev) => ({ ...prev, visible: false }))}
-      >
-        <Pressable
-          onPress={() => setDetailModal((prev) => ({ ...prev, visible: false }))}
-          style={tw`flex-1 bg-black/50 justify-center items-center px-5`}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={tw`w-full max-w-sm bg-white rounded-2xl border border-slate-200 p-4`}
-          >
-            <View style={tw`flex-row items-center justify-between pb-3 border-b border-slate-100`}>
-              <Text style={tw`text-base font-bold text-slate-800`}>{detailModal.title}</Text>
-              <TouchableOpacity onPress={() => setDetailModal((prev) => ({ ...prev, visible: false }))} style={tw`p-1`}>
-                <X size={18} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            {detailModal.items.length === 0 ? (
-              <Text style={tw`text-xs text-slate-500 text-center py-6`}>No records found for this date.</Text>
-            ) : (
-              <ScrollView style={tw`mt-2 max-h-80`} showsVerticalScrollIndicator={false}>
-                {detailModal.items.map((item, idx) => (
-                  <View key={item.id || idx} style={tw`flex-row items-center justify-between py-2.5 border-b border-slate-100`}>
-                    <View style={tw`flex-1 mr-2`}>
-                      <Text style={tw`text-xs font-bold text-slate-800`} numberOfLines={1}>
-                        {detailModal.type === 'chit'
-                          ? item.chitName || item.name || `Chit #${idx + 1}`
-                          : `${item.accountNo || ''} · ${item.customerName || item.name || 'Customer'}`}
-                      </Text>
-                      {item.paymentMode ? (
-                        <Text style={tw`text-[10px] text-slate-500 mt-0.5`}>{item.paymentMode}</Text>
-                      ) : null}
-                    </View>
-                    <Text style={tw`text-xs font-extrabold text-slate-800`}>
-                      ₹{fmt(item.amount || item.paidAmount || item.chitAmount || 0)}
-                    </Text>
-                  </View>
-                ))}
-              </ScrollView>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <ThittamDetailModal
+        detailModal={detailModal}
+        onClose={() => setDetailModal((prev) => ({ ...prev, visible: false }))}
+      />
     </ScrollView>
   );
 }

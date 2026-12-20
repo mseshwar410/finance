@@ -1,24 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { 
-  GripVertical, 
-  Save, 
-  ArrowLeft, 
-  Info, 
-  AlertTriangle,
-  RefreshCw,
-  User,
-  Hash,
-  Wallet,
-  ChevronUp,
-  ChevronDown
-} from 'lucide-react';
-import { 
-  useGetLinesQuery, 
-  useGetCollectionOrderQuery, 
-  useSaveCollectionOrderMutation 
-} from '../../services/apiSlice';
+import { GripVertical, Save, ArrowLeft, Info, AlertTriangle, RefreshCw, User, Hash, Wallet, ChevronUp, ChevronDown } from 'lucide-react';
+import { useGetLinesQuery, useGetCollectionOrderQuery, useSaveCollectionOrderMutation } from '../../services/apiSlice';
 import { LineSelect } from '~components/forms';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -124,7 +108,7 @@ export default function CollectionOrder() {
     }
     try {
       const accountNumbers = items.map(item => item.accountNumber);
-      await saveOrder({ accounts: accountNumbers }).unwrap();
+      await saveOrder({ accounts: accountNumbers, lineNumber: parseInt(lineNo, 10) }).unwrap();
       toast.success(t('reorder-success') || 'Collection order saved successfully!');
       setHasUnsavedChanges(false);
       refetch();

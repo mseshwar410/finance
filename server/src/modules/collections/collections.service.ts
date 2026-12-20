@@ -271,7 +271,8 @@ export class CollectionsService {
             accountNo: col.loanAccount?.accountNo,
             customerName: col.loanAccount?.customer?.name || '',
             lineNumber: col.loanAccount?.lineNumber,
-            status: col.loanAccount?.status
+            status: col.loanAccount?.status,
+            closedDate: col.loanAccount?.closedDate || null
         }));
     }
 
@@ -293,15 +294,19 @@ export class CollectionsService {
         });
     }
 
-    async updateCollectionOrder(clientId: number, accounts: string[]) {
+    async updateCollectionOrder(clientId: number, accounts: string[], lineNumber?: number) {
         const operations = accounts.map((accountNoStr, i) => {
             const accountNo = Number.parseInt(accountNoStr, 10);
+            const whereClause: any = {
+                clientId,
+                accountNo: !isNaN(accountNo) ? accountNo : 0,
+                status: 'ACTIVE'
+            };
+            if (lineNumber !== undefined && !isNaN(lineNumber)) {
+                whereClause.lineNumber = lineNumber;
+            }
             return this.prisma.loanAccount.updateMany({
-                where: {
-                    clientId,
-                    accountNo: !isNaN(accountNo) ? accountNo : 0,
-                    status: 'ACTIVE'
-                },
+                where: whereClause,
                 data: {
                     collectionOrder: i + 1
                 }

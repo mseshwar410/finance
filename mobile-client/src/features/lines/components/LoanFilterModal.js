@@ -31,12 +31,7 @@ function LoanFilterModal({
       setDraftLoanType(loanTypeFilter);
       setDraftWeeklyDay(weeklyDayFilter);
       weeklyExpandAnim.setValue(loanTypeFilter === 'Weekly' ? 1 : 0);
-      modalAnim.setValue(0);
-      Animated.timing(modalAnim, {
-        toValue: 1,
-        duration: 110,
-        useNativeDriver: true,
-      }).start();
+      modalAnim.setValue(1);
     }
   }, [visible, loanTypeFilter, weeklyDayFilter, modalAnim, weeklyExpandAnim]);
 
@@ -50,18 +45,12 @@ function LoanFilterModal({
 
   const handleClose = useCallback(
     (afterClose) => {
-      Animated.timing(modalAnim, {
-        toValue: 0,
-        duration: 85,
-        useNativeDriver: true,
-      }).start(() => {
-        onClose();
-        if (typeof afterClose === 'function') {
-          afterClose();
-        }
-      });
+      onClose();
+      if (typeof afterClose === 'function') {
+        afterClose();
+      }
     },
-    [modalAnim, onClose]
+    [onClose]
   );
 
   const frequencyOptions = useMemo(

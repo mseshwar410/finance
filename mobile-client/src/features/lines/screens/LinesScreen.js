@@ -66,7 +66,7 @@ export default function LinesScreen() {
       }
       return [];
     } catch (err) {
-      console.error('loadLines error:', err);
+      console.error('loadLines error:', err?.response?.data || err?.message || err);
       return [];
     } finally {
       setLoading(false);

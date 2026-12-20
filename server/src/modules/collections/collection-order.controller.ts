@@ -49,7 +49,8 @@ export class CollectionOrderController {
             throw new BadRequestException('Accounts list must be an array');
         }
 
-        await this.collectionsService.updateCollectionOrder(clientId, body.accounts);
+        const parsedLineNumber = body.lineNumber ? Number.parseInt(body.lineNumber, 10) : undefined;
+        await this.collectionsService.updateCollectionOrder(clientId, body.accounts, parsedLineNumber);
         return { success: true, message: 'Collection order saved successfully' };
     }
 }

@@ -97,6 +97,13 @@ export default function AccountEdit() {
       setSearchError('');
       const raw = await triggerSearch({ accountNo, lineNumber: lineNo }).unwrap();
       const res = raw?.data || raw;
+      if (!res || String(res.status || '').toUpperCase() !== 'ACTIVE') {
+        setAccountDetails(null);
+        clearFormFields();
+        setSearchError('Account not active');
+        toast.error('Account not active');
+        return;
+      }
       setAccountDetails(res);
 
       // Populate edit fields

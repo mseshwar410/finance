@@ -8,7 +8,17 @@ export const extractArray = (res) => {
   return [];
 };
 
-export const getCleanDate = (val) => (val ? String(val).split('T')[0] : null);
+export const getCleanDate = (val) => {
+  if (!val) return null;
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(?:\.0+)?Z?$/i.test(str)) return str.slice(0, 10);
+  const ddmmyyyy = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  if (ddmmyyyy) return `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) return getLocalDateString(parsed);
+  return str.split('T')[0];
+};
 
 export const mapLineAccountsToCustomers = (accountsRes, collectionsRes, lineNumber, selectedDate) => {
   const accounts = extractArray(accountsRes);
@@ -34,17 +44,18 @@ export const mapLineAccountsToCustomers = (accountsRes, collectionsRes, lineNumb
     }
   });
 
-  // Index renewals by customerCode + '_' + previousCustomerAcNo and previousCustomerAcNo.
+  // Index active/newer renewals by customerCode + '_' + previousCustomerAcNo (and accountNo only when customerCode is missing).
   const renewalsByPrevAcc = new Map();
   accounts.forEach((acc) => {
     if (!acc) return;
-    const prevAcNo = String(acc.previousCustomerAcNo || '').trim();
-    const custCode = String(acc.customer?.customerCode || acc.customerCode || '').trim();
+    const accStatus = String(acc.status || '').toUpperCase();
+    if (accStatus === 'CLOSED') return;
+    const prevAcNo = String(acc.previousCustomerAcNo || '').trim().toLowerCase();
+    const custCode = String(acc.customer?.customerCode || acc.customerCode || '').trim().toLowerCase();
     if (prevAcNo) {
       if (custCode) {
         renewalsByPrevAcc.set(`${custCode}_${prevAcNo}`, acc);
-      }
-      if (!renewalsByPrevAcc.has(prevAcNo)) {
+      } else if (!renewalsByPrevAcc.has(prevAcNo)) {
         renewalsByPrevAcc.set(prevAcNo, acc);
       }
     }
@@ -119,6 +130,7 @@ export const mapLineAccountsToCustomers = (accountsRes, collectionsRes, lineNumb
       );
 
       let isRenewed = Boolean(previousCustomerAcNo || histFrom);
+      let isRenewedOut = String(acc.status || '').toUpperCase() === 'RENEWED';
       let renewedToAccountNo = null;
       let isClosedRenewedSameDay = false;
 
@@ -126,6 +138,7 @@ export const mapLineAccountsToCustomers = (accountsRes, collectionsRes, lineNumb
         const histTo = acc.renewedToHistory[0];
         const newAcc = histTo.newLoanAccount;
         isRenewed = true;
+        isRenewedOut = true;
         renewedToAccountNo = newAcc?.accountNo ? String(newAcc.accountNo) : null;
         const histDate = getCleanDate(histTo.renewalDate || newAcc?.openDate);
         if (cleanClosedDate && histDate && cleanClosedDate === histDate) {
@@ -134,15 +147,22 @@ export const mapLineAccountsToCustomers = (accountsRes, collectionsRes, lineNumb
       }
 
       if (isClosed && myAccNo) {
-        const renewalAcc = (custCode ? renewalsByPrevAcc.get(`${custCode}_${myAccNo}`) : null) || renewalsByPrevAcc.get(myAccNo);
+        const custKey = custCode.toLowerCase();
+        const accKey = myAccNo.toLowerCase();
+        const renewalAcc = custKey
+          ? renewalsByPrevAcc.get(`${custKey}_${accKey}`)
+          : renewalsByPrevAcc.get(accKey);
         if (renewalAcc) {
           const cleanRenewalOpenDate = getCleanDate(renewalAcc.openDate);
-          isRenewed = true;
-          if (!renewedToAccountNo) {
-            renewedToAccountNo = String(renewalAcc.accountNo || renewalAcc.enteredAccountNo || myAccNo);
-          }
-          if (cleanClosedDate && cleanRenewalOpenDate && cleanClosedDate === cleanRenewalOpenDate) {
-            isClosedRenewedSameDay = true;
+          if (!cleanClosedDate || !cleanRenewalOpenDate || cleanRenewalOpenDate >= cleanClosedDate) {
+            isRenewed = true;
+            isRenewedOut = true;
+            if (!renewedToAccountNo) {
+              renewedToAccountNo = String(renewalAcc.accountNo || renewalAcc.enteredAccountNo || myAccNo);
+            }
+            if (cleanClosedDate && cleanRenewalOpenDate && cleanClosedDate === cleanRenewalOpenDate) {
+              isClosedRenewedSameDay = true;
+            }
           }
         }
       }
@@ -172,6 +192,7 @@ export const mapLineAccountsToCustomers = (accountsRes, collectionsRes, lineNumb
         cleanClosedDate,
         cleanOpenDate,
         isRenewed,
+        isRenewedOut,
         isRenewedSameDay: isClosedRenewedSameDay,
         isClosedRenewedSameDay,
         isSameDayTransition,
@@ -189,9 +210,15 @@ export const mapLineAccountsToCustomers = (accountsRes, collectionsRes, lineNumb
         noOfDue: calculatedTotalDues,
         noOfDays: acc.noOfDays !== undefined ? acc.noOfDays : undefined,
         paidDuesCount: calculatedPaidDues,
+        collectionOrder: acc.collectionOrder !== undefined && acc.collectionOrder !== null ? Number(acc.collectionOrder) : Number.MAX_SAFE_INTEGER,
         weeklyCollections: acc.collections || acc.weeklyCollections || [],
         collections: acc.collections || acc.weeklyCollections || [],
       };
+    })
+    .sort((a, b) => {
+      const orderDiff = (a.collectionOrder ?? Number.MAX_SAFE_INTEGER) - (b.collectionOrder ?? Number.MAX_SAFE_INTEGER);
+      if (orderDiff !== 0) return orderDiff;
+      return String(a.accountNo || '').localeCompare(String(b.accountNo || ''), undefined, { numeric: true, sensitivity: 'base' });
     });
 };
 

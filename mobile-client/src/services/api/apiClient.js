@@ -228,6 +228,31 @@ export const fetchThittamReportRequest = async (lineNumber, date, options = {}) 
   return res.data;
 };
 
+// Mirrors NestJS: GET /thittam/monthly?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD&lineNumber={n}
+export const fetchDailyThittamMonthlyRequest = async ({ month, fromDate, toDate, lineNumber }, options = {}) => {
+  const api = getApiClient();
+  const params = {};
+  if (fromDate && toDate) {
+    params.fromDate = fromDate;
+    params.toDate = toDate;
+  } else if (month) {
+    params.month = month;
+  }
+  if (lineNumber && lineNumber !== 'all') params.lineNumber = lineNumber;
+  const res = await api.get('/thittam/monthly', { params, ...options });
+  return res.data;
+};
+
+// Mirrors NestJS: GET /accounts/line-view?lineNumber={n}&repType={t}&fromRange={f}&toRange={to}
+export const fetchLineViewReportRequest = async ({ lineNumber, repType, fromRange, toRange }, options = {}) => {
+  const api = getApiClient();
+  const params = { lineNumber, repType: repType || 'ALL LIST' };
+  if (fromRange !== undefined && fromRange !== null && fromRange !== '') params.fromRange = fromRange;
+  if (toRange !== undefined && toRange !== null && toRange !== '') params.toRange = toRange;
+  const res = await api.get('/accounts/line-view', { params, ...options });
+  return res.data;
+};
+
 // Collections Services
 export const recordCollectionRequest = async (payload) => {
   const api = getApiClient();
@@ -245,11 +270,28 @@ export const fetchAccountsByLine = async (lineNumber, status = 'ACTIVE', options
   return res.data; // { statusCode, data: [...accounts] }
 };
 
+export const fetchAccountsReportRequest = async ({ status, lineNumber, fromDate, toDate } = {}, options = {}) => {
+  const api = getApiClient();
+  const params = {};
+  if (status) params.status = status;
+  if (lineNumber !== undefined && lineNumber !== null && lineNumber !== '' && lineNumber !== 'all') {
+    params.lineNumber = lineNumber;
+  }
+  if (fromDate) params.fromDate = fromDate;
+  if (toDate) params.toDate = toDate;
+  const res = await api.get('/accounts', { params, ...options });
+  return res.data;
+};
+
 // Fetch today's (or any date's) collections for a line
 // Mirrors: GET /collections/date?date=YYYY-MM-DD&lineNumber={n}
 export const fetchCollectionsByDate = async (date, lineNumber, options = {}) => {
   const api = getApiClient();
-  const res = await api.get('/collections/date', { params: { date, lineNumber }, ...options });
+  const params = { date };
+  if (lineNumber !== undefined && lineNumber !== null && lineNumber !== '' && lineNumber !== 'all') {
+    params.lineNumber = lineNumber;
+  }
+  const res = await api.get('/collections/date', { params, ...options });
   return res.data; // { statusCode, data: [...collections] }
 };
 
@@ -277,6 +319,18 @@ export const fetchCollectionOrder = async (lineNumber, options = {}) => {
   return res.data; // { statusCode, data: [...accountNumbers] }
 };
 
+export const saveCollectionOrder = async (accounts, lineNumber) => {
+  const api = getApiClient();
+  const payload = { accounts };
+  if (lineNumber !== undefined && lineNumber !== null) {
+    payload.lineNumber = Number(lineNumber);
+  }
+  const res = await api.post('/collection/order', payload);
+  invalidateApiCache('/collection/order');
+  invalidateApiCache('/accounts');
+  return res.data;
+};
+
 // Search a single account by account number (optionally scoped to a line)
 // Mirrors: GET /accounts/search?accountNo={a}&lineNumber={n}
 export const searchAccountRequest = async (accountNo, lineNumber, options = {}) => {
@@ -285,6 +339,15 @@ export const searchAccountRequest = async (accountNo, lineNumber, options = {}) 
   if (lineNumber) params.lineNumber = lineNumber;
   const res = await api.get('/accounts/search', { params, ...options });
   return res.data; // { statusCode, data: { ...accountDetails } }
+};
+
+// Mirrors: GET /accounts/search-details?type={type}&query={query}&lineNumber={n}
+export const searchAccountDetailsRequest = async ({ type, query, lineNumber }, options = {}) => {
+  const api = getApiClient();
+  const params = { type, query };
+  if (lineNumber) params.lineNumber = lineNumber;
+  const res = await api.get('/accounts/search-details', { params, ...options });
+  return res.data;
 };
 
 // Customer addresses
@@ -368,9 +431,63 @@ export const updateCustomerCreditLimitRequest = async (customerCode, creditLimit
 };
 
 // Vouchers / Expenses Services
+export const fetchVouchersRequest = async (params = {}, options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/vouchers', { params, ...options });
+  return res.data;
+};
+
 export const addVoucherRequest = async (payload) => {
   const api = getApiClient();
   const res = await api.post('/vouchers', payload);
+  return res.data;
+};
+
+export const updateVoucherRequest = async (id, payload) => {
+  const api = getApiClient();
+  const res = await api.patch(`/vouchers/${id}`, payload);
+  return res.data;
+};
+
+export const deleteVoucherRequest = async (id) => {
+  const api = getApiClient();
+  const res = await api.delete(`/vouchers/${id}`);
+  return res.data;
+};
+
+export const fetchExpenseMastersRequest = async (options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/expense-masters', options);
+  return res.data;
+};
+
+export const createExpenseMasterRequest = async (payload) => {
+  const api = getApiClient();
+  const res = await api.post('/expense-masters', payload);
+  return res.data;
+};
+
+export const updateExpenseMasterRequest = async (id, payload) => {
+  const api = getApiClient();
+  const res = await api.patch(`/expense-masters/${id}`, payload);
+  return res.data;
+};
+
+export const fetchCashInHandRequest = async (lineNumber, date, options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/cash-in-hand', { params: { lineNumber, date }, ...options });
+  return res.data;
+};
+
+export const saveCashInHandRequest = async (payload) => {
+  const api = getApiClient();
+  const res = await api.post('/cash-in-hand', payload);
+  return res.data;
+};
+
+export const fetchUsersRequest = async (options = {}) => {
+  const api = getApiClient();
+  const res = await api.get('/users', options);
   return res.data;
 };
 

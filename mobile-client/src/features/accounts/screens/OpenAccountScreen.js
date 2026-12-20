@@ -3,9 +3,10 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Sc
 import { Calendar, CheckCircle2, Lock, Search, UserCheck } from 'lucide-react-native';
 import tw from 'twrnc';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { checkAccountAvailabilityRequest, createLoanAccountRequest, fetchCustomerDetailsRequest, fetchLinesRequest, formatApiErrorMessage, getNextAccountNumberRequest, searchAccountRequest, updateCustomerCreditLimitRequest } from '../../../services/api/apiClient';
+import { checkAccountAvailabilityRequest, createLoanAccountRequest, fetchCustomerDetailsRequest, fetchLinesRequest, formatApiErrorMessage, getNextAccountNumberRequest, invalidateApiCache, searchAccountRequest, updateCustomerCreditLimitRequest } from '../../../services/api/apiClient';
 import DatePickerModal from '../../../shared/components/DatePickerModal';
 import { formatDateFull, getLocalDateString } from '../../../shared/utils/dateUtils';
+import { getCleanDate } from '../../lines/utils/lineDataUtils';
 import useAppStore from '../../../store/useAppStore';
 import useTranslation from '../../../locales';
 
@@ -72,7 +73,7 @@ export default function OpenAccountScreen() {
   const [creditLimitSavedMsg, setCreditLimitSavedMsg] = useState('');
   const [closedAccountDate, setClosedAccountDate] = useState(() => {
     const raw = route.params?.renewalAccount?.closedDate;
-    return raw ? String(raw).split('T')[0] : null;
+    return raw ? getCleanDate(raw) : null;
   });
   const [isAccountLocked, setIsAccountLocked] = useState(() => route.params?.accountType === 'RENEWAL');
   const [accountConflict, setAccountConflict] = useState(null);
@@ -159,7 +160,7 @@ export default function OpenAccountScreen() {
       }
       if (passedRenewal) {
         if (passedRenewal.closedDate) {
-          setClosedAccountDate(String(passedRenewal.closedDate).split('T')[0]);
+          setClosedAccountDate(getCleanDate(passedRenewal.closedDate));
         }
         const initLoan = passedRenewal.loanAmount !== undefined && passedRenewal.loanAmount !== null ? String(passedRenewal.loanAmount) : '';
         lastLoanAmountForCalcRef.current = initLoan;
@@ -184,7 +185,7 @@ export default function OpenAccountScreen() {
             const res = raw?.data || raw;
             if (!res) return;
             if (res.closedDate) {
-              setClosedAccountDate(String(res.closedDate).split('T')[0]);
+              setClosedAccountDate(getCleanDate(res.closedDate));
             }
             if (res.customerCode) setCustomerCode(String(res.customerCode));
             setCustomerDetails((prev) => ({
@@ -212,7 +213,7 @@ export default function OpenAccountScreen() {
             }
             if (res.weeklyDay) setWeeklyDay(res.weeklyDay);
           })
-          .catch(() => {});
+          .catch(() => { });
       } else if (passedCode) {
         fetchCustomerDetailsRequest(String(passedCode))
           .then((raw) => {
@@ -222,7 +223,7 @@ export default function OpenAccountScreen() {
               setCreditLimitInput(data.creditLimit !== undefined && data.creditLimit !== null ? String(data.creditLimit) : '');
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       }
       return;
     }
@@ -508,8 +509,28 @@ export default function OpenAccountScreen() {
           setAccountNoVerified(false);
           setCustomerDetails(null);
           setCustomerCode('');
+          setClosedAccountDate(null);
           setAccountNoStatus({ ok: false, message: 'This user already has an active account.' });
           return;
+        }
+        if (res.status === 'RENEWED') {
+          setAccountNoVerified(false);
+          setCustomerDetails(null);
+          setCustomerCode('');
+          setClosedAccountDate(null);
+          setAccountNoStatus({ ok: false, message: 'This account has already been renewed.' });
+          return;
+        }
+        const resolvedClosedDate = res.closedDate ? getCleanDate(res.closedDate) : null;
+        setClosedAccountDate(resolvedClosedDate);
+        const currentOpenIso = parseSlashDateToIso(openDate);
+        if (resolvedClosedDate && currentOpenIso && currentOpenIso < resolvedClosedDate) {
+          setErrors((prev) => ({
+            ...prev,
+            openDate: `Open date must be between ${formatDateFull(resolvedClosedDate)} and ${formatDateFull(getLocalDateString())}`,
+          }));
+        } else {
+          clearFieldError('openDate');
         }
         setCustomerCode(String(res.customerCode || ''));
         setCustomerDetails({
@@ -623,15 +644,17 @@ export default function OpenAccountScreen() {
     const todayIso = getLocalDateString();
     const parsedOpenIso = parseSlashDateToIso(openDate);
     if (!parsedOpenIso) {
-      if (accountType === 'NEW' || isDirectRenewal) {
+      if (accountType === 'NEW' || accountType === 'RENEWAL') {
         nextErrors.openDate = 'Open date is required (DD/MM/YYYY)';
       }
-    } else if (isDirectRenewal) {
+    } else if (accountType === 'RENEWAL') {
       if (closedAccountDate && parsedOpenIso < closedAccountDate) {
         nextErrors.openDate = `Open date must be between ${formatDateFull(closedAccountDate)} and ${formatDateFull(todayIso)}`;
       } else if (parsedOpenIso > todayIso) {
         nextErrors.openDate = 'Open date cannot be in the future';
       }
+    } else if (parsedOpenIso > todayIso) {
+      nextErrors.openDate = 'Open date cannot be in the future';
     }
 
     if (!accNo) {
@@ -814,6 +837,24 @@ export default function OpenAccountScreen() {
     try {
       setSubmitting(true);
       await createLoanAccountRequest(payload);
+      invalidateApiCache();
+      if (accountType === 'RENEWAL' && selectedLineNumber) {
+        const store = useAppStore.getState();
+        const existingList = store.lineCustomers[selectedLineNumber] || [];
+        const prevKey = String(previousCustomerAcNo || route.params?.renewalAccount?.accountNo || '').trim().toLowerCase();
+        if (existingList.length > 0 && prevKey) {
+          store.setLineCustomers(
+            selectedLineNumber,
+            existingList.map((item) => {
+              const itemKey = String(item.accountNo || '').trim().toLowerCase();
+              const isPrev = itemKey === prevKey && (item.isClosed || String(item.accountStatus || '').toUpperCase() === 'CLOSED');
+              return isPrev
+                ? { ...item, isClosed: false, accountStatus: 'RENEWED', isRenewedOut: true }
+                : item;
+            })
+          );
+        }
+      }
       Alert.alert('Success', `Loan Account #${payload.enteredAccountNo} opened successfully.`, [
         { text: 'Open Another', onPress: resetForm },
         { text: 'Done', onPress: () => navigation.goBack() },
@@ -1120,9 +1161,8 @@ export default function OpenAccountScreen() {
                     <Pressable
                       key={opt}
                       onPress={() => setLoanType(opt)}
-                      style={tw`flex-1 min-h-[36px] px-1 rounded-lg items-center justify-center border ${
-                        selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
-                      }`}
+                      style={tw`flex-1 min-h-[36px] px-1 rounded-lg items-center justify-center border ${selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
+                        }`}
                     >
                       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
                         {t(`openAccount.${opt.toLowerCase()}`)}
@@ -1140,9 +1180,8 @@ export default function OpenAccountScreen() {
                       <Pressable
                         key={day}
                         onPress={() => setWeeklyDay(day)}
-                        style={tw`px-2.5 py-1 min-h-[30px] rounded-md items-center justify-center border ${
-                          selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
-                        }`}
+                        style={tw`px-2.5 py-1 min-h-[30px] rounded-md items-center justify-center border ${selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
+                          }`}
                       >
                         <Text style={tw`text-[11px] font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
                           {t(`filterModal.${day.toLowerCase()}`)}
@@ -1257,433 +1296,29 @@ export default function OpenAccountScreen() {
         </View>
       ) : (
         <ScrollView
-        style={tw`flex-1`}
-        contentContainerStyle={tw`px-4 pt-3 pb-8`}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Account Type Switch (hidden when initiated directly from closed account Renewal) */}
-        {!isDirectRenewal && (
-          <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-3`}>
-            <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2.5`}>
-              {t('openAccount.accountType')} <Text style={tw`text-red-500`}>*</Text>
-            </Text>
-            <View style={tw`flex-row gap-2`}>
-              {['NEW', 'RENEWAL'].map((type) => {
-                const selected = accountType === type;
-                return (
-                  <Pressable
-                    key={type}
-                    onPress={() => handleAccountTypeChange(type)}
-                    style={tw`flex-1 py-2.5 px-2 rounded-xl items-center border ${
-                      selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
-                    }`}
-                  >
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={tw`text-sm font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
-                      {type === 'NEW' ? t('openAccount.newAccount') : t('openAccount.renewal')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {/* Customer Lookup / Integrated Customer Header */}
-        <View style={tw`bg-white rounded-2xl border border-slate-200 ${isDirectRenewal ? 'p-3 mb-2.5' : 'p-4 mb-3'}`}>
+          style={tw`flex-1`}
+          contentContainerStyle={tw`px-4 pt-3 pb-8`}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Account Type Switch (hidden when initiated directly from closed account Renewal) */}
           {!isDirectRenewal && (
-            <>
-              <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>
-                {t('openAccount.customerVerification')} {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
-              </Text>
-              <View style={tw`flex-row items-center gap-2`}>
-                <TextInput
-                  value={customerCode}
-                  onChangeText={(val) => {
-                    setCustomerCode(val);
-                    setCustomerDetails(null);
-                    setSelectedLineNumber(null);
-                    setEnteredAccountNo('');
-                    setAccountNoStatus(null);
-                    setAccountNoVerified(false);
-                    clearFieldError('customerCode');
-                  }}
-                  editable={accountType === 'NEW'}
-                  placeholder={accountType === 'NEW' ? t('openAccount.enterCustomerCode') : t('openAccount.autoFilledRenewal')}
-                  placeholderTextColor="#94a3b8"
-                  autoCapitalize="characters"
-                  style={tw`flex-1 ${accountType === 'NEW' ? 'bg-slate-50' : 'bg-slate-100'} border ${
-                    errors.customerCode ? 'border-red-400' : 'border-slate-200'
-                  } rounded-xl px-3.5 py-2.5 text-sm text-slate-800`}
-                />
-                {accountType === 'NEW' && (
-                  <Pressable
-                    onPress={handleVerifyCustomer}
-                    disabled={checkingCustomer}
-                    style={tw`bg-indigo-600 px-4 py-2.5 rounded-xl flex-row items-center`}
-                  >
-                    {checkingCustomer ? (
-                      <ActivityIndicator color="#ffffff" size="small" />
-                    ) : (
-                      <>
-                        <Search size={15} color="#ffffff" />
-                        <Text style={tw`text-white font-bold text-xs ml-1.5`}>{t('openAccount.verify')}</Text>
-                      </>
-                    )}
-                  </Pressable>
-                )}
-              </View>
-              {errors.customerCode ? <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.customerCode}</Text> : null}
-            </>
-          )}
-
-          {customerDetails && (
-            <View style={tw`${isDirectRenewal ? '' : 'mt-3 '}p-3 rounded-xl bg-emerald-50 border border-emerald-200`}>
-              <View style={tw`flex-row items-center justify-between gap-2 mb-1`}>
-                <View style={tw`flex-row items-center flex-1`}>
-                  <UserCheck size={15} color="#15803d" />
-                  <Text style={tw`text-sm font-bold text-emerald-800 ml-1.5 flex-shrink`} numberOfLines={1}>
-                    {customerDetails.name}
-                  </Text>
-                </View>
-                {customerCode ? (
-                  <View style={tw`bg-emerald-700/15 border border-emerald-300 px-2 py-0.5 rounded-md`}>
-                    <Text style={tw`text-[11px] font-extrabold text-emerald-800`}>
-                      ID: {customerCode}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              {customerDetails.phone ? (
-                <Text style={tw`text-xs text-emerald-700`}>Phone: {customerDetails.phone}</Text>
-              ) : null}
-              {customerDetails.address ? (
-                <Text style={tw`text-xs text-emerald-700 mt-0.5`} numberOfLines={2}>
-                  {customerDetails.address}
-                </Text>
-              ) : null}
-              <View style={tw`mt-2 pt-2 border-t border-emerald-200`}>
-                <Text style={tw`text-[11px] font-bold uppercase text-emerald-800 mb-1`}>
-                  {t('openAccount.creditLimit')} (₹)
-                </Text>
-                <View style={tw`flex-row items-center gap-2`}>
-                  <TextInput
-                    value={creditLimitInput}
-                    onChangeText={(val) => {
-                      setCreditLimitInput(val);
-                      setCreditLimitSavedMsg('');
-                    }}
-                    placeholder="Enter credit limit"
-                    placeholderTextColor="#94a3b8"
-                    keyboardType="numeric"
-                    style={tw`flex-1 bg-white border border-emerald-300 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-800`}
-                  />
-                  <Pressable
-                    onPress={handleSaveCreditLimit}
-                    disabled={savingCreditLimit}
-                    style={tw`bg-emerald-700 px-3.5 py-2 rounded-xl flex-row items-center justify-center`}
-                  >
-                    {savingCreditLimit ? (
-                      <ActivityIndicator color="#ffffff" size="small" />
-                    ) : (
-                      <Text style={tw`text-white font-bold text-xs`}>{t('openAccount.update')}</Text>
-                    )}
-                  </Pressable>
-                </View>
-                {creditLimitSavedMsg ? (
-                  <Text style={tw`text-[11px] font-semibold text-emerald-700 mt-1`}>{creditLimitSavedMsg}</Text>
-                ) : null}
-              </View>
-            </View>
-          )}
-          {isDirectRenewal && errors.customerCode ? (
-            <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.customerCode}</Text>
-          ) : null}
-        </View>
-
-        {/* Line Selection (Locked to default line for direct Renewal) */}
-        <View style={tw`bg-white rounded-2xl border ${errors.lineNumber ? 'border-red-400' : 'border-slate-200'} ${isDirectRenewal ? 'p-3 mb-2.5' : 'p-4 mb-3'}`}>
-          {isDirectRenewal ? (
-            <View style={tw`flex-row items-center justify-between`}>
-              <Text style={tw`text-xs font-bold uppercase text-slate-500`}>
-                {t('openAccount.collectionLine')}
-              </Text>
-              <View style={tw`flex-row items-center gap-1.5 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl`}>
-                <Lock size={12} color="#64748b" />
-                <Text style={tw`text-xs font-bold text-slate-700`}>
-                  {t('openAccount.linePrefix')} #{selectedLineNumber}{selectedLineObj?.lineName ? ` · ${selectedLineObj.lineName}` : ''}
-                </Text>
-              </View>
-            </View>
-          ) : (
-            <>
+            <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-3`}>
               <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2.5`}>
-                {t('openAccount.collectionLine')} <Text style={tw`text-red-500`}>*</Text>
+                {t('openAccount.accountType')} <Text style={tw`text-red-500`}>*</Text>
               </Text>
-              {loadingLines ? (
-                <ActivityIndicator color="#4f46e5" style={tw`py-2`} />
-              ) : (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`gap-2`}>
-                  {lines.map((line) => {
-                    const selected = Number(selectedLineNumber) === Number(line.lineNumber);
-                    return (
-                      <Pressable
-                        key={line.id || line.lineNumber}
-                        onPress={() => handleSelectLine(line.lineNumber)}
-                        style={[
-                          tw`px-3.5 py-2 rounded-xl border ${
-                            selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
-                          }`,
-                          lineSelectionDisabled ? { opacity: 0.45 } : null,
-                        ]}
-                      >
-                        <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
-                          {t('openAccount.linePrefix')} #{line.lineNumber} · {line.lineName}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              )}
-              {lineSelectionDisabled ? (
-                <Text style={tw`text-[11px] text-slate-400 mt-1.5`}>{t('openAccount.verifyCustomerFirst')}</Text>
-              ) : null}
-            </>
-          )}
-          {errors.lineNumber ? <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.lineNumber}</Text> : null}
-        </View>
-
-        {/* Grouped Account Number & Open Date */}
-        <View style={tw`bg-white rounded-2xl border border-slate-200 ${isDirectRenewal ? 'p-3 mb-2.5' : 'p-4 mb-3'}`}>
-          <View style={tw`flex-row gap-2.5`}>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-bold uppercase text-slate-500 mb-1.5`}>
-                {t('openAccount.accountNumber')} <Text style={tw`text-red-500`}>*</Text>
-              </Text>
-              <View style={tw`flex-row items-center gap-1.5`}>
-                <TextInput
-                  value={enteredAccountNo}
-                  onChangeText={(val) => {
-                    setEnteredAccountNo(val);
-                    setAccountNoStatus(null);
-                    setAccountNoVerified(false);
-                    clearFieldError('enteredAccountNo');
-                  }}
-                  placeholder={t('openAccount.accountNoPlaceholder')}
-                  placeholderTextColor="#94a3b8"
-                  keyboardType="numeric"
-                  maxLength={3}
-                  style={tw`flex-1 bg-slate-50 border ${
-                    errors.enteredAccountNo ? 'border-red-400' : 'border-slate-200'
-                  } rounded-xl px-3 py-2 text-sm text-slate-800`}
-                />
-                <Pressable
-                  onPress={handleCheckAccountNo}
-                  disabled={checkingAccountNo}
-                  style={tw`bg-slate-800 px-2.5 py-2.5 rounded-xl flex-row items-center`}
-                >
-                  {checkingAccountNo ? (
-                    <ActivityIndicator color="#ffffff" size="small" />
-                  ) : (
-                    <Text style={tw`text-white font-bold text-[11px]`}>{t('openAccount.check')}</Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-bold uppercase text-slate-500 mb-1.5`}>
-                {t('openAccount.openDate')} {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
-              </Text>
-              <View style={tw`flex-row items-center bg-slate-50 border ${errors.openDate ? 'border-red-400' : 'border-slate-200'} rounded-xl px-2.5`}>
-                <Pressable
-                  onPress={() => setDatePickerVisible(true)}
-                  hitSlop={8}
-                  style={tw`py-2 pr-1.5`}
-                >
-                  <Calendar size={16} color="#4f46e5" />
-                </Pressable>
-                <TextInput
-                  value={openDate}
-                  onChangeText={(val) => {
-                    setOpenDate(val);
-                    clearFieldError('openDate');
-                  }}
-                  placeholder="DD/MM/YYYY"
-                  placeholderTextColor="#94a3b8"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                  style={tw`flex-1 py-2 text-xs text-slate-800`}
-                />
-              </View>
-            </View>
-          </View>
-
-          {errors.enteredAccountNo ? <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.enteredAccountNo}</Text> : null}
-          {errors.openDate ? <Text style={tw`text-xs text-red-600 mt-1`}>{errors.openDate}</Text> : null}
-
-          {accountNoStatus && (
-            <View style={tw`flex-row items-center mt-2`}>
-              <CheckCircle2 size={14} color={accountNoStatus.ok ? '#15803d' : '#dc2626'} />
-              <Text style={tw`text-xs font-semibold ml-1.5 ${accountNoStatus.ok ? 'text-emerald-700' : 'text-red-600'}`}>
-                {accountNoStatus.message}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* Financial Terms */}
-        <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-4`}>
-          <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-3`}>{t('openAccount.loanTerms')}</Text>
-
-          <View style={tw`flex-row gap-3 mb-3`}>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                {t('openAccount.loanAmount')} <Text style={tw`text-red-500`}>*</Text>
-              </Text>
-              <TextInput
-                value={loanAmount}
-                onChangeText={(val) => {
-                  setLoanAmount(val);
-                  clearFieldError('loanAmount');
-                }}
-                placeholder="0"
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
-                style={tw`bg-slate-50 border ${errors.loanAmount ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
-              />
-              {errors.loanAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.loanAmount}</Text> : null}
-            </View>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                {t('openAccount.interestAmount')} <Text style={tw`text-red-500`}>*</Text>
-              </Text>
-              <TextInput
-                value={interestAmount}
-                onChangeText={(val) => {
-                  setInterestAmount(val);
-                  clearFieldError('interestAmount');
-                }}
-                placeholder="0"
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
-                style={tw`bg-slate-50 border ${errors.interestAmount ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
-              />
-              {errors.interestAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.interestAmount}</Text> : null}
-            </View>
-          </View>
-
-          <View style={tw`flex-row gap-3 mb-3`}>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                {t('openAccount.processingFee')} <Text style={tw`text-red-500`}>*</Text>
-              </Text>
-              <TextInput
-                value={processingAmount}
-                onChangeText={(val) => {
-                  setProcessingAmount(val);
-                  clearFieldError('processingAmount');
-                }}
-                placeholder="0"
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
-                style={tw`bg-slate-50 border ${errors.processingAmount ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
-              />
-              {errors.processingAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.processingAmount}</Text> : null}
-            </View>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                {t('openAccount.overdueDays')} <Text style={tw`text-red-500`}>*</Text>
-              </Text>
-              <TextInput
-                value={overDueDays}
-                onChangeText={(val) => {
-                  setOverDueDays(val);
-                  clearFieldError('overDueDays');
-                }}
-                placeholder="100"
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
-                style={tw`bg-slate-50 border ${errors.overDueDays ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
-              />
-              {errors.overDueDays ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.overDueDays}</Text> : null}
-            </View>
-          </View>
-
-          <View style={tw`flex-row gap-3 mb-3`}>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                {t('openAccount.noOfDues')} <Text style={tw`text-red-500`}>*</Text>
-              </Text>
-              <TextInput
-                value={noOfDue}
-                onChangeText={(val) => {
-                  setNoOfDue(val);
-                  clearFieldError('noOfDue');
-                }}
-                placeholder="100"
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
-                maxLength={3}
-                style={tw`bg-slate-50 border ${errors.noOfDue ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
-              />
-              {errors.noOfDue ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.noOfDue}</Text> : null}
-            </View>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
-                {t('openAccount.dueAmount')} <Text style={tw`text-red-500`}>*</Text>
-              </Text>
-              <TextInput
-                value={dueAmount}
-                onChangeText={(val) => {
-                  setDueAmount(val);
-                  clearFieldError('dueAmount');
-                }}
-                placeholder="0"
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
-                style={tw`bg-indigo-50 border ${errors.dueAmount ? 'border-red-400' : 'border-indigo-200'} rounded-xl px-3 py-2.5 text-sm font-bold text-indigo-800`}
-              />
-              {errors.dueAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.dueAmount}</Text> : null}
-            </View>
-          </View>
-
-          <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.loanFrequency')}</Text>
-          <View style={tw`flex-row gap-2 mb-3`}>
-            {loanTypeOptions.map((opt) => {
-              const selected = loanType === opt;
-              return (
-                <Pressable
-                  key={opt}
-                  onPress={() => setLoanType(opt)}
-                  style={tw`flex-1 py-2.5 px-1 rounded-xl items-center border ${
-                    selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
-                    {t(`openAccount.${opt.toLowerCase()}`)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {loanType === 'Weekly' && (
-            <View style={tw`mb-3`}>
-              <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.weeklyCollectionDay')}</Text>
-              <View style={tw`flex-row flex-wrap gap-1.5`}>
-                {WEEKLY_DAYS.map((day) => {
-                  const selected = weeklyDay === day;
+              <View style={tw`flex-row gap-2`}>
+                {['NEW', 'RENEWAL'].map((type) => {
+                  const selected = accountType === type;
                   return (
                     <Pressable
-                      key={day}
-                      onPress={() => setWeeklyDay(day)}
-                      style={tw`px-3 py-1.5 rounded-lg border ${
-                        selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
-                      }`}
+                      key={type}
+                      onPress={() => handleAccountTypeChange(type)}
+                      style={tw`flex-1 py-2.5 px-2 rounded-xl items-center border ${selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
+                        }`}
                     >
-                      <Text style={tw`text-xs font-semibold ${selected ? 'text-white' : 'text-slate-700'}`}>
-                        {t(`filterModal.${day.toLowerCase()}`)}
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={tw`text-sm font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
+                        {type === 'NEW' ? t('openAccount.newAccount') : t('openAccount.renewal')}
                       </Text>
                     </Pressable>
                   );
@@ -1692,73 +1327,471 @@ export default function OpenAccountScreen() {
             </View>
           )}
 
-          <View style={tw`flex-row gap-3`}>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.prevAccountNo')}</Text>
-              <View style={tw`flex-row items-center gap-1.5`}>
+          {/* Customer Lookup / Integrated Customer Header */}
+          <View style={tw`bg-white rounded-2xl border border-slate-200 ${isDirectRenewal ? 'p-3 mb-2.5' : 'p-4 mb-3'}`}>
+            {!isDirectRenewal && (
+              <>
+                <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>
+                  {t('openAccount.customerVerification')} {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
+                </Text>
+                <View style={tw`flex-row items-center gap-2`}>
+                  <TextInput
+                    value={customerCode}
+                    onChangeText={(val) => {
+                      setCustomerCode(val);
+                      setCustomerDetails(null);
+                      setSelectedLineNumber(null);
+                      setEnteredAccountNo('');
+                      setAccountNoStatus(null);
+                      setAccountNoVerified(false);
+                      clearFieldError('customerCode');
+                    }}
+                    editable={accountType === 'NEW'}
+                    placeholder={accountType === 'NEW' ? t('openAccount.enterCustomerCode') : t('openAccount.autoFilledRenewal')}
+                    placeholderTextColor="#94a3b8"
+                    autoCapitalize="characters"
+                    style={tw`flex-1 ${accountType === 'NEW' ? 'bg-slate-50' : 'bg-slate-100'} border ${errors.customerCode ? 'border-red-400' : 'border-slate-200'
+                      } rounded-xl px-3.5 py-2.5 text-sm text-slate-800`}
+                  />
+                  {accountType === 'NEW' && (
+                    <Pressable
+                      onPress={handleVerifyCustomer}
+                      disabled={checkingCustomer}
+                      style={tw`bg-indigo-600 px-4 py-2.5 rounded-xl flex-row items-center`}
+                    >
+                      {checkingCustomer ? (
+                        <ActivityIndicator color="#ffffff" size="small" />
+                      ) : (
+                        <>
+                          <Search size={15} color="#ffffff" />
+                          <Text style={tw`text-white font-bold text-xs ml-1.5`}>{t('openAccount.verify')}</Text>
+                        </>
+                      )}
+                    </Pressable>
+                  )}
+                </View>
+                {errors.customerCode ? <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.customerCode}</Text> : null}
+              </>
+            )}
+
+            {customerDetails && (
+              <View style={tw`${isDirectRenewal ? '' : 'mt-3 '}p-3 rounded-xl bg-emerald-50 border border-emerald-200`}>
+                <View style={tw`flex-row items-center justify-between gap-2 mb-1`}>
+                  <View style={tw`flex-row items-center flex-1`}>
+                    <UserCheck size={15} color="#15803d" />
+                    <Text style={tw`text-sm font-bold text-emerald-800 ml-1.5 flex-shrink`} numberOfLines={1}>
+                      {customerDetails.name}
+                    </Text>
+                  </View>
+                  {customerCode ? (
+                    <View style={tw`bg-emerald-700/15 border border-emerald-300 px-2 py-0.5 rounded-md`}>
+                      <Text style={tw`text-[11px] font-extrabold text-emerald-800`}>
+                        ID: {customerCode}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                {customerDetails.phone ? (
+                  <Text style={tw`text-xs text-emerald-700`}>Phone: {customerDetails.phone}</Text>
+                ) : null}
+                {customerDetails.address ? (
+                  <Text style={tw`text-xs text-emerald-700 mt-0.5`} numberOfLines={2}>
+                    {customerDetails.address}
+                  </Text>
+                ) : null}
+                <View style={tw`mt-2 pt-2 border-t border-emerald-200`}>
+                  <Text style={tw`text-[11px] font-bold uppercase text-emerald-800 mb-1`}>
+                    {t('openAccount.creditLimit')} (₹)
+                  </Text>
+                  <View style={tw`flex-row items-center gap-2`}>
+                    <TextInput
+                      value={creditLimitInput}
+                      onChangeText={(val) => {
+                        setCreditLimitInput(val);
+                        setCreditLimitSavedMsg('');
+                      }}
+                      placeholder="Enter credit limit"
+                      placeholderTextColor="#94a3b8"
+                      keyboardType="numeric"
+                      style={tw`flex-1 bg-white border border-emerald-300 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-800`}
+                    />
+                    <Pressable
+                      onPress={handleSaveCreditLimit}
+                      disabled={savingCreditLimit}
+                      style={tw`bg-emerald-700 px-3.5 py-2 rounded-xl flex-row items-center justify-center`}
+                    >
+                      {savingCreditLimit ? (
+                        <ActivityIndicator color="#ffffff" size="small" />
+                      ) : (
+                        <Text style={tw`text-white font-bold text-xs`}>{t('openAccount.update')}</Text>
+                      )}
+                    </Pressable>
+                  </View>
+                  {creditLimitSavedMsg ? (
+                    <Text style={tw`text-[11px] font-semibold text-emerald-700 mt-1`}>{creditLimitSavedMsg}</Text>
+                  ) : null}
+                </View>
+              </View>
+            )}
+            {isDirectRenewal && errors.customerCode ? (
+              <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.customerCode}</Text>
+            ) : null}
+          </View>
+
+          {/* Line Selection (Locked to default line for direct Renewal) */}
+          <View style={tw`bg-white rounded-2xl border ${errors.lineNumber ? 'border-red-400' : 'border-slate-200'} ${isDirectRenewal ? 'p-3 mb-2.5' : 'p-4 mb-3'}`}>
+            {isDirectRenewal ? (
+              <View style={tw`flex-row items-center justify-between`}>
+                <Text style={tw`text-xs font-bold uppercase text-slate-500`}>
+                  {t('openAccount.collectionLine')}
+                </Text>
+                <View style={tw`flex-row items-center gap-1.5 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl`}>
+                  <Lock size={12} color="#64748b" />
+                  <Text style={tw`text-xs font-bold text-slate-700`}>
+                    {t('openAccount.linePrefix')} #{selectedLineNumber}{selectedLineObj?.lineName ? ` · ${selectedLineObj.lineName}` : ''}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <>
+                <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2.5`}>
+                  {t('openAccount.collectionLine')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
+                {loadingLines ? (
+                  <ActivityIndicator color="#4f46e5" style={tw`py-2`} />
+                ) : (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`gap-2`}>
+                    {lines.map((line) => {
+                      const selected = Number(selectedLineNumber) === Number(line.lineNumber);
+                      return (
+                        <Pressable
+                          key={line.id || line.lineNumber}
+                          onPress={() => handleSelectLine(line.lineNumber)}
+                          style={[
+                            tw`px-3.5 py-2 rounded-xl border ${selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
+                              }`,
+                            lineSelectionDisabled ? { opacity: 0.45 } : null,
+                          ]}
+                        >
+                          <Text style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
+                            {t('openAccount.linePrefix')} #{line.lineNumber} · {line.lineName}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+                {lineSelectionDisabled ? (
+                  <Text style={tw`text-[11px] text-slate-400 mt-1.5`}>{t('openAccount.verifyCustomerFirst')}</Text>
+                ) : null}
+              </>
+            )}
+            {errors.lineNumber ? <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.lineNumber}</Text> : null}
+          </View>
+
+          {/* Grouped Account Number & Open Date */}
+          <View style={tw`bg-white rounded-2xl border border-slate-200 ${isDirectRenewal ? 'p-3 mb-2.5' : 'p-4 mb-3'}`}>
+            <View style={tw`flex-row gap-2.5`}>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-bold uppercase text-slate-500 mb-1.5`}>
+                  {t('openAccount.accountNumber')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
+                <View style={tw`flex-row items-center gap-1.5`}>
+                  <TextInput
+                    value={enteredAccountNo}
+                    onChangeText={(val) => {
+                      setEnteredAccountNo(val);
+                      setAccountNoStatus(null);
+                      setAccountNoVerified(false);
+                      clearFieldError('enteredAccountNo');
+                    }}
+                    placeholder={t('openAccount.accountNoPlaceholder')}
+                    placeholderTextColor="#94a3b8"
+                    keyboardType="numeric"
+                    maxLength={3}
+                    style={tw`flex-1 bg-slate-50 border ${errors.enteredAccountNo ? 'border-red-400' : 'border-slate-200'
+                      } rounded-xl px-3 py-2 text-sm text-slate-800`}
+                  />
+                  <Pressable
+                    onPress={handleCheckAccountNo}
+                    disabled={checkingAccountNo}
+                    style={tw`bg-slate-800 px-2.5 py-2.5 rounded-xl flex-row items-center`}
+                  >
+                    {checkingAccountNo ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <Text style={tw`text-white font-bold text-[11px]`}>{t('openAccount.check')}</Text>
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-bold uppercase text-slate-500 mb-1.5`}>
+                  {t('openAccount.openDate')} {accountType === 'NEW' ? <Text style={tw`text-red-500`}>*</Text> : null}
+                </Text>
+                <View style={tw`flex-row items-center bg-slate-50 border ${errors.openDate ? 'border-red-400' : 'border-slate-200'} rounded-xl px-2.5`}>
+                  <Pressable
+                    onPress={() => setDatePickerVisible(true)}
+                    hitSlop={8}
+                    style={tw`py-2 pr-1.5`}
+                  >
+                    <Calendar size={16} color="#4f46e5" />
+                  </Pressable>
+                  <TextInput
+                    value={openDate}
+                    onChangeText={(val) => {
+                      setOpenDate(val);
+                      clearFieldError('openDate');
+                    }}
+                    placeholder="DD/MM/YYYY"
+                    placeholderTextColor="#94a3b8"
+                    keyboardType="numbers-and-punctuation"
+                    maxLength={10}
+                    style={tw`flex-1 py-2 text-xs text-slate-800`}
+                  />
+                </View>
+              </View>
+            </View>
+
+            {errors.enteredAccountNo ? <Text style={tw`text-xs text-red-600 mt-1.5`}>{errors.enteredAccountNo}</Text> : null}
+            {errors.openDate ? <Text style={tw`text-xs text-red-600 mt-1`}>{errors.openDate}</Text> : null}
+
+            {accountNoStatus && (
+              <View style={tw`flex-row items-center mt-2`}>
+                <CheckCircle2 size={14} color={accountNoStatus.ok ? '#15803d' : '#dc2626'} />
+                <Text style={tw`text-xs font-semibold ml-1.5 ${accountNoStatus.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+                  {accountNoStatus.message}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* Financial Terms */}
+          <View style={tw`bg-white rounded-2xl border border-slate-200 p-4 mb-4`}>
+            <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-3`}>{t('openAccount.loanTerms')}</Text>
+
+            <View style={tw`flex-row gap-3 mb-3`}>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                  {t('openAccount.loanAmount')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
                 <TextInput
-                  value={previousCustomerAcNo}
+                  value={loanAmount}
                   onChangeText={(val) => {
-                    setPreviousCustomerAcNo(val);
-                    clearFieldError('previousCustomerAcNo');
+                    setLoanAmount(val);
+                    clearFieldError('loanAmount');
                   }}
-                  onBlur={handleVerifyPreviousAccount}
+                  placeholder="0"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
+                  style={tw`bg-slate-50 border ${errors.loanAmount ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
+                />
+                {errors.loanAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.loanAmount}</Text> : null}
+              </View>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                  {t('openAccount.interestAmount')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
+                <TextInput
+                  value={interestAmount}
+                  onChangeText={(val) => {
+                    setInterestAmount(val);
+                    clearFieldError('interestAmount');
+                  }}
+                  placeholder="0"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
+                  style={tw`bg-slate-50 border ${errors.interestAmount ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
+                />
+                {errors.interestAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.interestAmount}</Text> : null}
+              </View>
+            </View>
+
+            <View style={tw`flex-row gap-3 mb-3`}>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                  {t('openAccount.processingFee')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
+                <TextInput
+                  value={processingAmount}
+                  onChangeText={(val) => {
+                    setProcessingAmount(val);
+                    clearFieldError('processingAmount');
+                  }}
+                  placeholder="0"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
+                  style={tw`bg-slate-50 border ${errors.processingAmount ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
+                />
+                {errors.processingAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.processingAmount}</Text> : null}
+              </View>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                  {t('openAccount.overdueDays')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
+                <TextInput
+                  value={overDueDays}
+                  onChangeText={(val) => {
+                    setOverDueDays(val);
+                    clearFieldError('overDueDays');
+                  }}
+                  placeholder="100"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
+                  style={tw`bg-slate-50 border ${errors.overDueDays ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
+                />
+                {errors.overDueDays ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.overDueDays}</Text> : null}
+              </View>
+            </View>
+
+            <View style={tw`flex-row gap-3 mb-3`}>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                  {t('openAccount.noOfDues')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
+                <TextInput
+                  value={noOfDue}
+                  onChangeText={(val) => {
+                    setNoOfDue(val);
+                    clearFieldError('noOfDue');
+                  }}
+                  placeholder="100"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
+                  maxLength={3}
+                  style={tw`bg-slate-50 border ${errors.noOfDue ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
+                />
+                {errors.noOfDue ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.noOfDue}</Text> : null}
+              </View>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>
+                  {t('openAccount.dueAmount')} <Text style={tw`text-red-500`}>*</Text>
+                </Text>
+                <TextInput
+                  value={dueAmount}
+                  onChangeText={(val) => {
+                    setDueAmount(val);
+                    clearFieldError('dueAmount');
+                  }}
+                  placeholder="0"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
+                  style={tw`bg-indigo-50 border ${errors.dueAmount ? 'border-red-400' : 'border-indigo-200'} rounded-xl px-3 py-2.5 text-sm font-bold text-indigo-800`}
+                />
+                {errors.dueAmount ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.dueAmount}</Text> : null}
+              </View>
+            </View>
+
+            <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.loanFrequency')}</Text>
+            <View style={tw`flex-row gap-2 mb-3`}>
+              {loanTypeOptions.map((opt) => {
+                const selected = loanType === opt;
+                return (
+                  <Pressable
+                    key={opt}
+                    onPress={() => setLoanType(opt)}
+                    style={tw`flex-1 py-2.5 px-1 rounded-xl items-center border ${selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
+                      }`}
+                  >
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={tw`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
+                      {t(`openAccount.${opt.toLowerCase()}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {loanType === 'Weekly' && (
+              <View style={tw`mb-3`}>
+                <Text style={tw`text-xs font-semibold text-slate-600 mb-1.5`}>{t('openAccount.weeklyCollectionDay')}</Text>
+                <View style={tw`flex-row flex-wrap gap-1.5`}>
+                  {WEEKLY_DAYS.map((day) => {
+                    const selected = weeklyDay === day;
+                    return (
+                      <Pressable
+                        key={day}
+                        onPress={() => setWeeklyDay(day)}
+                        style={tw`px-3 py-1.5 rounded-lg border ${selected ? 'bg-indigo-600 border-indigo-600' : 'bg-slate-50 border-slate-200'
+                          }`}
+                      >
+                        <Text style={tw`text-xs font-semibold ${selected ? 'text-white' : 'text-slate-700'}`}>
+                          {t(`filterModal.${day.toLowerCase()}`)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+
+            <View style={tw`flex-row gap-3`}>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.prevAccountNo')}</Text>
+                <View style={tw`flex-row items-center gap-1.5`}>
+                  <TextInput
+                    value={previousCustomerAcNo}
+                    onChangeText={(val) => {
+                      setPreviousCustomerAcNo(val);
+                      clearFieldError('previousCustomerAcNo');
+                    }}
+                    onBlur={handleVerifyPreviousAccount}
+                    placeholder={t('openAccount.optional')}
+                    placeholderTextColor="#94a3b8"
+                    keyboardType="numeric"
+                    maxLength={20}
+                    style={tw`flex-1 bg-slate-50 border ${errors.previousCustomerAcNo ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
+                  />
+                  {checkingPrevAcc ? <ActivityIndicator size="small" color="#4f46e5" /> : null}
+                </View>
+                {errors.previousCustomerAcNo ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.previousCustomerAcNo}</Text> : null}
+              </View>
+              <View style={tw`flex-1`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.orderNo')}</Text>
+                <TextInput
+                  value={collectionOrderNo}
+                  onChangeText={(val) => {
+                    setCollectionOrderNo(val);
+                    clearFieldError('collectionOrderNo');
+                  }}
                   placeholder={t('openAccount.optional')}
                   placeholderTextColor="#94a3b8"
                   keyboardType="numeric"
                   maxLength={20}
-                  style={tw`flex-1 bg-slate-50 border ${errors.previousCustomerAcNo ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
+                  style={tw`bg-slate-50 border ${errors.collectionOrderNo ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
                 />
-                {checkingPrevAcc ? <ActivityIndicator size="small" color="#4f46e5" /> : null}
+                {errors.collectionOrderNo ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.collectionOrderNo}</Text> : null}
               </View>
-              {errors.previousCustomerAcNo ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.previousCustomerAcNo}</Text> : null}
-            </View>
-            <View style={tw`flex-1`}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={tw`text-xs font-semibold text-slate-600 mb-1`}>{t('openAccount.orderNo')}</Text>
-              <TextInput
-                value={collectionOrderNo}
-                onChangeText={(val) => {
-                  setCollectionOrderNo(val);
-                  clearFieldError('collectionOrderNo');
-                }}
-                placeholder={t('openAccount.optional')}
-                placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
-                maxLength={20}
-                style={tw`bg-slate-50 border ${errors.collectionOrderNo ? 'border-red-400' : 'border-slate-200'} rounded-xl px-3 py-2.5 text-sm text-slate-800`}
-              />
-              {errors.collectionOrderNo ? <Text style={tw`text-[11px] text-red-600 mt-1`}>{errors.collectionOrderNo}</Text> : null}
             </View>
           </View>
-        </View>
 
-        <Pressable
-          onPress={handleSubmit}
-          disabled={submitting}
-          style={({ pressed }) => [
-            tw`bg-indigo-600 rounded-2xl py-4 px-4 items-center justify-center`,
-            { opacity: submitting || pressed ? 0.8 : 1 },
-          ]}
-        >
-          {submitting ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <Text style={tw`text-white text-base font-bold text-center`}>{t('openAccount.submit')}</Text>
-          )}
-        </Pressable>
+          <Pressable
+            onPress={handleSubmit}
+            disabled={submitting}
+            style={({ pressed }) => [
+              tw`bg-indigo-600 rounded-2xl py-4 px-4 items-center justify-center`,
+              { opacity: submitting || pressed ? 0.8 : 1 },
+            ]}
+          >
+            {submitting ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text style={tw`text-white text-base font-bold text-center`}>{t('openAccount.submit')}</Text>
+            )}
+          </Pressable>
         </ScrollView>
       )}
 
       <DatePickerModal
         visible={datePickerVisible}
         selectedDate={parseSlashDateToIso(openDate) || getLocalDateString()}
-        minDate={isDirectRenewal && closedAccountDate ? closedAccountDate : null}
+        minDate={accountType === 'RENEWAL' && closedAccountDate ? closedAccountDate : null}
         maxDate={getLocalDateString()}
         allowFuture={false}
         onSelectDate={(isoDate) => {
           setOpenDate(formatDateFull(isoDate));
           clearFieldError('openDate');
-          if (isDirectRenewal && enteredAccountNo.trim() && selectedLineNumber) {
+          if (accountType === 'RENEWAL' && enteredAccountNo.trim() && selectedLineNumber) {
             validateRenewalAccountAvailability(enteredAccountNo.trim(), selectedLineNumber);
           }
         }}

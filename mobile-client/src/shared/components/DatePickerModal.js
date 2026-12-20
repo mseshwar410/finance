@@ -1,11 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Modal, View, Text, TouchableOpacity } from 'react-native';
 import { ChevronRight, ChevronLeft, Calendar, X } from 'lucide-react-native';
 import tw from 'twrnc';
 import { getLocalDateString } from '../utils/dateUtils';
 import useTranslation from '../../locales';
 
-export default function DatePickerModal({ visible, selectedDate, onSelectDate, onClose, isDark, minDate = null, maxDate = null, allowFuture = false }) {
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const DAY_NAMES = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function DatePickerModal({ visible, selectedDate, onSelectDate, onClose, isDark, minDate = null, maxDate = null, allowFuture = false }) {
   const { t } = useTranslation();
   const todayStr = getLocalDateString();
   const minDateStr = minDate ? String(minDate).trim() : null;
@@ -37,12 +43,6 @@ export default function DatePickerModal({ visible, selectedDate, onSelectDate, o
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
 
-  const monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ];
-  const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDayOfWeek = new Date(year, month, 1).getDay();
 
@@ -73,7 +73,7 @@ export default function DatePickerModal({ visible, selectedDate, onSelectDate, o
   const isTodayAllowed = (!minDateStr || todayStr >= minDateStr) && (!maxDateStr || todayStr <= maxDateStr);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={tw`flex-1 justify-center items-center bg-black/60 px-4`}>
         <View style={tw`w-full max-w-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'} rounded-3xl border p-4 shadow-2xl`}>
           {/* Header */}
@@ -95,7 +95,7 @@ export default function DatePickerModal({ visible, selectedDate, onSelectDate, o
               <ChevronLeft color={isDark ? '#cbd5e1' : '#475569'} size={18} />
             </TouchableOpacity>
             <Text style={tw`text-sm font-black ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-              {monthNames[month]} {year}
+              {MONTH_NAMES[month]} {year}
             </Text>
             <TouchableOpacity
               onPress={() => changeMonth(1)}
@@ -108,7 +108,7 @@ export default function DatePickerModal({ visible, selectedDate, onSelectDate, o
 
           {/* Days Header */}
           <View style={tw`flex-row mb-1`}>
-            {dayNames.map((d, i) => (
+            {DAY_NAMES.map((d, i) => (
               <Text key={i} style={tw`flex-1 text-center text-xs font-black ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 {d}
               </Text>
@@ -184,3 +184,5 @@ export default function DatePickerModal({ visible, selectedDate, onSelectDate, o
     </Modal>
   );
 }
+
+export default React.memo(DatePickerModal);

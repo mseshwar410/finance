@@ -21,6 +21,8 @@ import LineHeaderFilters from '../components/LineHeaderFilters';
 import LoanFilterModal from '../components/LoanFilterModal';
 import useTranslation from '../../../locales';
 
+const EMPTY_ARRAY = [];
+
 const MemoizedCustomerFlatList = React.memo(function MemoizedCustomerFlatList({
   flatListRef,
   data,
@@ -43,15 +45,15 @@ const MemoizedCustomerFlatList = React.memo(function MemoizedCustomerFlatList({
       showsVerticalScrollIndicator={true}
       bounces={false}
       overScrollMode="never"
-      decelerationRate={Platform.OS === 'ios' ? 'normal' : 0.995}
+      decelerationRate="normal"
       scrollEventThrottle={16}
       onScrollBeginDrag={onScrollBeginDrag}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      initialNumToRender={10}
-      maxToRenderPerBatch={10}
+      initialNumToRender={8}
+      maxToRenderPerBatch={8}
       updateCellsBatchingPeriod={16}
-      windowSize={11}
+      windowSize={7}
       removeClippedSubviews={false}
       refreshControl={refreshControl}
       ListHeaderComponent={listHeaderComponent}
@@ -108,6 +110,8 @@ const isDateMatch = (dateVal, targetDateStr) => {
   return clean === target;
 };
 
+const EMPTY_CUSTOMERS = [];
+
 export default function LineDetailsScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation();
@@ -133,7 +137,7 @@ export default function LineDetailsScreen() {
   }, [navigation, lineNumber, lineNameParam, selectedDate, t]);
 
   const theme = useAppStore((state) => state.theme);
-  const lineCustomers = useAppStore((state) => state.lineCustomers);
+  const allCustomers = useAppStore((state) => (lineNumber ? state.lineCustomers[lineNumber] : null) || EMPTY_CUSTOMERS);
   const setLineCustomers = useAppStore((state) => state.setLineCustomers);
   const addCollection = useAppStore((state) => state.addCollection);
 
@@ -145,12 +149,11 @@ export default function LineDetailsScreen() {
 
   const handleTabSelect = useCallback(
     (nextTab) => {
-      if (nextTab === filterTab) return;
       closeCurrentSwipeable();
       flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
-      setFilterTab(nextTab);
+      setFilterTab((prev) => (prev === nextTab ? prev : nextTab));
     },
-    [filterTab, closeCurrentSwipeable]
+    [closeCurrentSwipeable]
   );
   const [loanFilterModalVisible, setLoanFilterModalVisible] = useState(false);
 
@@ -182,47 +185,45 @@ export default function LineDetailsScreen() {
   const [activeLineAreas, setActiveLineAreas] = useState(null);
   const [disabledLineAreas, setDisabledLineAreas] = useState(() => new Set());
 
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      Promise.all([
-        fetchStoredAreasRequest().catch(() => []),
-        fetchLineAreasRequest({ headers: { 'x-skip-cache': 'true' } }).catch(() => []),
-      ]).then(([storedRes, lineAreasRes]) => {
-        if (!active) return;
-        const storedList = storedRes?.data || storedRes || [];
-        const lineAreasList = lineAreasRes?.data || lineAreasRes || [];
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetchStoredAreasRequest().catch(() => []),
+      fetchLineAreasRequest({ headers: { 'x-skip-cache': 'true' } }).catch(() => []),
+    ]).then(([storedRes, lineAreasRes]) => {
+      if (!active) return;
+      const storedList = storedRes?.data || storedRes || [];
+      const lineAreasList = lineAreasRes?.data || lineAreasRes || [];
 
-        const disabledSet = new Set();
-        const activeSet = new Set(
-          Array.isArray(storedList)
-            ? storedList.map((a) => String(a || '').trim().toLowerCase()).filter(Boolean)
-            : []
-        );
+      const disabledSet = new Set();
+      const activeSet = new Set(
+        Array.isArray(storedList)
+          ? storedList.map((a) => String(a || '').trim().toLowerCase()).filter(Boolean)
+          : []
+      );
 
-        if (Array.isArray(lineAreasList)) {
-          lineAreasList.forEach((item) => {
-            const nameLower = String(item?.name || '').trim().toLowerCase();
-            if (!nameLower) return;
-            const matchesLine = !item.lineNumber || Number(item.lineNumber) === Number(lineNumber);
-            if (!matchesLine) return;
-            if (item.isActive === false) {
-              disabledSet.add(nameLower);
-              activeSet.delete(nameLower);
-            } else {
-              activeSet.add(nameLower);
-            }
-          });
-        }
+      if (Array.isArray(lineAreasList)) {
+        lineAreasList.forEach((item) => {
+          const nameLower = String(item?.name || '').trim().toLowerCase();
+          if (!nameLower) return;
+          const matchesLine = !item.lineNumber || Number(item.lineNumber) === Number(lineNumber);
+          if (!matchesLine) return;
+          if (item.isActive === false) {
+            disabledSet.add(nameLower);
+            activeSet.delete(nameLower);
+          } else {
+            activeSet.add(nameLower);
+          }
+        });
+      }
 
-        setDisabledLineAreas(disabledSet);
-        setActiveLineAreas(activeSet);
-      });
-      return () => {
-        active = false;
-      };
-    }, [lineNumber])
-  );
+      setDisabledLineAreas(disabledSet);
+      setActiveLineAreas(activeSet);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lineNumber]);
 
   const linesFromStore = useAppStore((state) => state.lines);
   const isWeeklyLine = useMemo(() => {
@@ -273,6 +274,7 @@ export default function LineDetailsScreen() {
   const isMountedRef = useRef(true);
   const isFetchingDataRef = useRef(false);
   const lastFetchedKeyRef = useRef(null);
+  const skipNextFocusRefreshRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -282,8 +284,6 @@ export default function LineDetailsScreen() {
       lastFetchedKeyRef.current = null;
     };
   }, []);
-
-  const allCustomers = lineCustomers[lineNumber] || [];
 
   const activeLineRef = useRef(lineNumber);
   activeLineRef.current = lineNumber;
@@ -399,7 +399,7 @@ export default function LineDetailsScreen() {
                 await updateCustomerGpsRequest(customerCode, newAddress);
 
                 // Immediately update local store so UI and GPS nearby search see the new coords instantly
-                const currentList = lineCustomers[lineNumber] || [];
+                const currentList = useAppStore.getState().lineCustomers[lineNumber] || [];
                 const updatedList = currentList.map((c) => {
                   if (c.id === cust.id || (customerCode && c.customerCode === customerCode)) {
                     return { ...c, areaName: newAddress, address: newAddress };
@@ -480,10 +480,10 @@ export default function LineDetailsScreen() {
   }, [navigation, lineNumber, closeCurrentSwipeable]);
 
   const handleCollectClick = useCallback((c) => {
-    Keyboard.dismiss();
     closeCurrentSwipeable();
     setActiveCustomer(c);
     if (c.isClosed || c.accountStatus === 'CLOSED') {
+      Keyboard.dismiss();
       setHistoryModalVisible(true);
       setToastMessage({ text: t('lines.closedAccountReadOnly'), type: 'info' });
       return;
@@ -498,28 +498,99 @@ export default function LineDetailsScreen() {
     setHistoryModalVisible(true);
   }, [closeCurrentSwipeable]);
 
+  const reopeningAccountIdsRef = useRef(new Set());
+
   const handleCloseClick = useCallback((c) => {
     Keyboard.dismiss();
     closeCurrentSwipeable();
-    setActiveCustomer(c);
-    if (c.isClosed || c.accountStatus === 'CLOSED') {
-      Alert.alert(
-        t('lines.reopenAccount') || 'Reopen Account',
-        `${t('lines.reopenAccount')} #${c.accountNo} (${c.name})?`,
-        [
-          { text: t('lines.skipNewAccount') || 'Cancel', style: 'cancel' },
-          { text: t('lines.reopen') || 'Reopen', onPress: () => handleReopenAccount(c.id, c.accountNo) }
-        ]
-      );
-    } else {
-      setCloseModalInitialStep('CONFIRM_CLOSE');
-      setCloseAccountModalVisible(true);
+    if (!c || c.isClosed || c.accountStatus === 'CLOSED') {
+      return;
     }
-  }, [closeCurrentSwipeable, handleReopenAccount, t]);
+    setActiveCustomer(c);
+    setCloseModalInitialStep('CONFIRM_CLOSE');
+    setCloseAccountModalVisible(true);
+  }, [closeCurrentSwipeable]);
+
+  const handleReopenAccount = useCallback(async (accountId, accountNo) => {
+    if (!accountId || reopeningAccountIdsRef.current.has(accountId)) return;
+
+    const currentList = useAppStore.getState().lineCustomers[lineNumber] || [];
+    const targetAcc = currentList.find((item) => item.id === accountId);
+    if (targetAcc && !(targetAcc.isClosed || targetAcc.accountStatus === 'CLOSED')) {
+      setToastMessage({ text: 'Account is already active.', type: 'info' });
+      return;
+    }
+    const targetAccKey = String(accountNo || targetAcc?.accountNo || '').trim().toLowerCase();
+    const hasActiveDuplicate = targetAccKey && currentList.some(
+      (other) => other.id !== accountId && !(other.isClosed || other.accountStatus === 'CLOSED') && String(other.accountNo || '').trim().toLowerCase() === targetAccKey
+    );
+    if (hasActiveDuplicate) {
+      setToastMessage({ text: 'Cannot reopen: an active account already exists for this account number.', type: 'error' });
+      return;
+    }
+
+    reopeningAccountIdsRef.current.add(accountId);
+    try {
+      setToastMessage({ text: t('lines.reopeningAccount'), type: 'info' });
+      const res = await reopenLoanAccountRequest(accountId);
+      if (res && (res.statusCode === 200 || res.success || res.status === 200 || res.id)) {
+        const latestList = useAppStore.getState().lineCustomers[lineNumber] || [];
+        setLineCustomers(
+          lineNumber,
+          latestList.map((item) =>
+            item.id === accountId
+              ? { ...item, isClosed: false, accountStatus: 'ACTIVE', closedDate: null, cleanClosedDate: null }
+              : item
+          )
+        );
+        invalidateApiCache();
+        setToastMessage({ text: t('lines.reopenedSuccess').replace('{accNo}', accountNo || ''), type: 'success' });
+        loadLineData(true, { skipCache: true });
+      } else {
+        setToastMessage({ text: res?.message || 'Failed to reopen account.', type: 'error' });
+      }
+    } catch (err) {
+      setToastMessage({ text: formatApiErrorMessage(err), type: 'error' });
+    } finally {
+      reopeningAccountIdsRef.current.delete(accountId);
+    }
+  }, [lineNumber, setLineCustomers, loadLineData, t]);
+
+  const handleReopenClick = useCallback((c) => {
+    Keyboard.dismiss();
+    closeCurrentSwipeable();
+    if (filterTab !== 'CLOSED') return;
+    if (!c || !(c.isClosed || c.accountStatus === 'CLOSED')) {
+      setToastMessage({ text: 'Account is already active.', type: 'info' });
+      return;
+    }
+
+    const currentList = useAppStore.getState().lineCustomers[lineNumber] || [];
+    const targetAccKey = String(c.accountNo || '').trim().toLowerCase();
+    const hasActiveDuplicate = targetAccKey && currentList.some(
+      (other) => other.id !== c.id && !(other.isClosed || other.accountStatus === 'CLOSED') && String(other.accountNo || '').trim().toLowerCase() === targetAccKey
+    );
+    if (hasActiveDuplicate) {
+      setToastMessage({ text: 'Cannot reopen: an active account already exists for this account number.', type: 'error' });
+      return;
+    }
+
+    setActiveCustomer(c);
+    Alert.alert(
+      t('lines.reopenAccount') || 'Reopen Account',
+      `${t('lines.reopenAccount')} #${c.accountNo} (${c.name})?`,
+      [
+        { text: t('lines.skipNewAccount') || 'Cancel', style: 'cancel' },
+        { text: t('lines.reopen') || 'Reopen', onPress: () => handleReopenAccount(c.id, c.accountNo) }
+      ]
+    );
+  }, [filterTab, lineNumber, closeCurrentSwipeable, handleReopenAccount, t]);
 
   const handleRenewalClick = useCallback((c) => {
     Keyboard.dismiss();
     closeCurrentSwipeable();
+    if (filterTab !== 'CLOSED') return;
+    if (!c || !(c.isClosed || c.accountStatus === 'CLOSED')) return;
     navigation.navigate('OpenAccount', {
       accountType: 'RENEWAL',
       lineNumber: lineNumber || c.lineNumber,
@@ -546,7 +617,7 @@ export default function LineDetailsScreen() {
         closedDate: c.cleanClosedDate || (c.closedDate ? String(c.closedDate).split('T')[0] : null),
       },
     });
-  }, [closeCurrentSwipeable, navigation, lineNumber]);
+  }, [filterTab, closeCurrentSwipeable, navigation, lineNumber]);
 
   const handleEditClick = useCallback((c) => {
     Keyboard.dismiss();
@@ -557,32 +628,30 @@ export default function LineDetailsScreen() {
     });
   }, [closeCurrentSwipeable, navigation, lineNumber]);
 
-  const handleReopenAccount = useCallback(async (accountId, accountNo) => {
-    try {
-      setToastMessage({ text: t('lines.reopeningAccount'), type: 'info' });
-      const res = await reopenLoanAccountRequest(accountId);
-      if (res && (res.statusCode === 200 || res.success || res.status === 200 || res.id)) {
-        setToastMessage({ text: t('lines.reopenedSuccess').replace('{accNo}', accountNo || ''), type: 'success' });
-        loadLineData(true);
-      } else {
-        setToastMessage({ text: res?.message || 'Failed to reopen account.', type: 'error' });
-      }
-    } catch (err) {
-      setToastMessage({ text: formatApiErrorMessage(err), type: 'error' });
-    }
-  }, [loadLineData, t]);
-
   const handleAccountCloseSuccess = useCallback((cust, message, isError = false) => {
     if (isError) {
       setToastMessage({ text: message, type: 'error' });
     } else {
+      if (cust?.id) {
+        const latestList = useAppStore.getState().lineCustomers[lineNumber] || [];
+        const closeDateStr = selectedDate || getLocalDateString();
+        setLineCustomers(
+          lineNumber,
+          latestList.map((item) =>
+            item.id === cust.id
+              ? { ...item, isClosed: true, accountStatus: 'CLOSED', closedDate: closeDateStr, cleanClosedDate: closeDateStr }
+              : item
+          )
+        );
+      }
+      invalidateApiCache();
       setToastMessage({
         text: message,
         type: 'success',
       });
-      loadLineData(true);
+      loadLineData(true, { skipCache: true });
     }
-  }, [loadLineData]);
+  }, [lineNumber, selectedDate, setLineCustomers, loadLineData]);
 
   // Pull-to-refresh handler: immediately reset refreshing on completion or error
   const handlePullToRefresh = useCallback(async () => {
@@ -633,6 +702,8 @@ export default function LineDetailsScreen() {
       let timerId = null;
       if (!hasSkippedInitialFocusRef.current) {
         hasSkippedInitialFocusRef.current = true;
+      } else if (skipNextFocusRefreshRef.current) {
+        skipNextFocusRefreshRef.current = false;
       } else if (lineNumber && lastFetchedKeyRef.current) {
         timerId = setTimeout(() => {
           loadLineData(true, { skipCache: true });
@@ -641,7 +712,7 @@ export default function LineDetailsScreen() {
       return () => {
         if (timerId) clearTimeout(timerId);
         closeCurrentSwipeable();
-        setToastMessage(null);
+        setToastMessage((prev) => (prev ? null : prev));
       };
     }, [lineNumber, loadLineData, closeCurrentSwipeable])
   );
@@ -716,46 +787,37 @@ export default function LineDetailsScreen() {
     const buckets = { ALL: [], COLLECT: [], PAID: [], 'NOT PAID': [], CLOSED: [] };
     const counts = { ALL: 0, COLLECT: 0, PAID: 0, 'NOT PAID': 0, CLOSED: 0 };
 
-    // Build Set of active accountNos once instead of scanning allCustomers inside the loop (O(N) vs O(N^2))
-    const activeAccSet = new Set();
-    allCustomers.forEach((other) => {
-      if (!(other.isClosed || other.accountStatus === 'CLOSED')) {
-        const key = String(other.accountNo || '').trim().toLowerCase();
-        if (key) activeAccSet.add(key);
-      }
-    });
-
     modalFilteredCustomers.forEach((cust) => {
-      const isClosed = cust.isClosed || cust.accountStatus === 'CLOSED';
+      const upperStatus = String(cust.accountStatus || '').toUpperCase();
+      const isClosed = cust.isClosed || upperStatus === 'CLOSED';
+      const isRenewedStatus = upperStatus === 'RENEWED';
+      const isInactive = isClosed || isRenewedStatus;
       const isClosedOnSelectedDate = isClosed && (cust.cleanClosedDate ? cust.cleanClosedDate === selectedDate : isDateMatch(cust.closedDate, selectedDate));
       const isPaidAny = (cust.status === 'PAID' || Number(cust.collectedAmount || 0) > 0);
-      const isPaid = !isClosed && isPaidAny;
-      const isNotPaid = !isClosed && (cust.status === 'NOT_PAID' || cust.status === 'NOT PAID');
-      const isPending = !isClosed && !isPaidAny && !isNotPaid;
+      const isPaid = !isInactive && isPaidAny;
+      const isNotPaid = !isInactive && (cust.status === 'NOT_PAID' || cust.status === 'NOT PAID');
+      const isPending = !isInactive && !isPaidAny && !isNotPaid;
 
-      const isSameDayRenewal = Boolean(cust.isRenewedSameDay);
-      const isFullyTerminatedClosed = isClosedOnSelectedDate && !isSameDayRenewal;
+      const isRenewedOut = Boolean(
+        cust.isRenewedOut ||
+        cust.isRenewedSameDay ||
+        cust.renewedToAccountNo ||
+        isRenewedStatus
+      );
+      const isFullyTerminatedClosed = isClosedOnSelectedDate && !isRenewedOut;
 
-      if (!isClosed) {
+      if (!isInactive) {
         buckets.ALL.push(cust);
         counts.ALL += 1;
       }
 
       if (isFullyTerminatedClosed) {
         buckets.CLOSED.push(cust);
+        counts.CLOSED += 1;
       }
 
-      if (isClosedOnSelectedDate) {
-        const accKey = String(cust.accountNo || '').trim().toLowerCase();
-        if (!accKey || !activeAccSet.has(accKey)) {
-          counts.CLOSED += 1;
-        }
-      }
-
-      if (isPaidAny) {
-        buckets.PAID.push(cust);
-      }
       if (isPaid) {
+        buckets.PAID.push(cust);
         counts.PAID += 1;
       } else if (isNotPaid) {
         buckets['NOT PAID'].push(cust);
@@ -767,7 +829,7 @@ export default function LineDetailsScreen() {
     });
 
     return { tabBuckets: buckets, tabCounts: counts };
-  }, [modalFilteredCustomers, allCustomers, selectedDate]);
+  }, [modalFilteredCustomers, selectedDate]);
 
   const filteredCustomers = useMemo(() => {
     const q = String(deferredSearchQuery || '').toLowerCase().trim();
@@ -937,7 +999,7 @@ export default function LineDetailsScreen() {
       .catch(() => { });
   }, [selectedDate, updateCustomerCollectionState, closeCurrentSwipeable, t]);
 
-  const handleSaveCollection = (paymentData, legacyMode) => {
+  const handleSaveCollection = useCallback((paymentData, legacyMode) => {
     if (!activeCustomer) return;
     if (activeCustomer.isClosed || activeCustomer.accountStatus === 'CLOSED') {
       setToastMessage({ text: t('lines.closedAccountCannotPay'), type: 'error' });
@@ -957,7 +1019,6 @@ export default function LineDetailsScreen() {
     const splitAmounts = { cashAmount: cashNum, upiAmount: upiNum };
 
     const targetCustomer = activeCustomer;
-    // 1. Optimistic instant update & smooth swipeable close + modal dismissal
     closeCurrentSwipeable(false);
     updateCustomerCollectionState(targetCustomer, amountNum, mode, null, splitAmounts);
     setCollectionModalVisible(false);
@@ -981,16 +1042,34 @@ export default function LineDetailsScreen() {
         }
       })
       .catch(() => { });
-  };
+  }, [activeCustomer, selectedDate, closeCurrentSwipeable, updateCustomerCollectionState, t]);
+
+  const handleClearGps = useCallback(() => setUserLocation(null), []);
+  const handleCloseCollectionModal = useCallback(() => setCollectionModalVisible(false), []);
+  const handleCloseHistoryModal = useCallback(() => setHistoryModalVisible(false), []);
+  const handleCloseCurColModal = useCallback(() => setCurColModalVisible(false), []);
+  const handleCloseMapModal = useCallback(() => setCustomerMapModalVisible(false), []);
+  const handleCloseAccountModal = useCallback(() => {
+    setCloseAccountModalVisible(false);
+    setCloseModalInitialStep('CONFIRM_CLOSE');
+  }, []);
+
+  const mapCustomers = useMemo(
+    () => (customerMapModalVisible ? (filteredCustomers.length > 0 ? filteredCustomers : allCustomers) : EMPTY_ARRAY),
+    [customerMapModalVisible, filteredCustomers, allCustomers]
+  );
+
+  const isClosedTab = filterTab === 'CLOSED';
 
   const renderItem = useCallback(({ item }) => (
     <LineCustomerItem
       cust={item}
+      filterTab={isClosedTab ? 'CLOSED' : 'ACTIVE'}
       onOpenCustomer={handleOpenCustomer}
       onCollectClick={handleCollectClick}
       onEditClick={handleEditClick}
       onCloseClick={handleCloseClick}
-      onReopenClick={handleCloseClick}
+      onReopenClick={handleReopenClick}
       onRenewalClick={handleRenewalClick}
       onQuickPay={handleQuickPay}
       onMarkNotPaid={handleMarkNotPaid}
@@ -1000,7 +1079,7 @@ export default function LineDetailsScreen() {
       onSwipeableOpen={handleSwipeableOpen}
       onSwipeableClose={handleSwipeableClose}
     />
-  ), [handleOpenCustomer, handleCollectClick, handleEditClick, handleCloseClick, handleRenewalClick, handleQuickPay, handleMarkNotPaid, handleOpenHistoryModal, handleAddGps, isDark, handleSwipeableOpen, handleSwipeableClose]);
+  ), [isClosedTab, handleOpenCustomer, handleCollectClick, handleEditClick, handleCloseClick, handleReopenClick, handleRenewalClick, handleQuickPay, handleMarkNotPaid, handleOpenHistoryModal, handleAddGps, isDark, handleSwipeableOpen, handleSwipeableClose]);
 
   const keyExtractor = useCallback((item) => String(item.id || item.accountNo), []);
 
@@ -1104,7 +1183,7 @@ export default function LineDetailsScreen() {
               GPS Mode — {gpsCounts.gps} GPS + {gpsCounts.nonGps} Non-GPS
             </Text>
           </View>
-          <TouchableOpacity onPress={() => setUserLocation(null)} style={tw`px-2 py-0.5 rounded bg-rose-500`}>
+          <TouchableOpacity onPress={handleClearGps} style={tw`px-2 py-0.5 rounded bg-rose-500`}>
             <Text style={tw`text-[10px] font-extrabold text-white`}>Clear</Text>
           </TouchableOpacity>
         </View>
@@ -1133,7 +1212,7 @@ export default function LineDetailsScreen() {
       <RecordCollectionModal
         visible={collectionModalVisible}
         customer={activeCustomer}
-        onClose={() => setCollectionModalVisible(false)}
+        onClose={handleCloseCollectionModal}
         onSave={handleSaveCollection}
         loading={false}
         theme={theme}
@@ -1142,7 +1221,7 @@ export default function LineDetailsScreen() {
       <PaymentHistoryModal
         visible={historyModalVisible}
         customer={activeCustomer}
-        onClose={() => setHistoryModalVisible(false)}
+        onClose={handleCloseHistoryModal}
         theme={theme}
       />
 
@@ -1150,14 +1229,14 @@ export default function LineDetailsScreen() {
         visible={curColModalVisible}
         lineNumber={lineNumber}
         selectedDate={selectedDate}
-        onClose={() => setCurColModalVisible(false)}
+        onClose={handleCloseCurColModal}
         theme={theme}
       />
 
       <CustomerMapModal
         visible={customerMapModalVisible}
-        customers={filteredCustomers.length > 0 ? filteredCustomers : allCustomers}
-        onClose={() => setCustomerMapModalVisible(false)}
+        customers={mapCustomers}
+        onClose={handleCloseMapModal}
         onCollectClick={handleCollectClick}
         title={`Line #${lineNumber} Customer Map`}
         isDark={isDark}
@@ -1170,10 +1249,7 @@ export default function LineDetailsScreen() {
         lineNumber={lineNumber}
         lineName={lineNameParam}
         initialStep={closeModalInitialStep}
-        onClose={() => {
-          setCloseAccountModalVisible(false);
-          setCloseModalInitialStep('CONFIRM_CLOSE');
-        }}
+        onClose={handleCloseAccountModal}
         onSuccess={handleAccountCloseSuccess}
         theme={theme}
       />

@@ -8,6 +8,9 @@ export class LinesService {
     constructor(private readonly prisma: PrismaService) {}
 
     async getClientIdBySuperAdmin(superAdminId: number): Promise<number | null> {
+        if (!superAdminId || Number.isNaN(superAdminId)) {
+            return null;
+        }
         const user = await this.prisma.superAdmin.findUnique({
             where: { id: superAdminId }
         });

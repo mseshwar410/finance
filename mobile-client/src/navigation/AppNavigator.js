@@ -18,13 +18,25 @@ import DashboardScreen from '../features/dashboard/screens/DashboardScreen';
 import AccountManagementScreen from '../features/accounts/screens/AccountManagementScreen';
 import OpenAccountScreen from '../features/accounts/screens/OpenAccountScreen';
 import EditAccountScreen from '../features/accounts/screens/EditAccountScreen';
+import AccountReportsScreen from '../features/accounts/screens/AccountReportsScreen';
+import AccountDetailsScreen from '../features/accounts/screens/AccountDetailsScreen';
+import CloseAccountScreen from '../features/accounts/screens/CloseAccountScreen';
+import CollectionEnquiryScreen from '../features/accounts/screens/CollectionEnquiryScreen';
+import CollectionOrderScreen from '../features/accounts/screens/CollectionOrderScreen';
 import LineManagementScreen from '../features/lines/screens/LineManagementScreen';
+import LineViewScreen from '../features/lines/screens/LineViewScreen';
 import LineSettingsScreen from '../features/lines/screens/LineSettingsScreen';
 import LineAreaScreen from '../features/lines/screens/LineAreaScreen';
 import ThittamScreen from '../features/thittam/screens/ThittamScreen';
+import ReportsScreen from '../features/reports/screens/ReportsScreen';
+import VoucherReportScreen from '../features/reports/screens/VoucherReportScreen';
+import UserReportScreen from '../features/reports/screens/UserReportScreen';
+import TransactionReportScreen from '../features/reports/screens/TransactionReportScreen';
+import ThittamAnalyticsScreen from '../features/reports/screens/ThittamAnalyticsScreen';
 import LinesScreen from '../features/lines/screens/LinesScreen';
 import LineDetailsScreen from '../features/lines/screens/LineDetailsScreen';
-import VouchersScreen from '../features/vouchers/screens/VouchersScreen';
+import RecordCollectionScreen from '../features/lines/screens/RecordCollectionScreen';
+import VouchersScreen from '../features/vouchers/screens/ExpenseScreen';
 import AddressScreen from '../features/address/screens/AddressScreen';
 import AddAddressScreen from '../features/address/screens/AddAddressScreen';
 import ProfileScreen from '../features/profile/screens/ProfileScreen';
@@ -144,13 +156,12 @@ function AppHeader({ title, showBack, navigation, isDark, isHome, isLineDetails,
               isAddress ? { openAddressFilterTick: Date.now() } : { openFilterTick: Date.now() }
             )
           }
-          style={tw`p-1.5 rounded-xl ${
-            isFilterActive
-              ? 'bg-indigo-600'
-              : isDark
+          style={tw`p-1.5 rounded-xl ${isFilterActive
+            ? 'bg-indigo-600'
+            : isDark
               ? 'bg-slate-700/70'
               : 'bg-slate-100'
-          }`}
+            }`}
           activeOpacity={0.75}
         >
           <Filter color={isFilterActive ? '#ffffff' : isDark ? '#cbd5e1' : '#475569'} size={17} />
@@ -182,20 +193,42 @@ function HomeStackNavigator() {
             route.name === 'AccountManagement'
               ? t('headers.accountManagement')
               : route.name === 'OpenAccount'
-              ? (route.params?.accountType === 'RENEWAL' ? t('headers.renewalAccount') : t('headers.openAccount'))
-              : route.name === 'EditAccount'
-              ? t('headers.editAccount')
-              : route.name === 'EditAddress'
-              ? 'Edit Address'
-              : route.name === 'LineManagement'
-              ? t('headers.lineManagement')
-              : route.name === 'LineSettings'
-              ? t('headers.lineSettings')
-              : route.name === 'LineArea'
-              ? t('headers.lineArea')
-              : route.name === 'Thittam'
-              ? t('headers.thittam')
-              : 'varavu';
+                ? (route.params?.accountType === 'RENEWAL' ? t('headers.renewalAccount') : t('headers.openAccount'))
+                : route.name === 'EditAccount'
+                  ? t('headers.editAccount')
+                  : route.name === 'AccountReports'
+                    ? t('headers.accountReports')
+                    : route.name === 'AccountDetails'
+                      ? t('modules.accountDetails')
+                      : route.name === 'CloseAccount'
+                        ? t('modules.closeAccount')
+                        : route.name === 'CollectionEnquiry'
+                          ? t('modules.collectionEnquiry')
+                          : route.name === 'CollectionOrder'
+                            ? t('modules.collectionOrder')
+                            : route.name === 'EditAddress'
+                              ? 'Edit Address'
+                              : route.name === 'LineManagement'
+                                ? t('headers.lineManagement')
+                                : route.name === 'LineView'
+                                  ? t('modules.lineView')
+                                  : route.name === 'LineSettings'
+                                    ? t('headers.lineSettings')
+                                    : route.name === 'LineArea'
+                                      ? t('headers.lineArea')
+                                      : route.name === 'Thittam'
+                                        ? t('headers.thittam')
+                                        : route.name === 'Reports'
+                                          ? t('modules.report')
+                                          : route.name === 'VoucherReport'
+                                            ? 'Voucher Report'
+                                            : route.name === 'UserReport'
+                                              ? 'User Report'
+                                              : route.name === 'TransactionReport'
+                                                ? 'Transaction Report'
+                                                : route.name === 'ThittamAnalytics'
+                                                  ? 'Thittam Analytics'
+                                                  : 'varavu';
           return (
             <AppHeader
               title={title}
@@ -212,14 +245,30 @@ function HomeStackNavigator() {
       <HomeStack.Screen name="AccountManagement" component={AccountManagementScreen} />
       <HomeStack.Screen name="OpenAccount" component={OpenAccountScreen} />
       <HomeStack.Screen name="EditAccount" component={EditAccountScreen} />
+      <HomeStack.Screen name="AccountReports" component={AccountReportsScreen} />
+      <HomeStack.Screen name="AccountDetails" component={AccountDetailsScreen} />
+      <HomeStack.Screen name="CloseAccount" component={CloseAccountScreen} />
+      <HomeStack.Screen name="CollectionEnquiry" component={CollectionEnquiryScreen} />
+      <HomeStack.Screen name="CollectionOrder" component={CollectionOrderScreen} />
       <HomeStack.Screen name="EditAddress" component={AddAddressScreen} />
       <HomeStack.Screen name="LineManagement" component={LineManagementScreen} />
+      <HomeStack.Screen name="LineView" component={LineViewScreen} />
       <HomeStack.Screen name="LineSettings" component={LineSettingsScreen} />
       <HomeStack.Screen name="LineArea" component={LineAreaScreen} />
       <HomeStack.Screen name="Thittam" component={ThittamScreen} />
+      <HomeStack.Screen name="Reports" component={ReportsScreen} />
+      <HomeStack.Screen name="VoucherReport" component={VoucherReportScreen} />
+      <HomeStack.Screen name="UserReport" component={UserReportScreen} />
+      <HomeStack.Screen name="TransactionReport" component={TransactionReportScreen} />
+      <HomeStack.Screen name="ThittamAnalytics" component={ThittamAnalyticsScreen} />
     </HomeStack.Navigator>
   );
 }
+
+const FAST_TRANSITION_SPEC = {
+  open: { animation: 'timing', config: { duration: 140 } },
+  close: { animation: 'timing', config: { duration: 140 } },
+};
 
 // ─── Lines stack (with back-button headers) ───────────────────────────────────
 function LinesStackNavigator() {
@@ -240,10 +289,11 @@ function LinesStackNavigator() {
           const title =
             route.name === 'LinesList' ? t('headers.collectionLines')
               : route.name === 'LineDetails' ? `${lineTitle} (${dateTag})`
-                : route.name === 'EditAccount' ? t('headers.editAccount')
-                  : route.name === 'OpenAccount' ? (route.params?.accountType === 'RENEWAL' ? t('headers.renewalAccount') : t('headers.openAccount'))
-                    : route.name === 'EditAddress' ? 'Edit Address'
-                      : 'Borrower Profile';
+                : route.name === 'RecordCollection' ? ((route.params?.customer?.status || route.params?.customerSnapshot?.status) === 'PAID' ? t('modal.editCollection') : t('modal.recordCollection'))
+                  : route.name === 'EditAccount' ? t('headers.editAccount')
+                    : route.name === 'OpenAccount' ? (route.params?.accountType === 'RENEWAL' ? t('headers.renewalAccount') : t('headers.openAccount'))
+                      : route.name === 'EditAddress' ? 'Edit Address'
+                        : 'Borrower Profile';
           return (
             <AppHeader
               title={title}
@@ -259,6 +309,7 @@ function LinesStackNavigator() {
     >
       <LinesStack.Screen name="LinesList" component={LinesScreen} />
       <LinesStack.Screen name="LineDetails" component={LineDetailsScreen} />
+      <LinesStack.Screen name="RecordCollection" component={RecordCollectionScreen} options={{ transitionSpec: FAST_TRANSITION_SPEC }} />
       <LinesStack.Screen name="OpenAccount" component={OpenAccountScreen} />
       <LinesStack.Screen name="EditAccount" component={EditAccountScreen} />
       <LinesStack.Screen name="EditAddress" component={AddAddressScreen} />
@@ -283,8 +334,8 @@ function AddressStackNavigator() {
                 isList
                   ? t('headers.addressBook')
                   : route.name === 'EditAddress'
-                  ? 'Edit Address'
-                  : t('headers.addNewAddress')
+                    ? 'Edit Address'
+                    : t('headers.addNewAddress')
               }
               showBack={!isList}
               navigation={navigation}
@@ -328,7 +379,7 @@ function MainTabs() {
     Home: 'varavu',
     Lines: t('headers.collectionLines'),
     Address: t('headers.addressBook'),
-    Vouchers: t('headers.vouchersDrawer'),
+    Expense: t('nav.expenseTitle'),
     Profile: t('headers.collectorSettings'),
   };
 
@@ -358,7 +409,7 @@ function MainTabs() {
           if (route.name === 'Home') return <Home color={color} size={22} />;
           if (route.name === 'Lines') return <Route color={color} size={22} />;
           if (route.name === 'Address') return <MapPin color={color} size={22} />;
-          if (route.name === 'Vouchers') return <Receipt color={color} size={22} />;
+          if (route.name === 'Expense') return <Receipt color={color} size={22} />;
           if (route.name === 'Profile') return <Settings color={color} size={22} />;
         },
       })}
@@ -366,7 +417,7 @@ function MainTabs() {
       <Tab.Screen name="Home" component={HomeStackNavigator} options={{ headerShown: false, tabBarLabel: t('nav.home') }} />
       <Tab.Screen name="Lines" component={LinesStackNavigator} options={{ headerShown: false, tabBarLabel: t('nav.lines') }} />
       <Tab.Screen name="Address" component={AddressStackNavigator} options={{ headerShown: false, tabBarLabel: t('nav.address') }} />
-      <Tab.Screen name="Vouchers" component={VouchersScreen} options={{ tabBarLabel: t('nav.vouchers') }} />
+      <Tab.Screen name="Expense" component={VouchersScreen} options={{ tabBarLabel: t('nav.expense') }} />
       <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: t('nav.settings') }} />
     </Tab.Navigator>
   );

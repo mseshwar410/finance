@@ -83,6 +83,14 @@ export default function AccountClose() {
     try {
       const raw = await triggerSearch({ accountNo: accountNoSuffix, lineNumber: lineNo }).unwrap();
       const res = raw?.data || raw;
+      if (!res || String(res.status || '').toUpperCase() !== 'ACTIVE') {
+        setAccountDetails(null);
+        setErrors({ accountNo: 'Account not active' });
+        toast.error('Account not active');
+        setAdjType('discount');
+        setAdjAmount('');
+        return;
+      }
       setAccountDetails(res);
       if (res.accountNo) {
         setAccountNoSuffix(String(res.accountNo));
@@ -162,6 +170,7 @@ export default function AccountClose() {
           weeklyDay: snap.weeklyDay || '',
           previousCustomerAcNo: String(snap.accountNo || ''),
           openDate: dayjs().format('DD-MM-YYYY'),
+          closedDate: dayjs(closeDate, 'DD-MM-YYYY').format('YYYY-MM-DD'),
           overDueDays: snap.overDueDays || 100,
         }
       }
@@ -320,8 +329,13 @@ export default function AccountClose() {
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-3">
                   <Activity className="text-amber-600 mt-0.5 flex-shrink-0" size={18} />
                   <div>
-                    <h4 className="font-bold text-slate-800 text-sm">Account Status: {accountDetails.status}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-bold text-slate-800 text-sm">Account Status:</h4>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 border border-emerald-300 shadow-2xs">
+                        {accountDetails.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                       Verify that the customer has cleared all pending dues before executing closure. This action will release the account number for reuse.
                     </p>
                   </div>

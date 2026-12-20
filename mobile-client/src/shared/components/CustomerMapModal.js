@@ -6,7 +6,7 @@ import * as Location from 'expo-location';
 import tw from 'twrnc';
 import { getCustomerCoords } from '../utils/mapUtils';
 
-export default function CustomerMapModal({ visible, customers = [], onClose, onCollectClick, title, isDark = false }) {
+const CustomerMapModalContent = React.memo(function CustomerMapModalContent({ visible, customers = [], onClose, onCollectClick, title, isDark = false }) {
     const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [isLocating, setIsLocating] = useState(false);
     const webViewRef = useRef(null);
@@ -296,7 +296,7 @@ export default function CustomerMapModal({ visible, customers = [], onClose, onC
     return (
         <Modal
             visible={visible}
-            animationType="slide"
+            animationType="none"
             transparent={false}
             onRequestClose={() => {
                 setSelectedCustomer(null);
@@ -453,4 +453,11 @@ export default function CustomerMapModal({ visible, customers = [], onClose, onC
             </View>
         </Modal>
     );
+});
+
+function CustomerMapModal(props) {
+    if (!props.visible) return null;
+    return <CustomerMapModalContent {...props} />;
 }
+
+export default React.memo(CustomerMapModal);

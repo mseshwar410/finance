@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Text, View, Modal, TouchableOpacity, ActivityIndicator, Platform, KeyboardAvoidingView, TouchableWithoutFeedback, Keyboard, TextInput, ScrollView, Alert, SafeAreaView, StatusBar } from 'react-native';
 import { AlertTriangle, CheckCircle, X, Lock, Calendar, PlusCircle, ArrowLeft, CreditCard, Edit, Check } from 'lucide-react-native';
 import tw from 'twrnc';
 import { formatCurrency, getLocalDateString, formatDateFull } from '../utils/dateUtils';
-import { closeLoanAccountRequest, createLoanAccountRequest, fetchLinesRequest, formatApiErrorMessage, fetchCustomerDetailsRequest, updateCustomerCreditLimitRequest } from '../../services/api/apiClient';
+import { getCleanDate } from '../../features/lines/utils/lineDataUtils';
+import { closeLoanAccountRequest, createLoanAccountRequest, fetchLinesRequest, formatApiErrorMessage, fetchCustomerDetailsRequest, invalidateApiCache, updateCustomerCreditLimitRequest } from '../../services/api/apiClient';
 import useTranslation from '../../locales';
 import useAppStore from '../../store/useAppStore';
 import DatePickerModal from './DatePickerModal';
@@ -60,7 +61,7 @@ const parseDDMMYYYYtoIso = (dateStr) => {
   return dateStr;
 };
 
-export default function CloseAccountModal({ visible, customer, selectedDate, lineNumber, lineName, onClose, onSuccess, theme, initialStep = 'CONFIRM_CLOSE' }) {
+const CloseAccountModalContent = React.memo(function CloseAccountModalContent({ visible, customer, selectedDate, lineNumber, lineName, onClose, onSuccess, theme, initialStep = 'CONFIRM_CLOSE' }) {
   const { t } = useTranslation();
   const lines = useAppStore((state) => state.lines);
   const setLines = useAppStore((state) => state.setLines);
@@ -121,8 +122,8 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
       setNewAccountNo(String(customer.accountNo || ''));
 
       // Format date input strictly as DD/MM/YYYY clamped between closure date and today
-      const rawClose = customer.closedDate || customer.closed_date || selectedDate || getLocalDateString();
-      const closeIso = String(rawClose).split('T')[0];
+      const rawClose = customer.cleanClosedDate || customer.closedDate || customer.closed_date || selectedDate || getLocalDateString();
+      const closeIso = getCleanDate(rawClose) || getLocalDateString();
       const todayIsoNow = getLocalDateString();
       const minD = closeIso > todayIsoNow ? todayIsoNow : closeIso;
       const initialDate = selectedDate || todayIsoNow;
@@ -189,8 +190,8 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
   const closeDateFormatted = formatToDDMMYYYY(activeCloseDate);
 
   // Strictly enforce renewal date range between the account's closure date and the current date (today)
-  const rawClosureDate = customer?.closedDate || customer?.closed_date || activeCloseDate;
-  const closureDateIso = String(rawClosureDate).split('T')[0];
+  const rawClosureDate = customer?.cleanClosedDate || customer?.closedDate || customer?.closed_date || activeCloseDate;
+  const closureDateIso = getCleanDate(rawClosureDate) || activeCloseDate;
   const todayIso = getLocalDateString();
   const renewalMinDate = closureDateIso > todayIso ? todayIso : closureDateIso;
   const renewalMaxDate = todayIso;
@@ -364,6 +365,7 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
 
       const res = await createLoanAccountRequest(payload);
       if (res && (res.statusCode === 201 || res.statusCode === 200 || res.success || res.id || res.data?.id)) {
+        invalidateApiCache();
         onSuccess?.(customer, t('lines.newAccountCreatedSuccess'), false, false);
         onClose();
       } else {
@@ -376,9 +378,14 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
     }
   };
 
+  const handleSelectAccountDate = useCallback((isoDate) => {
+    setAccountDate(formatToDDMMYYYY(isoDate));
+  }, []);
+  const handleCloseDatePicker = useCallback(() => setShowDatePicker(false), []);
+
   return (
     <Modal
-      animationType={isNewForm ? 'slide' : 'fade'}
+      animationType="none"
       transparent={true}
       visible={visible}
       onRequestClose={onClose}
@@ -853,10 +860,8 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
             selectedDate={parseDDMMYYYYtoIso(accountDate)}
             minDate={renewalMinDate}
             maxDate={renewalMaxDate}
-            onSelectDate={(isoDate) => {
-              setAccountDate(formatToDDMMYYYY(isoDate));
-            }}
-            onClose={() => setShowDatePicker(false)}
+            onSelectDate={handleSelectAccountDate}
+            onClose={handleCloseDatePicker}
             isDark={isDark}
             allowFuture={false}
           />
@@ -864,4 +869,11 @@ export default function CloseAccountModal({ visible, customer, selectedDate, lin
       </TouchableWithoutFeedback>
     </Modal>
   );
+});
+
+function CloseAccountModal(props) {
+  if (!props.visible) return null;
+  return <CloseAccountModalContent {...props} />;
 }
+
+export default React.memo(CloseAccountModal);

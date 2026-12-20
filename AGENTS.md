@@ -18,3 +18,7 @@
 - Secure backend routes using NestJS `JwtAuthGuard` and `RolesGuard`.
 - For React frontends, verify and enforce layouts using `AdminLayout` or `SuperAdminLayout`.
 
+## 6. Communication Language
+- Strictly communicate in Tamil only for all responses, task summaries, change logs, and reports.
+- Do NOT revert to English in prose; keep only code identifiers, file paths, and command outputs in their original form.
+

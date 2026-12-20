@@ -1,12 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Text, View, Modal, TouchableOpacity, TextInput, ActivityIndicator, Platform, KeyboardAvoidingView, TouchableWithoutFeedback, Keyboard, ScrollView, useWindowDimensions } from 'react-native';
-import { Send, Edit, X, XCircle, Banknote, CreditCard, Wallet } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { X, Send, Edit, XCircle, Banknote, CreditCard, Wallet } from 'lucide-react-native';
 import tw from 'twrnc';
 import useTranslation from '../../locales';
 import useAppStore from '../../store/useAppStore';
 
-export default function RecordCollectionModal({ visible, customer, onClose, onSave, loading, theme }) {
+const RecordCollectionModalContent = React.memo(function RecordCollectionModalContent({ visible, customer, onClose, onSave, loading, theme }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const isDark = theme === 'dark';
   const isEditing = customer?.status === 'PAID';
   const isClosed = customer?.isClosed || customer?.accountStatus === 'CLOSED';
@@ -15,10 +17,33 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
   const [upiAmount, setUpiAmount] = useState('');
   const [focusedField, setFocusedField] = useState(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [backdropHeight, setBackdropHeight] = useState(0);
+  const [restBackdropHeight, setRestBackdropHeight] = useState(0);
 
-  const { height: windowHeight } = useWindowDimensions();
-  const quickAmounts = useAppStore((state) => state.quickAmounts);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const showCustomerBalanceInModal = useAppStore((state) => state.showCustomerBalanceInModal);
+
+  const safeTop = insets?.top || 0;
+  const safeBottom = insets?.bottom || 0;
+  const safeHorizontal = (insets?.left || 0) + (insets?.right || 0);
+  const baseHeight = backdropHeight > 0 ? backdropHeight : windowHeight;
+  const referenceRestHeight = restBackdropHeight > 0 ? restBackdropHeight : windowHeight;
+  const androidResizedDelta = Platform.OS === 'android' && backdropHeight > 0 ? Math.max(0, referenceRestHeight - backdropHeight) : 0;
+  const effectiveAndroidKeyboard = Platform.OS === 'android' ? Math.max(0, keyboardHeight - androidResizedDelta) : 0;
+  const activeKeyboardOffset = Platform.OS === 'ios' ? keyboardHeight : effectiveAndroidKeyboard;
+  const topInsetPadding = safeTop + 10;
+  const bottomInsetPadding = keyboardHeight > 0 ? 8 : safeBottom + 10;
+  const availableViewportHeight = Math.max(220, baseHeight - topInsetPadding - bottomInsetPadding - activeKeyboardOffset);
+  const popupWidth = Math.min((windowWidth - safeHorizontal) * 0.92, 440);
+  const popupMaxHeight = Math.min(windowHeight * 0.86, availableViewportHeight);
+  const isCompact = keyboardHeight > 0 && availableViewportHeight < 430;
+  const verticalGap = isCompact ? 8 : 10;
+
+  const handleBackdropLayout = useCallback((e) => {
+    const nextHeight = e.nativeEvent.layout.height;
+    setBackdropHeight(nextHeight);
+    setRestBackdropHeight((prev) => (prev > 0 ? Math.max(prev, nextHeight) : nextHeight));
+  }, []);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -57,11 +82,11 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
 
   const isUpiOnlyEdit = isEditing && Number(customer?.collectedAmount || 0) > 0 && Number(customer?.cashAmount || 0) === 0 && (Number(customer?.upiAmount || 0) > 0 || String(customer?.paymentMode || '').toUpperCase() === 'UPI');
 
-  const focusInput = () => {
+  const focusInput = useCallback(() => {
     if (isClosed) return;
     const targetRef = isUpiOnlyEdit ? upiInputRef : cashInputRef;
     targetRef.current?.focus();
-  };
+  }, [isClosed, isUpiOnlyEdit]);
 
   useEffect(() => {
     if (customer && visible) {
@@ -155,300 +180,312 @@ export default function RecordCollectionModal({ visible, customer, onClose, onSa
 
   return (
     <Modal
-      animationType="fade"
+      animationType="none"
       transparent={true}
       statusBarTranslucent={true}
       visible={visible}
       onRequestClose={onClose}
       onShow={focusInput}
     >
-      <TouchableWithoutFeedback
-        onPress={() => {
-          Keyboard.dismiss();
-          if (!loading) {
-            onClose?.();
-          }
-        }}
+      <View
+        onLayout={handleBackdropLayout}
+        style={tw`flex-1 bg-black/60`}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          enabled={Platform.OS === 'ios'}
+          behavior="padding"
+          keyboardVerticalOffset={0}
           style={[
-            tw`flex-1 justify-center items-center bg-black/60 px-4`,
-            Platform.OS === 'android' && keyboardHeight > 0
-              ? { paddingBottom: keyboardHeight + 12, paddingTop: 20 }
-              : null,
+            tw`flex-1 justify-center items-center px-3`,
+            {
+              paddingTop: topInsetPadding,
+              paddingBottom: Platform.OS === 'android'
+                ? bottomInsetPadding + effectiveAndroidKeyboard
+                : bottomInsetPadding,
+            },
           ]}
         >
-          <TouchableWithoutFeedback>
-            <View
-              style={[
-                tw`w-[92%] max-w-[380px] ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'} rounded-2xl p-4 shadow-2xl overflow-hidden relative`,
-                {
-                  maxHeight: keyboardHeight > 0
-                    ? Math.max(260, windowHeight - keyboardHeight - 40)
-                    : Math.round(windowHeight * 0.9),
-                },
-              ]}
-            >
+          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+            <View style={tw`absolute inset-0`} />
+          </TouchableWithoutFeedback>
 
-              {/* Centered saving payment overlay when saving */}
-              {loading && (
-                <View style={tw`absolute inset-0 ${isDark ? 'bg-slate-900/95' : 'bg-white/95'} items-center justify-center z-50 p-4`}>
-                  <ActivityIndicator size="large" color="#10b981" />
-                  <Text style={tw`mt-3 text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                    {t('modal.savePayment')}
-                  </Text>
-                </View>
-              )}
+          <View
+            style={[
+              tw`rounded-3xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-50 border-slate-200'}`,
+              {
+                display: 'flex',
+                flexDirection: 'column',
+                width: popupWidth,
+                maxHeight: popupMaxHeight,
+                paddingHorizontal: 16,
+                paddingTop: isCompact ? 12 : 16,
+                paddingBottom: isCompact ? 12 : 16,
+              },
+            ]}
+          >
+            {/* Saving Overlay */}
+            {loading && (
+              <View style={tw`absolute inset-0 ${isDark ? 'bg-slate-900/95' : 'bg-white/95'} items-center justify-center z-50 p-4 rounded-3xl`}>
+                <ActivityIndicator size="large" color="#10b981" />
+                <Text style={tw`mt-2.5 text-sm font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                  {t('modal.savePayment')}
+                </Text>
+              </View>
+            )}
 
-              <ScrollView
-                style={{ flexShrink: 1 }}
-                bounces={false}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
+            {/* Modal Header */}
+            <View style={[tw`flex-row items-center justify-between pb-2.5 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`, { flexShrink: 0 }]}>
+              <View style={tw`flex-1 mr-2 min-w-0`}>
+                <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} uppercase tracking-wider`}>
+                  {isEditing ? t('modal.editCollection') : t('modal.recordCollection')}
+                </Text>
+                <Text style={tw`${isCompact ? 'text-sm' : 'text-base'} font-black ${isDark ? 'text-slate-50' : 'text-slate-900'} mt-0.5`} numberOfLines={1}>
+                  {customer?.accountNo} — {customer?.name}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => {
+                  Keyboard.dismiss();
+                  if (!loading) onClose?.();
+                }}
+                disabled={loading}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                style={tw`w-8 h-8 rounded-full justify-center items-center shrink-0 ${isDark ? 'bg-slate-800 border border-slate-700' : 'bg-white border border-slate-200'} ${loading ? 'opacity-40' : ''}`}
               >
+                <X color={isDark ? '#e2e8f0' : '#475569'} size={17} />
+              </TouchableOpacity>
+            </View>
 
-              {/* Header Row */}
-              <View style={tw`flex-row justify-between items-start mb-3`}>
-                <View style={tw`flex-1 mr-2`}>
-                  <Text style={tw`text-[9px] font-extrabold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} uppercase tracking-widest mb-0.5`}>
-                    {isEditing ? t('modal.editCollection') : t('modal.recordCollection')}
-                  </Text>
-                  <Text style={tw`text-sm font-black ${isDark ? 'text-slate-50' : 'text-slate-900'}`} numberOfLines={1}>
-                    {customer?.accountNo} — {customer?.name}
+            <ScrollView
+              style={{ flexGrow: 0, flexShrink: 1, width: '100%' }}
+              contentContainerStyle={{ paddingVertical: verticalGap, gap: verticalGap }}
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+            {/* Target Amount Buttons: Due Target & Total Balance */}
+            <View style={[tw`flex-row flex-wrap shrink-0`, { gap: 8 }]}>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                disabled={isClosed}
+                onPress={handleDueTargetPress}
+                style={[
+                  tw`justify-between ${isCompact ? 'px-2.5 py-1.5 rounded-xl' : 'px-3 py-2.5 rounded-2xl'} border ${isDark ? 'bg-indigo-950/50 border-indigo-800/60' : 'bg-indigo-50 border-indigo-200'} ${isClosed ? 'opacity-60' : ''}`,
+                  { flexGrow: 1, flexShrink: 1, flexBasis: '46%', minWidth: 125 },
+                ]}
+              >
+                <View style={tw`flex-row items-center gap-1 mb-0.5`}>
+                  <Banknote color={isDark ? '#a5b4fc' : '#4f46e5'} size={12} style={tw`shrink-0`} />
+                  <Text style={tw`text-[10px] font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-700'} flex-1 min-w-0`} numberOfLines={2}>
+                    {t('modal.dueTarget')}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  onPress={onClose}
-                  disabled={loading}
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                  style={tw`w-12 h-12 min-w-[48px] min-h-[48px] -mr-2 -mt-2 justify-center items-center ${loading ? 'opacity-40' : ''}`}
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  style={tw`${isCompact ? 'text-sm' : 'text-base'} font-black ${isDark ? 'text-indigo-200' : 'text-indigo-700'}`}
                 >
-                  <View style={tw`w-8 h-8 rounded-full ${isDark ? 'bg-rose-950/80 border border-rose-800/60' : 'bg-rose-100'} justify-center items-center`}>
-                    <X color={isDark ? '#f87171' : '#e11d48'} size={16} />
-                  </View>
-                </TouchableOpacity>
-              </View>
+                  ₹{(customer?.dueAmount || 0).toLocaleString('en-IN')}
+                </Text>
+              </TouchableOpacity>
 
-              {/* Target Amount Buttons: Due Target & Customer Balance */}
-              <View style={tw`flex-row gap-2 mb-2.5`}>
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  disabled={isClosed}
-                  onPress={handleDueTargetPress}
-                  style={tw`flex-1 flex-row justify-between items-center min-h-[40px] px-2.5 py-2 rounded-xl border ${isDark ? 'bg-indigo-950/50 border-indigo-800/60' : 'bg-indigo-50 border-indigo-200'} ${isClosed ? 'opacity-60' : ''}`}
+              <TouchableOpacity
+                activeOpacity={showCustomerBalanceInModal && !isClosed && customerBalance > 0 ? 0.75 : 1}
+                disabled={!showCustomerBalanceInModal || isClosed || customerBalance <= 0}
+                onPress={() => fillActiveField(customerBalance)}
+                style={[
+                  tw`justify-between ${isCompact ? 'px-2.5 py-1.5 rounded-xl' : 'px-3 py-2.5 rounded-2xl'} border ${isDark ? 'bg-emerald-950/40 border-emerald-800/60' : 'bg-emerald-50 border-emerald-200'} ${isClosed ? 'opacity-50' : ''}`,
+                  { flexGrow: 1, flexShrink: 1, flexBasis: '46%', minWidth: 125 },
+                ]}
+              >
+                <View style={tw`flex-row items-center gap-1 mb-0.5`}>
+                  <Wallet color={isDark ? '#6ee7b7' : '#059669'} size={12} style={tw`shrink-0`} />
+                  <Text style={tw`text-[10px] font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-700'} flex-1 min-w-0`} numberOfLines={2}>
+                    {t('modal.customerBalance')}
+                  </Text>
+                </View>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  style={tw`${isCompact ? 'text-sm' : 'text-base'} font-black ${isDark ? 'text-emerald-200' : 'text-emerald-700'}`}
                 >
-                  <View style={tw`flex-row items-center gap-1 flex-1 mr-1`}>
-                    <Banknote color={isDark ? '#a5b4fc' : '#4f46e5'} size={13} />
-                    <Text style={tw`text-[10px] font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-700'} flex-shrink`} numberOfLines={1}>
-                      {t('modal.dueTarget')}
-                    </Text>
-                  </View>
-                  <Text style={tw`text-xs font-black ${isDark ? 'text-indigo-300' : 'text-indigo-600'} shrink-0`}>
-                    ₹{(customer?.dueAmount || 0).toLocaleString('en-IN')}
-                  </Text>
-                </TouchableOpacity>
+                  ₹{customerBalance.toLocaleString('en-IN')}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
-                {showCustomerBalanceInModal && (
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    disabled={isClosed || customerBalance <= 0}
-                    onPress={() => fillActiveField(customerBalance)}
-                    style={tw`flex-1 flex-row justify-between items-center min-h-[40px] px-2.5 py-2 rounded-xl border ${isDark ? 'bg-emerald-950/40 border-emerald-800/60' : 'bg-emerald-50 border-emerald-200'} ${(isClosed || customerBalance <= 0) ? 'opacity-50' : ''}`}
-                  >
-                    <View style={tw`flex-row items-center gap-1 flex-1 mr-1`}>
-                      <Wallet color={isDark ? '#6ee7b7' : '#059669'} size={13} />
-                      <Text style={tw`text-[10px] font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-700'} flex-shrink`} numberOfLines={1}>
-                        {t('modal.customerBalance')}
-                      </Text>
-                    </View>
-                    <Text style={tw`text-xs font-black ${isDark ? 'text-emerald-300' : 'text-emerald-700'} shrink-0`}>
-                      ₹{customerBalance.toLocaleString('en-IN')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* Customizable Quick Amount Preset Buttons */}
-              {Array.isArray(quickAmounts) && quickAmounts.length > 0 && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={tw`flex-row items-center gap-1.5 pb-0.5`}
-                  style={tw`mb-3`}
-                >
-                  {quickAmounts.map((amt) => (
-                    <TouchableOpacity
-                      key={amt}
-                      activeOpacity={0.75}
-                      disabled={isClosed}
-                      onPress={() => fillActiveField(amt)}
-                      style={tw`min-h-[34px] px-3 py-1.5 rounded-lg border justify-center items-center ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-200'} ${isClosed ? 'opacity-50' : ''}`}
-                    >
-                      <Text style={tw`text-xs font-extrabold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
-                        ₹{amt}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              )}
-
-              {/* Dedicated Independent Cash & UPI Inputs */}
-              <View style={tw`flex-row gap-2.5 mb-3`}>
-                {/* Cash Input */}
-                <View style={tw`flex-1 min-w-0`}>
-                  <View style={tw`flex-row items-center gap-1 mb-1`}>
-                    <Wallet color="#10b981" size={11} />
-                    <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'} flex-1`} numberOfLines={1}>
-                      {t('modal.cashAmount') || 'Cash'}
-                    </Text>
-                  </View>
-                  <View style={tw`flex-row items-center rounded-xl border-2 px-2.5 h-11 ${focusedField === 'cash'
-                    ? (isDark ? 'bg-slate-800 border-emerald-500' : 'bg-emerald-50/40 border-emerald-600')
-                    : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200')
-                    }`}>
-                    <Text style={tw`text-base font-black ${focusedField === 'cash' ? 'text-emerald-500' : (isDark ? 'text-slate-400' : 'text-slate-500')} mr-1`}>₹</Text>
-                    <TextInput
-                      key={visible ? `cash-${customer?.id || 'active'}` : 'cash-off'}
-                      ref={cashInputRef}
-                      style={[
-                        tw`flex-1 ${isDark ? 'text-slate-100' : 'text-slate-900'} text-base font-black p-0 m-0`,
-                        { textAlignVertical: 'center', includeFontPadding: false }
-                      ]}
-                      value={cashAmount}
-                      onChangeText={handleCashChange}
-                      keyboardType="number-pad"
-                      placeholder="0"
-                      placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
-                      autoFocus={!isClosed && !isUpiOnlyEdit}
-                      editable={!isClosed}
-                      showSoftInputOnFocus={!isClosed}
-                      returnKeyType="next"
-                      onSubmitEditing={() => upiInputRef.current?.focus()}
-                      multiline={false}
-                      scrollEnabled={false}
-                      onFocus={() => setFocusedField('cash')}
-                      onBlur={() => setFocusedField((prev) => (prev === 'cash' ? null : prev))}
-                    />
-                    {!!cashAmount && !isClosed && (
-                      <TouchableOpacity onPress={() => setCashAmount('')} style={tw`p-0.5`}>
-                        <XCircle color={isDark ? '#64748b' : '#94a3b8'} size={14} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-
-                {/* UPI Input */}
-                <View style={tw`flex-1 min-w-0`}>
-                  <View style={tw`flex-row items-center gap-1 mb-1`}>
-                    <CreditCard color="#8b5cf6" size={11} />
-                    <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-violet-400' : 'text-violet-700'} flex-1`} numberOfLines={1}>
-                      {t('modal.upiAmount') || 'UPI'}
-                    </Text>
-                  </View>
-                  <View style={tw`flex-row items-center rounded-xl border-2 px-2.5 h-11 ${focusedField === 'upi'
-                    ? (isDark ? 'bg-slate-800 border-violet-500' : 'bg-violet-50/40 border-violet-600')
-                    : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200')
-                    }`}>
-                    <Text style={tw`text-base font-black ${focusedField === 'upi' ? 'text-violet-500' : (isDark ? 'text-slate-400' : 'text-slate-500')} mr-1`}>₹</Text>
-                    <TextInput
-                      key={visible ? `upi-${customer?.id || 'active'}` : 'upi-off'}
-                      ref={upiInputRef}
-                      style={[
-                        tw`flex-1 ${isDark ? 'text-slate-100' : 'text-slate-900'} text-base font-black p-0 m-0`,
-                        { textAlignVertical: 'center', includeFontPadding: false }
-                      ]}
-                      value={upiAmount}
-                      onChangeText={handleUpiChange}
-                      keyboardType="number-pad"
-                      placeholder="0"
-                      placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
-                      autoFocus={!isClosed && isUpiOnlyEdit}
-                      editable={!isClosed}
-                      showSoftInputOnFocus={!isClosed}
-                      returnKeyType="done"
-                      onSubmitEditing={handleSubmit}
-                      multiline={false}
-                      scrollEnabled={false}
-                      onFocus={() => setFocusedField('upi')}
-                      onBlur={() => setFocusedField((prev) => (prev === 'upi' ? null : prev))}
-                    />
-                    {!!upiAmount && !isClosed && (
-                      <TouchableOpacity onPress={() => setUpiAmount('')} style={tw`p-0.5`}>
-                        <XCircle color={isDark ? '#64748b' : '#94a3b8'} size={14} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-              </View>
-
-              {/* Derived Total & Payment Mode Summary */}
-              <View style={tw`mb-3 flex-row items-center justify-between px-3 py-2 rounded-xl border ${isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-                <View style={tw`flex-1 mr-2 min-w-0`}>
-                  <Text style={tw`text-[10px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'}`} numberOfLines={1}>
-                    {t('modal.totalCollected') || 'Total Collected'}
-                  </Text>
-                  <Text style={tw`text-base font-black ${totalAmount > 0 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
-                    ₹{totalAmount.toLocaleString('en-IN')}
+            {/* Dedicated Independent Cash & UPI Inputs */}
+            <View style={tw`flex-row gap-2.5 shrink-0`}>
+              {/* Cash Input */}
+              <View style={tw`flex-1 min-w-0`}>
+                <View style={tw`flex-row items-center gap-1 mb-1`}>
+                  <Wallet color="#10b981" size={12} />
+                  <Text style={tw`text-[11px] font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'} flex-1`} numberOfLines={1}>
+                    {t('modal.cashAmount') || 'Cash'}
                   </Text>
                 </View>
-                <View style={tw`shrink-0 px-2.5 py-1 rounded-lg border ${derivedMode === 'SPLIT'
-                  ? (isDark ? 'bg-amber-950/60 border-amber-700/60' : 'bg-amber-50 border-amber-300')
-                  : derivedMode === 'UPI'
-                    ? (isDark ? 'bg-violet-950/60 border-violet-700/60' : 'bg-violet-50 border-violet-300')
-                    : (isDark ? 'bg-emerald-950/60 border-emerald-700/60' : 'bg-emerald-50 border-emerald-300')
+                <View style={tw`flex-row items-center rounded-xl border-2 px-2.5 ${isCompact ? 'h-10' : 'h-12'} ${focusedField === 'cash'
+                  ? (isDark ? 'bg-slate-800 border-emerald-500' : 'bg-white border-emerald-600')
+                  : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
                   }`}>
-                  <Text style={tw`text-[10px] font-black ${derivedMode === 'SPLIT'
-                    ? (isDark ? 'text-amber-300' : 'text-amber-700')
-                    : derivedMode === 'UPI'
-                      ? (isDark ? 'text-violet-300' : 'text-violet-700')
-                      : (isDark ? 'text-emerald-300' : 'text-emerald-700')
-                    }`}>
-                    {derivedMode === 'SPLIT' ? (t('modal.split') || 'SPLIT') : derivedMode}
-                  </Text>
+                  <Text style={tw`${isCompact ? 'text-base' : 'text-lg'} font-black ${focusedField === 'cash' ? 'text-emerald-500' : (isDark ? 'text-slate-400' : 'text-slate-500')} mr-1`}>₹</Text>
+                  <TextInput
+                    key={visible ? `cash-${customer?.id || 'active'}` : 'cash-off'}
+                    ref={cashInputRef}
+                    style={[
+                      tw`flex-1 ${isDark ? 'text-slate-100' : 'text-slate-900'} ${isCompact ? 'text-base' : 'text-lg'} font-black p-0 m-0`,
+                      { textAlignVertical: 'center', includeFontPadding: false }
+                    ]}
+                    value={cashAmount}
+                    onChangeText={handleCashChange}
+                    keyboardType="number-pad"
+                    placeholder="0"
+                    placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
+                    autoFocus={!isClosed && !isUpiOnlyEdit}
+                    editable={!isClosed}
+                    showSoftInputOnFocus={!isClosed}
+                    returnKeyType="next"
+                    onSubmitEditing={() => upiInputRef.current?.focus()}
+                    multiline={false}
+                    scrollEnabled={false}
+                    onFocus={() => setFocusedField('cash')}
+                    onBlur={() => setFocusedField((prev) => (prev === 'cash' ? null : prev))}
+                  />
+                  {!!cashAmount && !isClosed && (
+                    <TouchableOpacity onPress={() => setCashAmount('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={tw`p-0.5`}>
+                      <XCircle color={isDark ? '#64748b' : '#94a3b8'} size={16} />
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
 
-              </ScrollView>
-
-              {/* Action Button pinned below ScrollView so SAVE is always visible above keyboard */}
-              <View style={tw`pt-1`}>
-              {isClosed ? (
-                <View style={tw`w-full py-2.5 rounded-xl bg-slate-500/20 border border-slate-500/30 items-center justify-center`}>
-                  <Text style={tw`text-xs font-bold text-slate-400`}>
-                    {t('lines.closedAccountCannotPay')}
+              {/* UPI Input */}
+              <View style={tw`flex-1 min-w-0`}>
+                <View style={tw`flex-row items-center gap-1 mb-1`}>
+                  <CreditCard color="#8b5cf6" size={12} />
+                  <Text style={tw`text-[11px] font-extrabold ${isDark ? 'text-violet-400' : 'text-violet-700'} flex-1`} numberOfLines={1}>
+                    {t('modal.upiAmount') || 'UPI'}
                   </Text>
                 </View>
-              ) : loading ? (
-                <View style={tw`w-full h-10 rounded-xl justify-center items-center flex-row gap-2 ${isDark ? 'bg-slate-800 border border-slate-700' : 'bg-emerald-50 border border-emerald-200'}`}>
-                  <ActivityIndicator size="small" color="#10b981" />
-                  <Text style={tw`text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>{t('modal.savePayment')}</Text>
+                <View style={tw`flex-row items-center rounded-xl border-2 px-2.5 ${isCompact ? 'h-10' : 'h-12'} ${focusedField === 'upi'
+                  ? (isDark ? 'bg-slate-800 border-violet-500' : 'bg-white border-violet-600')
+                  : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
+                  }`}>
+                  <Text style={tw`${isCompact ? 'text-base' : 'text-lg'} font-black ${focusedField === 'upi' ? 'text-violet-500' : (isDark ? 'text-slate-400' : 'text-slate-500')} mr-1`}>₹</Text>
+                  <TextInput
+                    key={visible ? `upi-${customer?.id || 'active'}` : 'upi-off'}
+                    ref={upiInputRef}
+                    style={[
+                      tw`flex-1 ${isDark ? 'text-slate-100' : 'text-slate-900'} ${isCompact ? 'text-base' : 'text-lg'} font-black p-0 m-0`,
+                      { textAlignVertical: 'center', includeFontPadding: false }
+                    ]}
+                    value={upiAmount}
+                    onChangeText={handleUpiChange}
+                    keyboardType="number-pad"
+                    placeholder="0"
+                    placeholderTextColor={isDark ? '#334155' : '#cbd5e1'}
+                    autoFocus={!isClosed && isUpiOnlyEdit}
+                    editable={!isClosed}
+                    showSoftInputOnFocus={!isClosed}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSubmit}
+                    multiline={false}
+                    scrollEnabled={false}
+                    onFocus={() => setFocusedField('upi')}
+                    onBlur={() => setFocusedField((prev) => (prev === 'upi' ? null : prev))}
+                  />
+                  {!!upiAmount && !isClosed && (
+                    <TouchableOpacity onPress={() => setUpiAmount('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={tw`p-0.5`}>
+                      <XCircle color={isDark ? '#64748b' : '#94a3b8'} size={16} />
+                    </TouchableOpacity>
+                  )}
                 </View>
-              ) : (
-                <TouchableOpacity
-                  style={tw`w-full h-10 rounded-xl justify-center items-center flex-row gap-1.5 ${isEditing ? 'bg-amber-500' : 'bg-indigo-600'}`}
-                  onPress={handleSubmit}
-                  activeOpacity={0.85}
-                >
-                  {isEditing
-                    ? <Edit color="#ffffff" size={15} />
-                    : <Send color="#ffffff" size={15} />}
-                  <Text style={tw`text-white font-black text-xs uppercase tracking-wider`}>
-                    {isEditing ? t('modal.update') : t('modal.save')}
-                  </Text>
-                </TouchableOpacity>
-              )}
               </View>
             </View>
-          </TouchableWithoutFeedback>
+
+            {/* Derived Total & Payment Mode Summary */}
+            <View style={tw`flex-row items-center justify-between ${isCompact ? 'px-3 py-2 rounded-xl' : 'px-3.5 py-2.5 rounded-2xl'} border ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+              <View style={tw`flex-row items-baseline gap-2 flex-1 mr-2 min-w-0`}>
+                <Text style={tw`text-[11px] font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'}`} numberOfLines={1}>
+                  {t('modal.totalCollected') || 'Total'}
+                </Text>
+                <Text style={tw`${isCompact ? 'text-lg' : 'text-xl'} font-black ${totalAmount > 0 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : (isDark ? 'text-slate-400' : 'text-slate-500')}`}>
+                  ₹{totalAmount.toLocaleString('en-IN')}
+                </Text>
+              </View>
+              <View style={tw`shrink-0 px-2.5 py-1 rounded-lg border ${derivedMode === 'SPLIT'
+                ? (isDark ? 'bg-purple-950/60 border-purple-700/60' : 'bg-purple-50 border-purple-300')
+                : derivedMode === 'UPI'
+                  ? (isDark ? 'bg-blue-950/60 border-blue-700/60' : 'bg-blue-50 border-blue-300')
+                  : (isDark ? 'bg-emerald-950/60 border-emerald-700/60' : 'bg-emerald-50 border-emerald-300')
+                }`}>
+                <Text style={tw`text-[10px] font-black ${derivedMode === 'SPLIT'
+                  ? (isDark ? 'text-purple-300' : 'text-purple-700')
+                  : derivedMode === 'UPI'
+                    ? (isDark ? 'text-blue-300' : 'text-blue-700')
+                    : (isDark ? 'text-emerald-300' : 'text-emerald-700')
+                  }`}>
+                  {derivedMode === 'SPLIT' ? (t('modal.split') || 'SPLIT') : derivedMode}
+                </Text>
+              </View>
+            </View>
+            </ScrollView>
+
+            {/* Submit / Closed Action */}
+            <View style={{ flexShrink: 0, paddingTop: verticalGap }}>
+            {isClosed ? (
+              <View style={tw`w-full ${isCompact ? 'py-2 rounded-xl' : 'py-2.5 rounded-2xl'} bg-slate-500/20 border border-slate-500/30 items-center justify-center`}>
+                <Text style={tw`text-xs font-bold text-slate-400`}>
+                  {t('lines.closedAccountCannotPay')}
+                </Text>
+              </View>
+            ) : loading ? (
+              <View style={tw`w-full ${isCompact ? 'h-10 rounded-xl' : 'h-12 rounded-2xl'} justify-center items-center flex-row gap-2 ${isDark ? 'bg-slate-800 border border-slate-700' : 'bg-emerald-50 border border-emerald-200'}`}>
+                <ActivityIndicator size="small" color="#10b981" />
+                <Text style={tw`text-sm font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>{t('modal.savePayment')}</Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={tw`w-full ${isCompact ? 'h-10 rounded-xl' : 'h-12 rounded-2xl'} justify-center items-center flex-row gap-2 shadow-sm ${isEditing ? 'bg-amber-500' : 'bg-indigo-600'}`}
+                onPress={handleSubmit}
+                activeOpacity={0.85}
+              >
+                {isEditing
+                  ? <Edit color="#ffffff" size={16} />
+                  : <Send color="#ffffff" size={16} />}
+                <Text style={tw`text-white font-black text-sm uppercase tracking-wider`}>
+                  {isEditing ? t('modal.update') : t('modal.save')}
+                </Text>
+              </TouchableOpacity>
+            )}
+            </View>
+          </View>
         </KeyboardAvoidingView>
-      </TouchableWithoutFeedback>
+      </View>
     </Modal>
   );
+});
+
+function RecordCollectionModal({ visible, customer, onClose, onSave, loading, theme }) {
+  if (!visible) return null;
+  return (
+    <RecordCollectionModalContent
+      visible={visible}
+      customer={customer}
+      onClose={onClose}
+      onSave={onSave}
+      loading={loading}
+      theme={theme}
+    />
+  );
 }
+
+export default React.memo(RecordCollectionModal);
 
 
 

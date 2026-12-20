@@ -33,7 +33,8 @@ const ACCOUNT_OPTIONS = [
     icon: Lock,
     bgColor: '#FEE2E2',
     iconColor: '#B91C1C',
-    isActive: false,
+    screen: 'CloseAccount',
+    isActive: true,
   },
   {
     key: 'reopenAccount',
@@ -51,7 +52,8 @@ const ACCOUNT_OPTIONS = [
     icon: ListOrdered,
     bgColor: '#EDE9FE',
     iconColor: '#6D28D9',
-    isActive: false,
+    screen: 'CollectionOrder',
+    isActive: true,
   },
   {
     key: 'collectionEnquiry',
@@ -60,7 +62,8 @@ const ACCOUNT_OPTIONS = [
     icon: FileSearch,
     bgColor: '#FCE7F3',
     iconColor: '#BE185D',
-    isActive: false,
+    screen: 'CollectionEnquiry',
+    isActive: true,
   },
   {
     key: 'accountDetails',
@@ -69,7 +72,8 @@ const ACCOUNT_OPTIONS = [
     icon: FileText,
     bgColor: '#CCFBF1',
     iconColor: '#0F766E',
-    isActive: false,
+    screen: 'AccountDetails',
+    isActive: true,
   },
   {
     key: 'accountbookMonthly',
@@ -87,7 +91,8 @@ const ACCOUNT_OPTIONS = [
     icon: FileBarChart,
     bgColor: '#E2E8F0',
     iconColor: '#334155',
-    isActive: false,
+    screen: 'AccountReports',
+    isActive: true,
   },
 ];
 

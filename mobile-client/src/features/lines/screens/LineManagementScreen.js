@@ -19,6 +19,7 @@ const LINE_OPTIONS = [
     icon: Eye,
     bgColor: '#E0F2FE',
     iconColor: '#0369A1',
+    tab: 'LineView',
   },
   {
     key: 'lineHoliday',

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modal, View, Text, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
 import { X, ReceiptText, Banknote, CreditCard } from 'lucide-react-native';
 import tw from 'twrnc';
@@ -59,7 +59,9 @@ const PaymentHistoryRow = React.memo(function PaymentHistoryRow({ item, sno, isD
   );
 });
 
-export default function PaymentHistoryModal({ visible, customer, onClose, theme }) {
+const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
+
+const PaymentHistoryModalContent = React.memo(function PaymentHistoryModalContent({ visible, customer, onClose, theme }) {
   const isDark = theme === 'dark';
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -105,13 +107,25 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
     }
   }, [visible, targetId]);
 
-  if (!customer) return null;
+  const keyExtractor = useCallback((item, idx) => String(item.id || idx), []);
+  const getItemLayout = useCallback((_, index) => ({
+    length: HISTORY_ROW_HEIGHT,
+    offset: HISTORY_ROW_HEIGHT * index,
+    index,
+  }), []);
+  const renderHistoryItem = useCallback(({ item, index }) => (
+    <PaymentHistoryRow
+      item={item}
+      sno={history.length - index}
+      isDark={isDark}
+      formatCurrency={formatCurrency}
+    />
+  ), [history.length, isDark]);
 
-  const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
   const totalPaid = customer.paidAmount ?? customer.collectedAmount ?? 0;
 
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" transparent onRequestClose={onClose}>
       <View style={tw`flex-1 justify-center items-center bg-black/60 px-4`}>
         <View style={tw`w-full max-w-[420px] ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'} rounded-3xl border p-4 max-h-[80%] shadow-xl`}>
 
@@ -174,12 +188,8 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
             ) : (
               <FlatList
                 data={history}
-                keyExtractor={(item, idx) => String(item.id || idx)}
-                getItemLayout={(_, index) => ({
-                  length: HISTORY_ROW_HEIGHT,
-                  offset: HISTORY_ROW_HEIGHT * index,
-                  index,
-                })}
+                keyExtractor={keyExtractor}
+                getItemLayout={getItemLayout}
                 style={tw`max-h-[350px]`}
                 showsVerticalScrollIndicator={true}
                 initialNumToRender={15}
@@ -187,14 +197,7 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
                 updateCellsBatchingPeriod={16}
                 windowSize={11}
                 removeClippedSubviews={false}
-                renderItem={({ item, index }) => (
-                  <PaymentHistoryRow
-                    item={item}
-                    sno={history.length - index}
-                    isDark={isDark}
-                    formatCurrency={formatCurrency}
-                  />
-                )}
+                renderItem={renderHistoryItem}
               />
             )}
           </View>
@@ -203,4 +206,18 @@ export default function PaymentHistoryModal({ visible, customer, onClose, theme 
       </View>
     </Modal>
   );
+});
+
+function PaymentHistoryModal({ visible, customer, onClose, theme }) {
+  if (!visible || !customer) return null;
+  return (
+    <PaymentHistoryModalContent
+      visible={visible}
+      customer={customer}
+      onClose={onClose}
+      theme={theme}
+    />
+  );
 }
+
+export default React.memo(PaymentHistoryModal);

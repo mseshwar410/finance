@@ -121,7 +121,8 @@ const LineCustomerItem = ({
 
   // Left actions: Revealed when swiping RIGHT
   const renderLeftActions = () => {
-    if (cust.isClosed) return null;
+    const isClosedAccount = Boolean(cust.isClosed || cust.accountStatus === 'CLOSED');
+    if (isClosedAccount) return null;
 
     const isCashPaid = cust.status === 'PAID' && (cust.paymentMode || 'CASH').toUpperCase() === 'CASH';
     const isUpiPaid = cust.status === 'PAID' && ((cust.paymentMode || '').toUpperCase() === 'UPI' || (cust.paymentMode || '').toUpperCase() === 'ONLINE');
@@ -177,7 +178,10 @@ const LineCustomerItem = ({
 
   // Right actions: Revealed when swiping LEFT
   const renderRightActions = () => {
-    if (cust.isClosed) {
+    const isClosedAccount = Boolean(cust.isClosed || cust.accountStatus === 'CLOSED');
+    if (isClosedAccount) {
+      if (filterTab !== 'CLOSED') return null;
+
       return (
         <View style={[tw`flex-row h-full rounded-r-xl overflow-hidden`, { zIndex: 1, elevation: 0 }]}>
           <View style={tw`flex-col min-w-[85px]`}>
@@ -186,11 +190,7 @@ const LineCustomerItem = ({
               style={tw`flex-1 bg-amber-600 justify-center items-center px-3 border-b border-amber-700/60`}
               onPress={() => {
                 triggerCloseWithAction(() => {
-                  if (onReopenClick) {
-                    onReopenClick(cust);
-                  } else {
-                    onCloseClick?.(cust);
-                  }
+                  onReopenClick?.(cust);
                 });
               }}
               activeOpacity={0.8}
@@ -206,11 +206,7 @@ const LineCustomerItem = ({
               style={tw`flex-1 bg-teal-600 justify-center items-center px-3`}
               onPress={() => {
                 triggerCloseWithAction(() => {
-                  if (onRenewalClick) {
-                    onRenewalClick(cust);
-                  } else {
-                    onCloseClick?.(cust);
-                  }
+                  onRenewalClick?.(cust);
                 });
               }}
               activeOpacity={0.8}
@@ -315,7 +311,6 @@ const LineCustomerItem = ({
           ? (isDark ? tw`bg-slate-800` : tw`bg-slate-100`)
           : (isDark ? tw`bg-slate-800` : tw`bg-white`),
       ]}
-      onSwipeableWillOpen={handleSwipeOpen}
       onSwipeableOpen={handleSwipeOpen}
       onSwipeableClose={handleSwipeCloseComplete}
       renderLeftActions={renderLeftActions}
@@ -343,14 +338,22 @@ const LineCustomerItem = ({
               : null,
         ]}
         onPress={() => {
-          const openModalAction = () => {
-            if (cust.isClosed) {
+          const isClosedAcc = Boolean(cust.isClosed || cust.accountStatus === 'CLOSED');
+          if (!isSwipeOpenRef.current) {
+            if (isClosedAcc) {
               onOpenHistoryModal(cust);
             } else {
               onCollectClick(cust);
             }
-          };
-          triggerCloseWithAction(openModalAction);
+            return;
+          }
+          triggerCloseWithAction(() => {
+            if (isClosedAcc) {
+              onOpenHistoryModal(cust);
+            } else {
+              onCollectClick(cust);
+            }
+          });
         }}
       >
         <View style={tw`flex-row justify-between items-start mb-2`}>
@@ -573,6 +576,15 @@ const areEqual = (prevProps, nextProps) => {
 
   const prev = prevProps.cust;
   const next = nextProps.cust;
+  const prevClosed = Boolean(prev?.isClosed || prev?.accountStatus === 'CLOSED');
+  const nextClosed = Boolean(next?.isClosed || next?.accountStatus === 'CLOSED');
+  if ((prevClosed || nextClosed) && (prevProps.filterTab === 'CLOSED') !== (nextProps.filterTab === 'CLOSED')) {
+    return false;
+  }
+  if (prevProps.onReopenClick !== nextProps.onReopenClick) return false;
+  if (prevProps.onRenewalClick !== nextProps.onRenewalClick) return false;
+  if (prevProps.onCloseClick !== nextProps.onCloseClick) return false;
+
   if (prev === next) return true;
   if (!prev || !next) return false;
 
@@ -589,6 +601,7 @@ const areEqual = (prevProps, nextProps) => {
     prev.dueAmount === next.dueAmount &&
     prev.paidDuesCount === next.paidDuesCount &&
     prev.isClosed === next.isClosed &&
+    prev.accountStatus === next.accountStatus &&
     prev.isRenewed === next.isRenewed &&
     prev._gpsDistance === next._gpsDistance &&
     prev.areaName === next.areaName &&

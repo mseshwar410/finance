@@ -8,6 +8,120 @@ import useTranslation from '../../../locales';
 import { fetchAddressesRequest, formatApiErrorMessage } from '../../../services/api/apiClient';
 import { extractGpsCoords } from '../../../shared/utils/mapUtils';
 
+const LOAN_STATUS_OPTIONS = [
+  { value: 'ALL', label: 'All Addresses' },
+  { value: 'WITH_ACTIVE', label: 'With Active Loans' },
+  { value: 'WITHOUT_ACTIVE', label: 'Without Active Loans' },
+];
+
+const SORT_BY_OPTIONS = [
+  { value: 'none', label: 'Default' },
+  { value: 'name_asc', label: 'Name (A → Z)' },
+  { value: 'name_desc', label: 'Name (Z → A)' },
+  { value: 'id_asc', label: 'Customer ID (Ascending)' },
+  { value: 'id_desc', label: 'Customer ID (Descending)' },
+];
+
+const AddressFilterModal = React.memo(function AddressFilterModal({ visible, isDark, loanStatusFilter, setLoanStatusFilter, sortBy, setSortBy, onClose, onReset }) {
+  if (!visible) return null;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+    >
+      <Pressable
+        onPress={onClose}
+        style={tw`flex-1 bg-black/50 justify-center items-center px-5`}
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={tw`w-full max-w-sm rounded-2xl border p-4 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}
+        >
+          <View style={tw`flex-row items-center justify-between pb-3 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+            <View style={tw`flex-row items-center`}>
+              <Filter size={17} color="#4f46e5" />
+              <Text style={tw`text-base font-bold ml-2 ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
+                Filter & Sort
+              </Text>
+            </View>
+            <TouchableOpacity onPress={onClose} style={tw`p-1`}>
+              <X size={18} color={isDark ? '#94a3b8' : '#64748b'} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={tw`mt-3 max-h-96`} showsVerticalScrollIndicator={false}>
+            <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>Loan Status</Text>
+            <View style={tw`gap-2 mb-4`}>
+              {LOAN_STATUS_OPTIONS.map((opt) => {
+                const selected = loanStatusFilter === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => setLoanStatusFilter(opt.value)}
+                    style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
+                      ? 'bg-indigo-600 border-indigo-600'
+                      : isDark
+                        ? 'bg-slate-900/50 border-slate-700'
+                        : 'bg-slate-50 border-slate-200'
+                      }`}
+                  >
+                    <Text style={tw`text-sm font-semibold ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                      {opt.label}
+                    </Text>
+                    {selected ? <CheckCircle size={16} color="#ffffff" /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>Sort By</Text>
+            <View style={tw`gap-2 pb-1`}>
+              {SORT_BY_OPTIONS.map((opt) => {
+                const selected = sortBy === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => setSortBy(opt.value)}
+                    style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
+                      ? 'bg-indigo-600 border-indigo-600'
+                      : isDark
+                        ? 'bg-slate-900/50 border-slate-700'
+                        : 'bg-slate-50 border-slate-200'
+                      }`}
+                  >
+                    <Text style={tw`text-sm font-semibold ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                      {opt.label}
+                    </Text>
+                    {selected ? <CheckCircle size={16} color="#ffffff" /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
+
+          <View style={tw`flex-row gap-2.5 pt-3 mt-3 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+            <TouchableOpacity
+              onPress={onReset}
+              style={tw`flex-1 py-2.5 rounded-xl border ${isDark ? 'border-slate-600 bg-slate-700' : 'border-slate-300 bg-slate-50'} items-center`}
+            >
+              <Text style={tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>Reset</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onClose}
+              style={tw`flex-1 py-2.5 rounded-xl bg-indigo-600 items-center`}
+            >
+              <Text style={tw`text-xs font-bold text-white`}>Apply</Text>
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+});
+
 export default function AddressScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation();
@@ -338,112 +452,19 @@ export default function AddressScreen() {
         />
       )}
 
-      <Modal
+      <AddressFilterModal
         visible={filterModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setFilterModalVisible(false)}
-      >
-        <Pressable
-          onPress={() => setFilterModalVisible(false)}
-          style={tw`flex-1 bg-black/50 justify-center items-center px-5`}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={tw`w-full max-w-sm rounded-2xl border p-4 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}
-          >
-            <View style={tw`flex-row items-center justify-between pb-3 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-              <View style={tw`flex-row items-center`}>
-                <Filter size={17} color="#4f46e5" />
-                <Text style={tw`text-base font-bold ml-2 ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
-                  Filter & Sort
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setFilterModalVisible(false)} style={tw`p-1`}>
-                <X size={18} color={isDark ? '#94a3b8' : '#64748b'} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={tw`mt-3 max-h-96`} showsVerticalScrollIndicator={false}>
-              <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>Loan Status</Text>
-              <View style={tw`gap-2 mb-4`}>
-                {[
-                  { value: 'ALL', label: 'All Addresses' },
-                  { value: 'WITH_ACTIVE', label: 'With Active Loans' },
-                  { value: 'WITHOUT_ACTIVE', label: 'Without Active Loans' },
-                ].map((opt) => {
-                  const selected = loanStatusFilter === opt.value;
-                  return (
-                    <TouchableOpacity
-                      key={opt.value}
-                      onPress={() => setLoanStatusFilter(opt.value)}
-                      style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
-                        ? 'bg-indigo-600 border-indigo-600'
-                        : isDark
-                          ? 'bg-slate-900/50 border-slate-700'
-                          : 'bg-slate-50 border-slate-200'
-                        }`}
-                    >
-                      <Text style={tw`text-sm font-semibold ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
-                        {opt.label}
-                      </Text>
-                      {selected ? <CheckCircle size={16} color="#ffffff" /> : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <Text style={tw`text-xs font-bold uppercase text-slate-500 mb-2`}>Sort By</Text>
-              <View style={tw`gap-2 pb-1`}>
-                {[
-                  { value: 'none', label: 'Default' },
-                  { value: 'name_asc', label: 'Name (A → Z)' },
-                  { value: 'name_desc', label: 'Name (Z → A)' },
-                  { value: 'id_asc', label: 'Customer ID (Ascending)' },
-                  { value: 'id_desc', label: 'Customer ID (Descending)' },
-                ].map((opt) => {
-                  const selected = sortBy === opt.value;
-                  return (
-                    <TouchableOpacity
-                      key={opt.value}
-                      onPress={() => setSortBy(opt.value)}
-                      style={tw`flex-row items-center justify-between px-3.5 py-2.5 rounded-xl border ${selected
-                        ? 'bg-indigo-600 border-indigo-600'
-                        : isDark
-                          ? 'bg-slate-900/50 border-slate-700'
-                          : 'bg-slate-50 border-slate-200'
-                        }`}
-                    >
-                      <Text style={tw`text-sm font-semibold ${selected ? 'text-white' : isDark ? 'text-slate-200' : 'text-slate-700'}`}>
-                        {opt.label}
-                      </Text>
-                      {selected ? <CheckCircle size={16} color="#ffffff" /> : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
-
-            <View style={tw`flex-row gap-2.5 pt-3 mt-3 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-              <TouchableOpacity
-                onPress={() => {
-                  setLoanStatusFilter('ALL');
-                  setSortBy('none');
-                }}
-                style={tw`flex-1 py-2.5 rounded-xl border ${isDark ? 'border-slate-600 bg-slate-700' : 'border-slate-300 bg-slate-50'} items-center`}
-              >
-                <Text style={tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>Reset</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setFilterModalVisible(false)}
-                style={tw`flex-1 py-2.5 rounded-xl bg-indigo-600 items-center`}
-              >
-                <Text style={tw`text-xs font-bold text-white`}>Apply</Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        isDark={isDark}
+        loanStatusFilter={loanStatusFilter}
+        setLoanStatusFilter={setLoanStatusFilter}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        onClose={() => setFilterModalVisible(false)}
+        onReset={() => {
+          setLoanStatusFilter('ALL');
+          setSortBy('none');
+        }}
+      />
     </View>
   );
 }

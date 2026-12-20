@@ -107,14 +107,14 @@ export default function AccountReports() {
       totalLoan += item.loanAmount || 0;
       totalInterest += item.interestAmount || 0;
       totalProcessing += item.processingAmount || 0;
-      if (item.status === 'ACTIVE') {
+      if (item.status === 'ACTIVE' || (appliedFilters.status === 'ACTIVE' && item.status === 'RENEWED')) {
         activeCount++;
-      } else if (item.status === 'CLOSED') {
+      } else if (item.status === 'CLOSED' || item.status === 'RENEWED') {
         closedCount++;
       }
     }
     return { totalLoan, totalInterest, totalProcessing, activeCount, closedCount };
-  }, [processedData]);
+  }, [processedData, appliedFilters.status]);
 
   const showClosedDateColumn = appliedFilters.status !== 'ACTIVE';
 
@@ -221,7 +221,12 @@ export default function AccountReports() {
         sortable: true,
         className: 'print:border print:border-slate-300 print:p-1.5 print:text-[11px]',
         render: (row) => (
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold print:text-black print:border-0 print:p-0 ${row.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold print:text-black print:border-0 print:p-0 ${row.status === 'ACTIVE'
+            ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+            : row.status === 'RENEWED'
+              ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+              : 'bg-red-50 text-red-700 border border-red-100'
+            }`}>
             {row.status}
           </span>
         )

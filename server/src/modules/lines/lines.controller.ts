@@ -27,9 +27,9 @@ export class LinesController {
     @Get()
     async findAll(@Request() req: RequestX, @Query('status') status?: string) {
         const user = req.user as any;
-        const superAdminId = user.sub || user.id;
+        const superAdminId = user?.sub || user?.id;
 
-        const clientId = await this.linesService.getClientIdBySuperAdmin(Number.parseInt(superAdminId));
+        const clientId = user?.clientId || await this.linesService.getClientIdBySuperAdmin(Number.parseInt(String(superAdminId || ''), 10));
         if (!clientId) {
             throw new BadRequestException('Client organization not found for this user');
         }

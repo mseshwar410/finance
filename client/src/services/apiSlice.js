@@ -181,6 +181,20 @@ export const apiSlice = createApi({
       query: ({ lineNumber, date }) => `/thittam/report?lineNumber=${lineNumber}&date=${date}`,
       keepUnusedDataFor: 0,
     }),
+    getDailyThittamMonthly: builder.query({
+      query: ({ month, fromDate, toDate, lineNumber }) => {
+        const params = [];
+        if (fromDate && toDate) {
+          params.push(`fromDate=${encodeURIComponent(fromDate)}`);
+          params.push(`toDate=${encodeURIComponent(toDate)}`);
+        } else if (month) {
+          params.push(`month=${encodeURIComponent(month)}`);
+        }
+        if (lineNumber && lineNumber !== 'all') params.push(`lineNumber=${lineNumber}`);
+        return `/thittam/monthly?${params.join('&')}`;
+      },
+      keepUnusedDataFor: 0,
+    }),
     createLine: builder.mutation({
       query: (body) => ({
         url: '/lines',
@@ -657,6 +671,8 @@ export const {
   useLazyGetChitEntriesQuery,
   useGetThittamReportQuery,
   useLazyGetThittamReportQuery,
+  useGetDailyThittamMonthlyQuery,
+  useLazyGetDailyThittamMonthlyQuery,
   useSendOtpMutation,
   useVerifyResetPasswordMutation,
 } = apiSlice;

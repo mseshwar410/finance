@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Modal, View, Text, TouchableOpacity, FlatList, ActivityIndicator, useWindowDimensions, Platform } from 'react-native';
 import { X, Banknote, CreditCard, Wallet, ArrowUpDown } from 'lucide-react-native';
 import tw from 'twrnc';
 import useAppStore from '../../store/useAppStore';
 import { fetchCollectionsByDate } from '../../services/api/apiClient';
 import { getLocalDateString, formatDateFull } from '../utils/dateUtils';
+import { getCleanDate } from '../../features/lines/utils/lineDataUtils';
 
 const formatTime = (dateStr) => {
   if (!dateStr) return '—';
@@ -24,7 +25,7 @@ const formatTime = (dateStr) => {
 
 const COLLECTION_ROW_HEIGHT = 54;
 
-const CollectionSummaryRow = React.memo(function CollectionSummaryRow({ item, lineCustList, isDark }) {
+const CollectionSummaryRow = React.memo(function CollectionSummaryRow({ item, lineCustList, targetDate, isDark }) {
   const amt = Number(item.collectedAmount || item.amount || 0);
   const mode = String(item.paymentMode || 'CASH').toUpperCase();
   const isSplit = mode === 'SPLIT';
@@ -37,8 +38,11 @@ const CollectionSummaryRow = React.memo(function CollectionSummaryRow({ item, li
   const matchedCust = item.loanAccountId
     ? lineCustList.find((c) => String(c.id) === String(item.loanAccountId))
     : null;
-  const accStatus = String(item.loanAccount?.status || item.accountStatus || matchedCust?.accountStatus || '').toUpperCase();
-  const isClosedAccount = accStatus === 'CLOSED' || Boolean(matchedCust?.isClosed);
+  const accStatus = String(item.loanAccount?.status || item.accountStatus || item.status || matchedCust?.accountStatus || '').toUpperCase();
+  const closedDateRaw = item.closedDate || item.loanAccount?.closedDate || matchedCust?.cleanClosedDate || matchedCust?.closedDate || null;
+  const cleanClosedDate = getCleanDate(closedDateRaw);
+  const isClosedOnTargetDate = Boolean(cleanClosedDate && targetDate && cleanClosedDate === targetDate);
+  const isClosedAccount = accStatus === 'CLOSED' || Boolean(matchedCust?.isClosed) || (accStatus === 'RENEWED' && isClosedOnTargetDate) || isClosedOnTargetDate;
 
   return (
     <View
@@ -129,7 +133,10 @@ const CollectionSummaryRow = React.memo(function CollectionSummaryRow({ item, li
   );
 });
 
-export default function CurrentCollectionModal({ visible, lineNumber, selectedDate, onClose, theme }) {
+const EMPTY_LIST = [];
+const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
+
+const CurrentCollectionModalContent = React.memo(function CurrentCollectionModalContent({ visible, lineNumber, selectedDate, onClose, theme }) {
   const isDark = theme === 'dark';
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const [collections, setCollections] = useState([]);
@@ -143,9 +150,11 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
     return Math.max(220, maxModalHeight - 215);
   }, [maxModalHeight]);
 
-  const lineCustomers = useAppStore((state) => state.lineCustomers);
-  const lineCustList = lineCustomers[lineNumber] || [];
-  const totalLineAccounts = lineCustList.filter((c) => !c.isClosed && c.accountStatus !== 'CLOSED').length || collections.length;
+  const lineCustList = useAppStore((state) => state.lineCustomers[lineNumber]) || EMPTY_LIST;
+  const totalLineAccounts = useMemo(
+    () => lineCustList.filter((c) => !c.isClosed && c.accountStatus !== 'CLOSED' && c.accountStatus !== 'RENEWED').length || collections.length,
+    [lineCustList, collections.length]
+  );
 
   // Data table sorting state
   const [sortKey, setSortKey] = useState('time'); // 'accountNo', 'time', 'mode', 'amount'
@@ -175,14 +184,14 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
     }
   }, [visible, lineNumber, targetDate]);
 
-  const handleSort = (key) => {
+  const handleSort = useCallback((key) => {
     if (sortKey === key) {
       setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortKey(key);
       setSortDirection(key === 'time' || key === 'amount' ? 'desc' : 'asc');
     }
-  };
+  }, [sortKey]);
 
   const getModeWeight = (item) => {
     const mode = String(item.paymentMode || 'CASH').toUpperCase();
@@ -219,31 +228,37 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
     });
   }, [paidOnlyCollections, sortKey, sortDirection]);
 
-  if (!lineNumber) return null;
-
-  const formatCurrency = (val) => '₹' + Number(val || 0).toLocaleString('en-IN');
-
-  const totalCollectedSum = paidOnlyCollections.reduce((sum, col) => sum + Number(col.collectedAmount || col.amount || 0), 0);
-  const { cashCollectedSum, upiCollectedSum } = paidOnlyCollections.reduce(
-    (acc, col) => {
-      const cash = Number(col.cashAmount || 0);
-      const upi = Number(col.upiAmount || 0);
-      if (cash > 0 || upi > 0) {
-        acc.cashCollectedSum += cash;
-        acc.upiCollectedSum += upi;
-      } else {
+  const { totalCollectedSum, cashCollectedSum, upiCollectedSum } = useMemo(() => {
+    return paidOnlyCollections.reduce(
+      (acc, col) => {
         const amt = Number(col.collectedAmount || col.amount || 0);
-        if ((col.paymentMode || 'CASH').toUpperCase() === 'UPI') {
+        acc.totalCollectedSum += amt;
+        const cash = Number(col.cashAmount || 0);
+        const upi = Number(col.upiAmount || 0);
+        if (cash > 0 || upi > 0) {
+          acc.cashCollectedSum += cash;
+          acc.upiCollectedSum += upi;
+        } else if ((col.paymentMode || 'CASH').toUpperCase() === 'UPI') {
           acc.upiCollectedSum += amt;
         } else {
           acc.cashCollectedSum += amt;
         }
-      }
-      return acc;
-    },
-    { cashCollectedSum: 0, upiCollectedSum: 0 }
-  );
+        return acc;
+      },
+      { totalCollectedSum: 0, cashCollectedSum: 0, upiCollectedSum: 0 }
+    );
+  }, [paidOnlyCollections]);
   const paidAccountsCount = paidOnlyCollections.length;
+
+  const keyExtractor = useCallback((item, idx) => String(item.id || idx), []);
+  const getItemLayout = useCallback((_, index) => ({
+    length: COLLECTION_ROW_HEIGHT,
+    offset: COLLECTION_ROW_HEIGHT * index,
+    index,
+  }), []);
+  const renderCollectionRow = useCallback(({ item }) => (
+    <CollectionSummaryRow item={item} lineCustList={lineCustList} targetDate={targetDate} isDark={isDark} />
+  ), [lineCustList, targetDate, isDark]);
 
   const renderSortArrow = (key) => {
     if (sortKey !== key) return null;
@@ -251,7 +266,7 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
   };
 
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" transparent onRequestClose={onClose}>
       <View style={tw`flex-1 justify-center items-center bg-black/60 px-3.5 py-6`}>
         <View
           style={[
@@ -359,12 +374,8 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
             ) : (
               <FlatList
                 data={sortedCollections}
-                keyExtractor={(item, idx) => String(item.id || idx)}
-                getItemLayout={(_, index) => ({
-                  length: COLLECTION_ROW_HEIGHT,
-                  offset: COLLECTION_ROW_HEIGHT * index,
-                  index,
-                })}
+                keyExtractor={keyExtractor}
+                getItemLayout={getItemLayout}
                 style={{ maxHeight: maxListHeight }}
                 contentContainerStyle={tw`pb-1`}
                 showsVerticalScrollIndicator={true}
@@ -377,9 +388,7 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
                 updateCellsBatchingPeriod={16}
                 windowSize={15}
                 removeClippedSubviews={false}
-                renderItem={({ item }) => (
-                  <CollectionSummaryRow item={item} lineCustList={lineCustList} isDark={isDark} />
-                )}
+                renderItem={renderCollectionRow}
               />
             )}
           </View>
@@ -388,4 +397,19 @@ export default function CurrentCollectionModal({ visible, lineNumber, selectedDa
       </View>
     </Modal>
   );
+});
+
+function CurrentCollectionModal({ visible, lineNumber, selectedDate, onClose, theme }) {
+  if (!visible || !lineNumber) return null;
+  return (
+    <CurrentCollectionModalContent
+      visible={visible}
+      lineNumber={lineNumber}
+      selectedDate={selectedDate}
+      onClose={onClose}
+      theme={theme}
+    />
+  );
 }
+
+export default React.memo(CurrentCollectionModal);

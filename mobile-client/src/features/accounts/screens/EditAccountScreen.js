@@ -90,6 +90,14 @@ export default function EditAccountScreen() {
         }
         return;
       }
+      if (String(res.status || '').toUpperCase() !== 'ACTIVE') {
+        if (!silent) {
+          setAccountDetails(null);
+          clearFormFields();
+          setSearchError('Account not active');
+        }
+        return;
+      }
 
       setAccountDetails(res);
       if (!silent) {

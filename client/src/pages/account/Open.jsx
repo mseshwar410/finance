@@ -21,7 +21,7 @@ import GuidelinePanel from './components/GuidelinePanel';
 import { useAuth } from '../../authentication/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 
-function AccountFormContent({ handleBack }) {
+function AccountFormContent({ handleBack, closedAccountDate, setClosedAccountDate }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { t } = useLanguage();
@@ -130,6 +130,7 @@ function AccountFormContent({ handleBack }) {
   // Clear subsequent dependent fields when lineNo changes (both NEW and RENEWAL)
   useEffect(() => {
     setAccountNoVerified(false);
+    setClosedAccountDate(null);
     if (!lineNo) {
       setValue('accountNo', '');
       if (accountType === 'RENEWAL') {
@@ -249,8 +250,9 @@ function AccountFormContent({ handleBack }) {
     setValue('openDate', dayjs().format('DD-MM-YYYY'));
     setCustomerDetails(null);
     setAccountNoVerified(false);
+    setClosedAccountDate(null);
     clearErrors();
-  }, [accountType, setValue, clearErrors]);
+  }, [accountType, setValue, clearErrors, setClosedAccountDate]);
 
   const loadCustomer = useCallback(async (code) => {
     if (!code) return;
@@ -302,6 +304,9 @@ function AccountFormContent({ handleBack }) {
     if (location.state?.formData) {
       const { formData } = location.state;
       reset(formData);
+      if (formData.closedDate) {
+        setClosedAccountDate(String(formData.closedDate).trim().split('T')[0]);
+      }
 
       if (formData.customerId) {
         loadCustomer(formData.customerId).catch(() => { });
@@ -319,7 +324,7 @@ function AccountFormContent({ handleBack }) {
         navigate(location.pathname, { replace: true, state: null });
       }
     }
-  }, [location.state, location.search, location.pathname, customerId, reset, loadCustomer, navigate, setValue]);
+  }, [location.state, location.search, location.pathname, customerId, reset, loadCustomer, navigate, setValue, setClosedAccountDate]);
 
   // Handle Account Number Search & Availability checks (RENEWAL and NEW account types)
   const handleAccountNoBlur = async () => {
@@ -344,9 +349,13 @@ function AccountFormContent({ handleBack }) {
         const rawRes = await triggerSearchAccount({ accountNo, lineNumber: lineNo }).unwrap();
         const res = rawRes?.data || rawRes;
 
-        // If account status is ACTIVE, we show an error: "This user already has an active account"
-        if (res.status === 'ACTIVE') {
+        // If account status is ACTIVE or already RENEWED, block renewal
+        if (res.status === 'ACTIVE' || res.status === 'RENEWED') {
+          const msg = res.status === 'RENEWED'
+            ? 'This account has already been renewed.'
+            : t('msg-already-active-account');
           setCustomerDetails(null);
+          setClosedAccountDate(null);
           setValue('customerId', '');
           setValue('loanAmount', '');
           setValue('interestAmount', '');
@@ -357,11 +366,25 @@ function AccountFormContent({ handleBack }) {
           setValue('collectionOrderNo', '');
           setError('accountNo', {
             type: 'manual',
-            message: t('msg-already-active-account')
+            message: msg
           });
-          toast.error(t('msg-already-active-account'));
+          toast.error(msg);
           setAccountNoVerified(false);
           return;
+        }
+
+        const resolvedClosedIso = res.closedDate ? String(res.closedDate).trim().split('T')[0] : null;
+        setClosedAccountDate(resolvedClosedIso);
+        const currentOpenVal = watch('openDate');
+        const currentOpenParsed = currentOpenVal ? dayjs(currentOpenVal, 'DD-MM-YYYY', true) : null;
+        const currentOpenIso = currentOpenParsed && currentOpenParsed.isValid() ? currentOpenParsed.format('YYYY-MM-DD') : null;
+        if (resolvedClosedIso && currentOpenIso && currentOpenIso < resolvedClosedIso) {
+          setError('openDate', {
+            type: 'manual',
+            message: `Open date must be between ${dayjs(resolvedClosedIso, 'YYYY-MM-DD').format('DD/MM/YYYY')} and ${dayjs().format('DD/MM/YYYY')}`
+          });
+        } else {
+          clearErrors('openDate');
         }
 
         setCustomerDetails({
@@ -698,6 +721,7 @@ function AccountFormContent({ handleBack }) {
               <DatePickerField
                 name="openDate"
                 label={t('open-date')}
+                minDate={accountType === 'RENEWAL' && closedAccountDate ? dayjs(closedAccountDate, 'YYYY-MM-DD') : undefined}
                 compact
               />
 
@@ -894,6 +918,7 @@ export default function AccountOpen() {
   const rawLines = dbLines?.data || dbLines;
 
   const schema = React.useMemo(() => getAccountOpenSchema(t), [t]);
+  const [closedAccountDate, setClosedAccountDate] = useState(null);
 
   const searchParams = new URLSearchParams(location.search);
   const paramCustomerId = location.state?.customerId || searchParams.get('customerId') || '';
@@ -918,6 +943,24 @@ export default function AccountOpen() {
   };
 
   const handleSubmit = async (data, methods) => {
+    const todayIso = dayjs().format('YYYY-MM-DD');
+    const parsedOpen = data.openDate ? dayjs(data.openDate, 'DD-MM-YYYY', true) : null;
+    if (!parsedOpen || !parsedOpen.isValid()) {
+      methods.setError('openDate', { type: 'manual', message: t('val-open-date-req') || 'Open date is required' });
+      return;
+    }
+    const parsedOpenIso = parsedOpen.format('YYYY-MM-DD');
+    if (parsedOpenIso > todayIso) {
+      methods.setError('openDate', { type: 'manual', message: 'Open date cannot be in the future' });
+      return;
+    }
+    if (data.accountType === 'RENEWAL' && closedAccountDate && parsedOpenIso < closedAccountDate) {
+      const msg = `Open date must be between ${dayjs(closedAccountDate, 'YYYY-MM-DD').format('DD/MM/YYYY')} and ${dayjs().format('DD/MM/YYYY')}`;
+      methods.setError('openDate', { type: 'manual', message: msg });
+      toast.error(msg);
+      return;
+    }
+
     const selectedLineObj = Array.isArray(rawLines)
       ? rawLines.find(l => String(l.lineNumber) === String(data.lineNo))
       : null;
@@ -1005,7 +1048,11 @@ export default function AccountOpen() {
               onSubmit={handleSubmit}
               mode="onTouched"
             >
-              <AccountFormContent handleBack={handleBack} />
+              <AccountFormContent
+                handleBack={handleBack}
+                closedAccountDate={closedAccountDate}
+                setClosedAccountDate={setClosedAccountDate}
+              />
             </FormContainer>
           </div>
         </div>

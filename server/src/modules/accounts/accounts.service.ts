@@ -407,12 +407,34 @@ export class AccountsService {
                 customer: true,
                 collections: {
                     orderBy: { collectionDate: 'asc' }
+                },
+                renewedToHistory: {
+                    select: { id: true }
                 }
             }
         });
 
         if (!account) {
             throw new NotFoundException('Closed account not found or already active.');
+        }
+
+        if (account.renewedToHistory && account.renewedToHistory.length > 0) {
+            throw new BadRequestException('Cannot reopen an account that has already been renewed.');
+        }
+
+        const existingActive = await this.prisma.loanAccount.findFirst({
+            where: {
+                clientId,
+                lineNumber: account.lineNumber,
+                accountNo: account.accountNo,
+                status: 'ACTIVE',
+                id: { not: accountId }
+            },
+            select: { id: true }
+        });
+
+        if (existingActive) {
+            throw new BadRequestException('Cannot reopen: an active account already exists for this account number.');
         }
 
         const todayISTMidnight = toISTMidnightUTC(new Date());
@@ -562,10 +584,16 @@ export class AccountsService {
         }
         const accountNo = numVal;
 
-        // 4. Parse open date
+        // 4. Parse open date (supports both YYYY-MM-DD from mobile and DD-MM-YYYY from web/modal)
         let parsedOpenDate: Date;
-        const parts = data.openDate.split('-');
-        if (parts.length === 3) {
+        const cleanOpenStr = String(data.openDate || '').trim().split('T')[0];
+        const parts = cleanOpenStr.split(/[-/]/);
+        if (parts.length === 3 && parts[0].length === 4) {
+            const year = Number.parseInt(parts[0], 10);
+            const month = Number.parseInt(parts[1], 10) - 1;
+            const day = Number.parseInt(parts[2], 10);
+            parsedOpenDate = new Date(Date.UTC(year, month, day));
+        } else if (parts.length === 3 && parts[2].length === 4) {
             const day = Number.parseInt(parts[0], 10);
             const month = Number.parseInt(parts[1], 10) - 1;
             const year = Number.parseInt(parts[2], 10);
@@ -644,6 +672,27 @@ export class AccountsService {
                         });
                     } else {
                         throw new BadRequestException('Account Number already exists.');
+                    }
+                }
+
+                if (data.accountType === 'RENEWAL' && previousAccount && previousAccount.id !== existingActive?.id) {
+                    if (previousAccount.status === 'RENEWED') {
+                        throw new BadRequestException('This account has already been renewed.');
+                    }
+                    if (previousAccount.closedDate) {
+                        const prevClosedMidnight = toISTMidnightUTC(new Date(previousAccount.closedDate));
+                        if (parsedOpenDate < prevClosedMidnight) {
+                            throw new BadRequestException('Renewal open date cannot be earlier than the account closure date.');
+                        }
+                    }
+                    if (previousAccount.status === 'CLOSED') {
+                        await tx.loanAccount.update({
+                            where: { id: previousAccount.id },
+                            data: {
+                                status: 'RENEWED',
+                                updatedBy: superAdminId ?? null
+                            }
+                        });
                     }
                 }
 
@@ -737,30 +786,69 @@ export class AccountsService {
 
     async findAll(clientId: number, status?: string, lineNumber?: number, fromDate?: string, toDate?: string) {
         const whereClause: any = { clientId };
-        if (status) {
-            whereClause.status = status;
-        }
         if (lineNumber !== undefined && !isNaN(lineNumber)) {
             whereClause.lineNumber = lineNumber;
         }
 
-        const validFrom = fromDate && fromDate.trim() !== '' ? new Date(fromDate) : null;
-        const validTo = toDate && toDate.trim() !== '' ? new Date(toDate) : null;
-
-        if ((validFrom && !isNaN(validFrom.getTime())) || (validTo && !isNaN(validTo.getTime()))) {
-            const dateField = status === 'CLOSED' ? 'closedDate' : 'openDate';
-            whereClause[dateField] = {};
-            if (validFrom && !isNaN(validFrom.getTime())) {
-                validFrom.setHours(0, 0, 0, 0);
-                whereClause[dateField].gte = validFrom;
+        const parseUtcDayBoundary = (raw?: string, endOfDay = false): Date | null => {
+            if (!raw || raw.trim() === '') return null;
+            const clean = raw.trim().split('T')[0];
+            const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (isoMatch) {
+                const y = Number(isoMatch[1]);
+                const m = Number(isoMatch[2]) - 1;
+                const d = Number(isoMatch[3]);
+                return endOfDay
+                    ? new Date(Date.UTC(y, m, d, 23, 59, 59, 999))
+                    : new Date(Date.UTC(y, m, d, 0, 0, 0, 0));
             }
-            if (validTo && !isNaN(validTo.getTime())) {
-                validTo.setHours(23, 59, 59, 999);
-                whereClause[dateField].lte = validTo;
+            const parsed = new Date(raw);
+            if (isNaN(parsed.getTime())) return null;
+            if (endOfDay) parsed.setUTCHours(23, 59, 59, 999);
+            else parsed.setUTCHours(0, 0, 0, 0);
+            return parsed;
+        };
+
+        const validFrom = parseUtcDayBoundary(fromDate, false);
+        const validTo = parseUtcDayBoundary(toDate, true);
+        const hasDateRange = Boolean(validFrom || validTo);
+
+        const dateRangeFilter: any = {};
+        if (validFrom) dateRangeFilter.gte = validFrom;
+        if (validTo) dateRangeFilter.lte = validTo;
+
+        if (status === 'CLOSED') {
+            whereClause.status = { in: ['CLOSED', 'RENEWED'] };
+            if (hasDateRange) {
+                whereClause.OR = [
+                    { closedDate: dateRangeFilter },
+                    {
+                        status: 'RENEWED',
+                        renewedToHistory: {
+                            some: {
+                                renewalDate: dateRangeFilter
+                            }
+                        }
+                    }
+                ];
+            }
+        } else if (status === 'ACTIVE') {
+            if (hasDateRange) {
+                whereClause.status = { in: ['ACTIVE', 'RENEWED'] };
+                whereClause.openDate = dateRangeFilter;
+            } else {
+                whereClause.status = 'ACTIVE';
+            }
+        } else {
+            if (status) {
+                whereClause.status = status;
+            }
+            if (hasDateRange) {
+                whereClause.openDate = dateRangeFilter;
             }
         }
 
-        return this.prisma.loanAccount.findMany({
+        const accounts = await this.prisma.loanAccount.findMany({
             where: whereClause,
             include: {
                 customer: true,
@@ -778,6 +866,16 @@ export class AccountsService {
             },
             orderBy: [{ collectionOrder: 'asc' }, { accountNo: 'asc' }]
         });
+
+        if (status === 'CLOSED' && hasDateRange) {
+            return accounts.map((acc) => ({
+                ...acc,
+                originalStatus: acc.status,
+                status: 'CLOSED',
+            }));
+        }
+
+        return accounts;
     }
 
     async getNextAccountNumber(clientId: number, lineNumber: number) {
