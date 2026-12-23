@@ -311,6 +311,7 @@ export default function CollectionEntry() {
         pendingItems.forEach(item => {
           dispatch(updateQueueStatus({ id: item.id, status: 'failed', error: errMsg }));
         });
+        toast.error(errMsg);
       } finally {
         pendingItems.forEach(item => syncingIdsRef.current.delete(item.id));
       }
@@ -594,7 +595,6 @@ export default function CollectionEntry() {
       };
 
       dispatch(addCollectionToQueue(queueItem));
-      toast.success(t('queued-offline-msg') || 'Collection entry added to background queue.');
 
       // Auto-advance to next account in custom collection order
       if (currentIdx !== -1 && currentIdx < activeAccounts.length - 1) {

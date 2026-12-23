@@ -949,7 +949,6 @@ export default function LineDetailsScreen() {
     };
     // 1. Optimistic instant update after swipeable closes cleanly
     updateCustomerCollectionState(cust, amount, mode, null, splitAmounts);
-    setToastMessage({ text: `₹${amount} (${mode}) saved for ${cust.name}`, type: 'success' });
 
     const payload = {
       loanAccountId: cust.id,
@@ -964,10 +963,12 @@ export default function LineDetailsScreen() {
       .then((res) => {
         if (isResponseSuccess(res)) {
           updateCustomerCollectionState(cust, amount, mode, res, splitAmounts);
+        } else {
+          setToastMessage({ text: res?.message || 'Failed to save collection.', type: 'error' });
         }
       })
-      .catch(() => {
-        // Optimistic update remains visible; background sync failure does not freeze UI
+      .catch((err) => {
+        setToastMessage({ text: formatApiErrorMessage(err), type: 'error' });
       });
   }, [selectedDate, updateCustomerCollectionState, closeCurrentSwipeable, t]);
 
@@ -980,7 +981,6 @@ export default function LineDetailsScreen() {
     const zeroSplit = { cashAmount: 0, upiAmount: 0 };
     // 1. Optimistic instant update after swipeable closes cleanly
     updateCustomerCollectionState(cust, 0, 'CASH', null, zeroSplit);
-    setToastMessage({ text: `${cust.name} marked as NOT PAID`, type: 'success' });
 
     const payload = {
       loanAccountId: cust.id,
@@ -994,9 +994,13 @@ export default function LineDetailsScreen() {
       .then((res) => {
         if (isResponseSuccess(res)) {
           updateCustomerCollectionState(cust, 0, 'CASH', res, zeroSplit);
+        } else {
+          setToastMessage({ text: res?.message || 'Failed to save collection.', type: 'error' });
         }
       })
-      .catch(() => { });
+      .catch((err) => {
+        setToastMessage({ text: formatApiErrorMessage(err), type: 'error' });
+      });
   }, [selectedDate, updateCustomerCollectionState, closeCurrentSwipeable, t]);
 
   const handleSaveCollection = useCallback((paymentData, legacyMode) => {
@@ -1022,10 +1026,6 @@ export default function LineDetailsScreen() {
     closeCurrentSwipeable(false);
     updateCustomerCollectionState(targetCustomer, amountNum, mode, null, splitAmounts);
     setCollectionModalVisible(false);
-    const summaryLabel = mode === 'SPLIT'
-      ? `Cash ₹${cashNum} + UPI ₹${upiNum}`
-      : `₹${amountNum} (${mode})`;
-    setToastMessage({ text: `Collection ${summaryLabel} saved for ${targetCustomer.name}`, type: 'success' });
 
     const payload = {
       loanAccountId: targetCustomer.id,
@@ -1039,9 +1039,13 @@ export default function LineDetailsScreen() {
       .then((res) => {
         if (isResponseSuccess(res)) {
           updateCustomerCollectionState(targetCustomer, amountNum, mode, res, splitAmounts);
+        } else {
+          setToastMessage({ text: res?.message || 'Failed to save collection.', type: 'error' });
         }
       })
-      .catch(() => { });
+      .catch((err) => {
+        setToastMessage({ text: formatApiErrorMessage(err), type: 'error' });
+      });
   }, [activeCustomer, selectedDate, closeCurrentSwipeable, updateCustomerCollectionState, t]);
 
   const handleClearGps = useCallback(() => setUserLocation(null), []);
