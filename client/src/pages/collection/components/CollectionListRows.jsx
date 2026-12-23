@@ -83,7 +83,7 @@ function CollectionRow({ col, fmt, onReuploadSingle, isClosedAccount }) {
       </div>
 
       {/* Amount & Sync Status */}
-      <div className="w-16 sm:w-24 text-right shrink-0 flex items-center justify-end gap-1">
+      <div className="w-24 sm:w-32 text-right shrink-0 flex items-center justify-end gap-1">
         {col.queueStatus === 'pending' && (
           <div className="w-3 h-3 border-2 border-slate-200 border-t-yellow-500 rounded-full animate-spin shrink-0" title={t('syncing') || 'Uploading...'} />
         )}
@@ -115,9 +115,24 @@ function CollectionRow({ col, fmt, onReuploadSingle, isClosedAccount }) {
             ₹{fmt(col.collectedAmount)}
           </span>
           {isSplit && (cashPart > 0 || upiPart > 0) && (
-            <span className={`text-[9px] font-bold tabular-nums ${isClosedAccount ? 'text-rose-600 dark:text-rose-300' : 'text-slate-400 dark:text-slate-500'}`}>
-              C:₹{fmt(cashPart)} U:₹{fmt(upiPart)}
-            </span>
+            <div className="flex flex-wrap justify-end gap-1 mt-1">
+              {cashPart > 0 && (
+                <span className={`text-[10px] sm:text-[11px] font-bold tabular-nums px-1.5 py-0.5 rounded border whitespace-nowrap ${isClosedAccount
+                  ? 'text-rose-700 bg-rose-100/90 border-rose-300 dark:text-rose-200 dark:bg-rose-900/50 dark:border-rose-700'
+                  : 'text-teal-800 bg-teal-50 border-teal-200 dark:text-teal-200 dark:bg-teal-950/60 dark:border-teal-800'
+                  }`}>
+                  Cash ₹{fmt(cashPart)}
+                </span>
+              )}
+              {upiPart > 0 && (
+                <span className={`text-[10px] sm:text-[11px] font-bold tabular-nums px-1.5 py-0.5 rounded border whitespace-nowrap ${isClosedAccount
+                  ? 'text-rose-700 bg-rose-100/90 border-rose-300 dark:text-rose-200 dark:bg-rose-900/50 dark:border-rose-700'
+                  : 'text-blue-800 bg-blue-50 border-blue-200 dark:text-blue-200 dark:bg-blue-950/60 dark:border-blue-800'
+                  }`}>
+                  UPI ₹{fmt(upiPart)}
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>
