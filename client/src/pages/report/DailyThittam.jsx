@@ -25,9 +25,9 @@ const datePickerSlotProps = {
     sx: {
       '& .MuiOutlinedInput-root': {
         borderRadius: '12px',
-        height: '38px',
+        height: '40px',
         backgroundColor: '#fff',
-        fontSize: '0.75rem',
+        fontSize: '0.875rem',
         fontWeight: 600,
         color: '#334155',
         '& fieldset': { borderColor: '#cbd5e1' },
@@ -98,11 +98,11 @@ export default function DailyThittamMonthwise() {
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-3 border-t border-slate-100">
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Line No</label>
+                <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500">Line No</label>
                 <select
                   value={lineNumber}
                   onChange={(e) => setLineNumber(e.target.value)}
-                  className="w-full h-[38px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500 truncate"
+                  className="w-full h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 truncate"
                 >
                   <option value="all">All Lines</option>
                   {linesList.map((l) => (
@@ -114,16 +114,16 @@ export default function DailyThittamMonthwise() {
               </div>
 
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Days</label>
-                <div className="w-full h-[38px] px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 flex items-center justify-between text-xs font-bold text-indigo-700">
+                <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500">Total Days</label>
+                <div className="w-full h-[40px] px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 flex items-center justify-between text-xs sm:text-sm font-bold text-indigo-700">
                   <span className="text-slate-600 font-semibold truncate mr-1">Range</span>
                   <span className="shrink-0">{totalDayCount} {totalDayCount === 1 ? 'Day' : 'Days'}</span>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                  <Calendar size={12} className="text-indigo-500 shrink-0" />
+                <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <Calendar size={13} className="text-indigo-500 shrink-0" />
                   <span>From Date</span>
                 </label>
                 <DatePicker
@@ -138,8 +138,8 @@ export default function DailyThittamMonthwise() {
               </div>
 
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                  <Calendar size={12} className="text-indigo-500 shrink-0" />
+                <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <Calendar size={13} className="text-indigo-500 shrink-0" />
                   <span>To Date</span>
                 </label>
                 <DatePicker
@@ -272,24 +272,24 @@ export default function DailyThittamMonthwise() {
           {/* Desktop Horizontal Scrolling Data Table */}
           <div className="hidden sm:block bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[1220px]">
+            <table className="w-full text-left border-collapse min-w-[1260px]">
               <thead>
-                <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                  <th className="py-3 px-3 sticky left-0 bg-slate-100 z-10">DATE</th>
-                  <th className="py-3 px-3 text-right">TOTAL COLL.</th>
-                  <th className="py-3 px-3 text-right">CURRENT COLL.</th>
-                  <th className="py-3 px-3 text-right">OVERDUE COLL.</th>
-                  <th className="py-3 px-3 text-right">INTEREST AMT</th>
-                  <th className="py-3 px-3 text-right">LOAN AMT</th>
-                  <th className="py-3 px-3 text-right">EXPENSE AMT</th>
-                  <th className="py-3 px-3 text-right">PROC. FEES</th>
-                  <th className="py-3 px-3 text-right">LINE PLUS</th>
-                  <th className="py-3 px-3 text-right">LINE MINUS</th>
-                  <th className="py-3 px-3 text-right">CHIT FUND</th>
-                  <th className="py-3 px-3 text-right">REST AMT</th>
+                <tr className="bg-slate-100/90 border-b border-slate-200 text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                  <th className="py-3.5 px-3.5 sticky left-0 bg-slate-100 z-10">DATE</th>
+                  <th className="py-3.5 px-3.5 text-right">TOTAL COLL.</th>
+                  <th className="py-3.5 px-3.5 text-right">CURRENT COLL.</th>
+                  <th className="py-3.5 px-3.5 text-right">OVERDUE COLL.</th>
+                  <th className="py-3.5 px-3.5 text-right">INTEREST AMT</th>
+                  <th className="py-3.5 px-3.5 text-right">LOAN AMT</th>
+                  <th className="py-3.5 px-3.5 text-right">EXPENSE AMT</th>
+                  <th className="py-3.5 px-3.5 text-right">PROC. FEES</th>
+                  <th className="py-3.5 px-3.5 text-right">LINE PLUS</th>
+                  <th className="py-3.5 px-3.5 text-right">LINE MINUS</th>
+                  <th className="py-3.5 px-3.5 text-right">CHIT FUND</th>
+                  <th className="py-3.5 px-3.5 text-right">REST AMT</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 text-sm">
                 {!isRangeValid ? (
                   <tr>
                     <td colSpan={12} className="py-12 text-center text-rose-500 font-semibold">
@@ -333,7 +333,7 @@ export default function DailyThittamMonthwise() {
               </tbody>
               {days.length > 0 && (
                 <tfoot>
-                  <tr className="bg-indigo-50/90 border-t-2 border-indigo-200 text-xs font-black text-slate-900">
+                  <tr className="bg-indigo-50/90 border-t-2 border-indigo-200 text-sm font-black text-slate-900">
                     <td className="py-3 px-3 sticky left-0 bg-indigo-50">TOTAL</td>
                     <td className="py-3 px-3 text-right text-emerald-700">₹{fmt(totals.totalCollection)}</td>
                     <td className="py-3 px-3 text-right">₹{fmt(totals.currentCollection)}</td>
