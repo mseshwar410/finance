@@ -10,6 +10,7 @@ export default function CurrentCollectionPanel({
   fmt,
   onRefetch,
   queue = [],
+  totalActiveCount = 0,
   onReuploadSingle,
   onReuploadAll
 }) {
@@ -97,7 +98,10 @@ export default function CurrentCollectionPanel({
     return 0;
   });
 
-  const accountsPaidCount = mergedList.filter(c => c.collectedAmount > 0).length;
+  const accountsPaidCount = new Set(
+    paidOnlyList.map((c) => String(c.loanAccountId || c.accountNo || c.id))
+  ).size;
+  const totalCustomersCount = totalActiveCount > 0 ? totalActiveCount : mergedList.length;
   const totalCollectedSum = mergedList.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
 
   const { cashCollectedSum, upiCollectedSum } = mergedList.reduce(
@@ -212,20 +216,40 @@ export default function CurrentCollectionPanel({
 
       {/* Stats footer with Cash vs UPI breakdown */}
       {mergedList.length > 0 && !isFetching && (
-        <div className="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400">
-          <div className="flex justify-between items-center">
-            <span>{t('paid-count') || 'Collected'}: <strong className="text-slate-700 dark:text-slate-300 font-bold">{accountsPaidCount} / {mergedList.length}</strong></span>
-            <span>{t('total-collected-label') || 'Total'}: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">₹{fmt(totalCollectedSum)}</strong></span>
+        <div className="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          <div className="flex justify-between items-center text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <span>
+              {t('paid-count') || 'Paid'}:{' '}
+              <strong className="text-slate-900 dark:text-slate-100 font-black tabular-nums">
+                {accountsPaidCount} / {totalCustomersCount}
+              </strong>
+            </span>
+            <span>
+              {t('total-collected-label') || 'Total'}:{' '}
+              <strong className="text-emerald-700 dark:text-emerald-400 font-black tabular-nums">
+                ₹{fmt(totalCollectedSum)}
+              </strong>
+            </span>
           </div>
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-800/60 text-xs uppercase tracking-wider">
-            <span className="flex items-center gap-1">
-              <Wallet size={12} className="text-emerald-600 dark:text-emerald-400" />
-              {t('cash') || 'Cash'}: <strong className="text-slate-700 dark:text-slate-300">₹{fmt(cashCollectedSum)}</strong>
-            </span>
-            <span className="flex items-center gap-1">
-              <CreditCard size={12} className="text-blue-600 dark:text-blue-400" />
-              {t('upi') || 'UPI'}: <strong className="text-slate-700 dark:text-slate-300">₹{fmt(upiCollectedSum)}</strong>
-            </span>
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/70">
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-teal-50/80 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-900/50">
+              <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                <Wallet size={12} />
+                {t('cash') || 'Cash'}
+              </span>
+              <span className="text-xs font-black text-teal-900 dark:text-teal-200 tabular-nums">
+                ₹{fmt(cashCollectedSum)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-900/50">
+              <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                <CreditCard size={12} />
+                {t('upi') || 'UPI'}
+              </span>
+              <span className="text-xs font-black text-blue-900 dark:text-blue-200 tabular-nums">
+                ₹{fmt(upiCollectedSum)}
+              </span>
+            </div>
           </div>
         </div>
       )}

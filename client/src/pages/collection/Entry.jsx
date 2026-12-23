@@ -1119,6 +1119,7 @@ export default function CollectionEntry() {
                         curColData={curColData}
                         collectionDate={collectionDate}
                         fmt={fmt}
+                        totalActiveCount={activeAccounts.length}
                         onRefetch={() => {
                           if (collectionDate && lineNo) {
                             triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });
@@ -1159,6 +1160,7 @@ export default function CollectionEntry() {
         curColData={curColData}
         collectionDate={collectionDate}
         fmt={fmt}
+        totalActiveCount={activeAccounts.length}
         onRefetch={() => {
           if (collectionDate && lineNo) {
             triggerCurCol({ date: collectionDate.format('YYYY-MM-DD'), lineNumber: lineNo });

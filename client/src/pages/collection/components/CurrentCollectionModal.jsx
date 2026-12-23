@@ -14,6 +14,7 @@ export default function CurrentCollectionModal({
   onRefetch,
   title = "Current Date Collection",
   queue = [],
+  totalActiveCount = 0,
   onReuploadSingle,
   onReuploadAll
 }) {
@@ -101,7 +102,10 @@ export default function CurrentCollectionModal({
     return 0;
   });
 
-  const accountsPaidCount = mergedList.filter(c => c.collectedAmount > 0).length;
+  const accountsPaidCount = new Set(
+    paidOnlyList.map((c) => String(c.loanAccountId || c.accountNo || c.id))
+  ).size;
+  const totalCustomersCount = totalActiveCount > 0 ? totalActiveCount : mergedList.length;
   const totalCollectedSum = mergedList.reduce((sum, col) => sum + (col.collectedAmount || 0), 0);
 
   const { cashCollectedSum, upiCollectedSum } = mergedList.reduce(
@@ -151,30 +155,30 @@ export default function CurrentCollectionModal({
       maxWidth="max-w-2xl"
     >
       <div className="space-y-3.5 flex flex-col h-full">
-        {/* Top Quick Summary Cards (matching Mobile CC layout) */}
-        <div className="grid grid-cols-4 gap-2">
-          <div className="bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-2 text-center">
-            <p className="text-[9px] sm:text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">TOTAL</p>
-            <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+        {/* Top Quick Summary Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-2.5 text-center">
+            <p className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">TOTAL</p>
+            <p className="text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
               ₹{fmt(totalCollectedSum)}
             </p>
           </div>
-          <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-center">
-            <p className="text-[9px] sm:text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{t('cash') || 'CASH'}</p>
-            <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+          <div className="bg-teal-50/80 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-900/50 rounded-xl p-2.5 text-center">
+            <p className="text-[10px] font-extrabold text-teal-700 dark:text-teal-400 uppercase tracking-wider">{t('cash') || 'CASH'}</p>
+            <p className="text-sm font-black text-teal-800 dark:text-teal-200 mt-0.5 tabular-nums">
               ₹{fmt(cashCollectedSum)}
             </p>
           </div>
-          <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-xl p-2 text-center">
-            <p className="text-[9px] sm:text-[10px] font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{t('upi') || 'UPI'}</p>
-            <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+          <div className="bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-xl p-2.5 text-center">
+            <p className="text-[10px] font-extrabold text-blue-700 dark:text-blue-400 uppercase tracking-wider">{t('upi') || 'UPI'}</p>
+            <p className="text-sm font-black text-blue-800 dark:text-blue-200 mt-0.5 tabular-nums">
               ₹{fmt(upiCollectedSum)}
             </p>
           </div>
-          <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-center">
-            <p className="text-[9px] sm:text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">PAID</p>
-            <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
-              {accountsPaidCount}/{mergedList.length}
+          <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-center">
+            <p className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">PAID</p>
+            <p className="text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+              {accountsPaidCount} / {totalCustomersCount}
             </p>
           </div>
         </div>
