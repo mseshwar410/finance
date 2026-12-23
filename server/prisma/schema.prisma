@@ -193,7 +193,7 @@ model Customer {
 
   @@index([customerCode])
   @@index([phone])
-  @@map("customer")
+  @@map("Customer")
 }
 
 model Document {
@@ -207,7 +207,7 @@ model Document {
 
   uploadedAt DateTime @default(now())
 
-  @@map("document")
+  @@map("Document")
 }
 
 model Subscription {
@@ -225,7 +225,7 @@ model Subscription {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@map("subscription")
+  @@map("Subscription")
 }
 
 model Line {
