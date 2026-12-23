@@ -57,21 +57,21 @@ const OrderAccountRow = React.memo(function OrderAccountRow({
       marginBottom: ROW_GAP,
       ...(isDragging
         ? {
-            zIndex: 50,
-            elevation: 8,
-            shadowColor: '#4f46e5',
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.25,
-            shadowRadius: 10,
-            transform: [{ translateY: dragOffsetY }, { scale: 1.02 }],
-          }
+          zIndex: 50,
+          elevation: 8,
+          shadowColor: '#4f46e5',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.25,
+          shadowRadius: 10,
+          transform: [{ translateY: dragOffsetY }, { scale: 1.02 }],
+        }
         : {
-            shadowColor: '#0f172a',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.04,
-            shadowRadius: 3,
-            elevation: 1,
-          }),
+          shadowColor: '#0f172a',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.04,
+          shadowRadius: 3,
+          elevation: 1,
+        }),
     },
   ];
 
@@ -328,9 +328,11 @@ export default function CollectionOrderScreen() {
 
   const [draggingIndex, setDraggingIndex] = useState(null);
   const [selectedCustomerItem, setSelectedCustomerItem] = useState(null);
+  const [saveModalVisible, setSaveModalVisible] = useState(false);
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const saveModalTimerRef = useRef(null);
   const activeDragIndexRef = useRef(null);
   const dragShiftOffsetRef = useRef(0);
   const dragOffsetY = useRef(new Animated.Value(0)).current;
@@ -432,6 +434,30 @@ export default function CollectionOrderScreen() {
     setHasUnsavedChanges(false);
   }, [originalItems]);
 
+  const dismissSaveModal = useCallback(() => {
+    if (saveModalTimerRef.current) {
+      clearTimeout(saveModalTimerRef.current);
+      saveModalTimerRef.current = null;
+    }
+    setSaveModalVisible(false);
+  }, []);
+
+  const showSaveModal = useCallback(() => {
+    if (saveModalTimerRef.current) {
+      clearTimeout(saveModalTimerRef.current);
+      saveModalTimerRef.current = null;
+    }
+    setSaveModalVisible(true);
+    saveModalTimerRef.current = setTimeout(() => {
+      saveModalTimerRef.current = null;
+      setSaveModalVisible(false);
+    }, 1800);
+  }, []);
+
+  useEffect(() => () => {
+    if (saveModalTimerRef.current) clearTimeout(saveModalTimerRef.current);
+  }, []);
+
   const handleSave = useCallback(async () => {
     if (!selectedLine || items.length === 0) return;
     setSaving(true);
@@ -441,13 +467,13 @@ export default function CollectionOrderScreen() {
       setLineCustomers(Number(selectedLine), []);
       setOriginalItems(items);
       setHasUnsavedChanges(false);
-      Alert.alert('Saved', 'Collection order updated and synced with collection route.');
+      showSaveModal();
     } catch (err) {
       Alert.alert('Save Failed', formatApiErrorMessage(err));
     } finally {
       setSaving(false);
     }
-  }, [selectedLine, items, setLineCustomers]);
+  }, [selectedLine, items, setLineCustomers, showSaveModal]);
 
   const handleCustomerIdPress = useCallback((item) => {
     setSelectedCustomerItem(item);
@@ -588,6 +614,30 @@ export default function CollectionOrderScreen() {
         onClose={() => setLineModalVisible(false)}
         isDark={isDark}
       />
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={saveModalVisible}
+        onRequestClose={dismissSaveModal}
+      >
+        <Pressable
+          onPress={dismissSaveModal}
+          style={tw`flex-1 items-center justify-center bg-black/35 px-6`}
+        >
+          <Pressable
+            onPress={dismissSaveModal}
+            style={tw`w-44 rounded-2xl border px-5 py-4 items-center shadow-lg ${isDark ? 'bg-slate-900 border-emerald-500/30' : 'bg-white border-emerald-200'}`}
+          >
+            <View style={tw`w-9 h-9 rounded-full items-center justify-center mb-2 ${isDark ? 'bg-emerald-500/20' : 'bg-emerald-50'}`}>
+              <Check size={18} color="#10b981" strokeWidth={2.8} />
+            </View>
+            <Text style={tw`text-sm font-extrabold tracking-wide ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
+              Saved
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

@@ -1,20 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm, FormProvider } from 'react-hook-form';
-import {
-  ArrowLeft,
-  Search,
-  AlertCircle,
-  Calendar,
-  Filter,
-  Printer,
-  ArrowUpDown,
-  BookOpen,
-  ChevronDown,
-  Download,
-  FileSpreadsheet,
-  FileText
-} from 'lucide-react';
+import { ArrowLeft, Search, AlertCircle, Calendar, Filter, Printer, ArrowUpDown, BookOpen, ChevronDown, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useLazyGetAccountsQuery, useGetLinesQuery } from '~services/apiSlice';
 import DataTable from '~components/ui/DataTable';
@@ -29,6 +16,7 @@ export default function AccountReports() {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [renewalStatusFilter, setRenewalStatusFilter] = useState('ALL');
 
   // Form setup using react-hook-form
   const methods = useForm({
@@ -73,6 +61,7 @@ export default function AccountReports() {
   // Trigger search / apply filters
   const handleSearchSubmit = (data) => {
     setHasSearched(true);
+    setRenewalStatusFilter('ALL');
     const fromStr = data.fromDate ? dayjs(data.fromDate, 'DD-MM-YYYY').format('YYYY-MM-DD') : undefined;
     const toStr = data.toDate ? dayjs(data.toDate, 'DD-MM-YYYY').format('YYYY-MM-DD') : undefined;
     const lineNo = data.line && data.line !== 'all' ? data.line : undefined;
@@ -91,10 +80,26 @@ export default function AccountReports() {
     });
   };
 
+  const isRenewalCheck = appliedFilters.status === 'RENEWED';
+
+  const renewalCounts = useMemo(() => {
+    if (!hasSearched || !isRenewalCheck) return { all: 0, active: 0, closed: 0 };
+    let active = 0;
+    let closed = 0;
+    for (const item of accounts) {
+      if (item.status === 'ACTIVE') active++;
+      else closed++;
+    }
+    return { all: accounts.length, active, closed };
+  }, [accounts, hasSearched, isRenewalCheck]);
+
   const processedData = useMemo(() => {
     if (!hasSearched) return [];
-    return accounts;
-  }, [accounts, hasSearched]);
+    if (!isRenewalCheck || renewalStatusFilter === 'ALL') return accounts;
+    return accounts.filter((item) =>
+      renewalStatusFilter === 'ACTIVE' ? item.status === 'ACTIVE' : item.status !== 'ACTIVE'
+    );
+  }, [accounts, hasSearched, isRenewalCheck, renewalStatusFilter]);
 
   // Totals of all currently filtered records
   const totals = useMemo(() => {
@@ -206,35 +211,45 @@ export default function AccountReports() {
         sortable: true,
         align: 'center',
         className: 'font-medium text-slate-500 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]'
-      },
-      {
+      }
+    );
+
+    if (!isRenewalCheck) {
+      cols.push({
         key: 'dueAmount',
         label: 'Due Amount',
         sortable: true,
         align: 'right',
         className: 'font-bold text-green-700 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]',
         render: (row) => `₹${row.dueAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
-      },
-      {
-        key: 'status',
-        label: 'Status',
-        sortable: true,
-        className: 'print:border print:border-slate-300 print:p-1.5 print:text-[11px]',
-        render: (row) => (
+      });
+    }
+
+    cols.push({
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      getValue: (row) => (isRenewalCheck ? (row.status === 'ACTIVE' ? 'Active' : 'Closed') : row.status),
+      className: 'print:border print:border-slate-300 print:p-1.5 print:text-[11px]',
+      render: (row) => {
+        const displayStatus = isRenewalCheck
+          ? (row.status === 'ACTIVE' ? 'Active' : 'Closed')
+          : row.status;
+        return (
           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold print:text-black print:border-0 print:p-0 ${row.status === 'ACTIVE'
             ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
             : row.status === 'RENEWED'
               ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
               : 'bg-red-50 text-red-700 border border-red-100'
             }`}>
-            {row.status}
+            {displayStatus}
           </span>
-        )
+        );
       }
-    );
+    });
 
     return cols;
-  }, [showClosedDateColumn]);
+  }, [showClosedDateColumn, isRenewalCheck]);
 
   const totalsRow = useMemo(() => {
     if (processedData.length === 0) return null;
@@ -248,10 +263,10 @@ export default function AccountReports() {
         <td className="px-2.5 py-3 text-right print:border print:border-slate-300 print:p-1.5 print:text-[11px]">₹{totals.totalLoan.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td className="px-2.5 py-3 text-right text-amber-700 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">₹{totals.totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td className="px-2.5 py-3 text-right text-indigo-700 print:text-black print:border print:border-slate-300 print:p-1.5 print:text-[11px]">₹{totals.totalProcessing.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" colSpan={3}></td>
+        <td className="px-2.5 py-3 print:border print:border-slate-300 print:p-1.5 print:text-[11px]" colSpan={isRenewalCheck ? 2 : 3}></td>
       </tr>
     );
-  }, [processedData.length, showClosedDateColumn, totals]);
+  }, [processedData.length, showClosedDateColumn, isRenewalCheck, totals]);
 
   // Handle PDF Print
   const handlePrint = () => {
@@ -611,6 +626,30 @@ export default function AccountReports() {
             </div>
           </form>
         </FormProvider>
+
+        {/* Renewal Check Status Group Filter */}
+        {hasSearched && isRenewalCheck && accounts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mb-4 print:hidden">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Group by Status:</span>
+            {[
+              { key: 'ALL', label: `All (${renewalCounts.all})`, activeClass: 'bg-slate-800 text-white border-slate-800' },
+              { key: 'ACTIVE', label: `Active (${renewalCounts.active})`, activeClass: 'bg-emerald-600 text-white border-emerald-600' },
+              { key: 'CLOSED', label: `Closed (${renewalCounts.closed})`, activeClass: 'bg-rose-600 text-white border-rose-600' }
+            ].map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setRenewalStatusFilter(opt.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${renewalStatusFilter === opt.key
+                  ? opt.activeClass
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Table Section */}
         <div className="w-full min-w-0">

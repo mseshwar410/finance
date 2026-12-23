@@ -71,74 +71,74 @@ const ThittamDayCard = React.memo(function ThittamDayCard({ item, isDark }) {
             : (isDark ? 'bg-rose-950/60 border-rose-700/70' : 'bg-rose-50 border-rose-200')
             }`}
         >
-          <Text style={tw`text-[9px] font-bold uppercase ${restPositive ? 'text-indigo-500' : 'text-rose-500'} text-right`}>
+          <Text style={tw`text-[10px] font-bold uppercase ${restPositive ? 'text-indigo-500' : 'text-rose-500'} text-right`}>
             Rest Amt
           </Text>
-          <Text style={tw`text-xs font-black ${restPositive ? (isDark ? 'text-indigo-300' : 'text-indigo-700') : 'text-rose-600'} text-right`}>
+          <Text numberOfLines={1} style={tw`text-sm font-black ${restPositive ? (isDark ? 'text-indigo-300' : 'text-indigo-700') : 'text-rose-600'} text-right`}>
             {formatCurrency(item.restAmt)}
           </Text>
         </View>
       </View>
 
       {/* Metrics Grid */}
-      <View style={tw`gap-2.5`}>
+      <View style={tw`gap-3`}>
         {/* Row 1: Collections */}
         <View style={tw`flex-row`}>
           <View style={tw`w-1/3 pr-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Collection</Text>
-            <Text style={tw`text-xs font-black text-emerald-600 mt-0.5`}>{formatCurrency(item.totalCollection)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Collection</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-black text-emerald-600 mt-0.5`}>{formatCurrency(item.totalCollection)}</Text>
           </View>
           <View style={tw`w-1/3 px-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Current Coll.</Text>
-            <Text style={tw`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'} mt-0.5`}>{formatCurrency(item.currentCollection)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Current Coll.</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-800'} mt-0.5`}>{formatCurrency(item.currentCollection)}</Text>
           </View>
           <View style={tw`w-1/3 pl-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Overdue Coll.</Text>
-            <Text style={tw`text-xs font-bold text-amber-600 mt-0.5`}>{formatCurrency(item.overdueCollection)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Overdue Coll.</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold text-amber-600 mt-0.5`}>{formatCurrency(item.overdueCollection)}</Text>
           </View>
         </View>
 
         {/* Row 2: Loan, Interest, Proc. Fees */}
         <View style={tw`flex-row`}>
           <View style={tw`w-1/3 pr-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loan Amount</Text>
-            <Text style={tw`text-xs font-black text-rose-600 mt-0.5`}>{formatCurrency(item.loanAmount)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loan Amount</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-black text-rose-600 mt-0.5`}>{formatCurrency(item.loanAmount)}</Text>
           </View>
           <View style={tw`w-1/3 px-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Interest Amount</Text>
-            <Text style={tw`text-xs font-bold ${isDark ? 'text-indigo-300' : 'text-indigo-700'} mt-0.5`}>{formatCurrency(item.interestAmount)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Interest Amount</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold ${isDark ? 'text-indigo-300' : 'text-indigo-700'} mt-0.5`}>{formatCurrency(item.interestAmount)}</Text>
           </View>
           <View style={tw`w-1/3 pl-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Proc. Fees</Text>
-            <Text style={tw`text-xs font-bold text-teal-600 mt-0.5`}>{formatCurrency(item.processingFees)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Proc. Fees</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold text-teal-600 mt-0.5`}>{formatCurrency(item.processingFees)}</Text>
           </View>
         </View>
 
         {/* Row 3: Expense, Line Plus, Line Minus */}
         <View style={tw`flex-row`}>
           <View style={tw`w-1/3 pr-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Expense Amount</Text>
-            <Text style={tw`text-xs font-bold text-rose-500 mt-0.5`}>{formatCurrency(item.expenseAmount)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Expense Amount</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold text-rose-500 mt-0.5`}>{formatCurrency(item.expenseAmount)}</Text>
           </View>
           <View style={tw`w-1/3 px-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Line Plus</Text>
-            <Text style={tw`text-xs font-bold text-emerald-600 mt-0.5`}>{formatCurrency(item.linePlus)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Line Plus</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold text-emerald-600 mt-0.5`}>{formatCurrency(item.linePlus)}</Text>
           </View>
           <View style={tw`w-1/3 pl-1`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Line Minus</Text>
-            <Text style={tw`text-xs font-bold text-orange-600 mt-0.5`}>{formatCurrency(item.lineMinus)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Line Minus</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold text-orange-600 mt-0.5`}>{formatCurrency(item.lineMinus)}</Text>
           </View>
         </View>
 
         {/* Row 4: Chit Fund & Rest Amt */}
         <View style={tw`flex-row pt-2 border-t ${isDark ? 'border-slate-700/60' : 'border-slate-100'}`}>
           <View style={tw`w-1/2 pr-2`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Chit Fund</Text>
-            <Text style={tw`text-xs font-bold text-purple-600 mt-0.5`}>{formatCurrency(item.chitFund)}</Text>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Chit Fund</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-extrabold text-purple-600 mt-0.5`}>{formatCurrency(item.chitFund)}</Text>
           </View>
           <View style={tw`w-1/2 pl-2`}>
-            <Text style={tw`text-[9px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Rest Amt</Text>
-            <Text style={tw`text-xs font-black ${restPositive ? (isDark ? 'text-indigo-300' : 'text-indigo-700') : 'text-rose-600'} mt-0.5`}>
+            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Rest Amt</Text>
+            <Text numberOfLines={1} style={tw`text-sm font-black ${restPositive ? (isDark ? 'text-indigo-300' : 'text-indigo-700') : 'text-rose-600'} mt-0.5`}>
               {formatCurrency(item.restAmt)}
             </Text>
           </View>
@@ -306,34 +306,34 @@ export default function ThittamAnalyticsScreen() {
       {/* Period Totals Summary Card */}
       {days.length > 0 && (
         <View style={tw`rounded-2xl border p-3.5 mb-2 ${isDark ? 'bg-indigo-950/35 border-indigo-800/60' : 'bg-indigo-50/80 border-indigo-200'}`}>
-          <View style={tw`flex-row mb-2`}>
+          <View style={tw`flex-row mb-2.5`}>
             <View style={tw`w-1/3 pr-1`}>
-              <Text style={tw`text-[9px] font-bold uppercase text-slate-500`}>Total Coll.</Text>
-              <Text style={tw`text-xs font-black text-emerald-600`}>{formatCurrency(totals.totalCollection)}</Text>
+              <Text style={tw`text-[10px] font-bold uppercase text-slate-500`}>Total Coll.</Text>
+              <Text numberOfLines={1} style={tw`text-base font-black text-emerald-600 mt-0.5`}>{formatCurrency(totals.totalCollection)}</Text>
             </View>
             <View style={tw`w-1/3 px-1`}>
-              <Text style={tw`text-[9px] font-bold uppercase text-slate-500`}>Loan Amt</Text>
-              <Text style={tw`text-xs font-black text-rose-600`}>{formatCurrency(totals.loanAmount)}</Text>
+              <Text style={tw`text-[10px] font-bold uppercase text-slate-500`}>Loan Amt</Text>
+              <Text numberOfLines={1} style={tw`text-base font-black text-rose-600 mt-0.5`}>{formatCurrency(totals.loanAmount)}</Text>
             </View>
             <View style={tw`w-1/3 pl-1`}>
-              <Text style={tw`text-[9px] font-bold uppercase text-slate-500`}>Rest Amt</Text>
-              <Text style={tw`text-xs font-black ${(totals.restAmt || 0) >= 0 ? 'text-indigo-600' : 'text-rose-600'}`}>
+              <Text style={tw`text-[10px] font-bold uppercase text-slate-500`}>Rest Amt</Text>
+              <Text numberOfLines={1} style={tw`text-base font-black ${(totals.restAmt || 0) >= 0 ? 'text-indigo-600' : 'text-rose-600'} mt-0.5`}>
                 {formatCurrency(totals.restAmt)}
               </Text>
             </View>
           </View>
           <View style={tw`flex-row pt-2 border-t ${isDark ? 'border-indigo-800/50' : 'border-indigo-200/70'}`}>
             <View style={tw`w-1/3 pr-1`}>
-              <Text style={tw`text-[9px] font-bold uppercase text-slate-500`}>Expense</Text>
-              <Text style={tw`text-[11px] font-bold text-rose-500`}>{formatCurrency(totals.expenseAmount)}</Text>
+              <Text style={tw`text-[10px] font-bold uppercase text-slate-500`}>Expense</Text>
+              <Text numberOfLines={1} style={tw`text-sm font-extrabold text-rose-500 mt-0.5`}>{formatCurrency(totals.expenseAmount)}</Text>
             </View>
             <View style={tw`w-1/3 px-1`}>
-              <Text style={tw`text-[9px] font-bold uppercase text-slate-500`}>Proc. Fees</Text>
-              <Text style={tw`text-[11px] font-bold text-teal-600`}>{formatCurrency(totals.processingFees)}</Text>
+              <Text style={tw`text-[10px] font-bold uppercase text-slate-500`}>Proc. Fees</Text>
+              <Text numberOfLines={1} style={tw`text-sm font-extrabold text-teal-600 mt-0.5`}>{formatCurrency(totals.processingFees)}</Text>
             </View>
             <View style={tw`w-1/3 pl-1`}>
-              <Text style={tw`text-[9px] font-bold uppercase text-slate-500`}>Chit Fund</Text>
-              <Text style={tw`text-[11px] font-bold text-purple-600`}>{formatCurrency(totals.chitFund)}</Text>
+              <Text style={tw`text-[10px] font-bold uppercase text-slate-500`}>Chit Fund</Text>
+              <Text numberOfLines={1} style={tw`text-sm font-extrabold text-purple-600 mt-0.5`}>{formatCurrency(totals.chitFund)}</Text>
             </View>
           </View>
         </View>

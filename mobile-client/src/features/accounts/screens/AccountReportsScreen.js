@@ -13,11 +13,18 @@ const STATUS_OPTIONS = [
   { value: 'RENEWED', label: 'Renewal Check (Renewed)' },
 ];
 
-const SORT_OPTIONS = [
+const BASE_SORT_OPTIONS = [
   { key: 'accountNo', label: 'A/C No' },
   { key: 'openDate', label: 'Open Date' },
   { key: 'loanAmount', label: 'Loan' },
   { key: 'dueAmount', label: 'Due' },
+];
+
+const RENEWAL_SORT_OPTIONS = [
+  { key: 'accountNo', label: 'A/C No' },
+  { key: 'openDate', label: 'Open Date' },
+  { key: 'loanAmount', label: 'Loan' },
+  { key: 'status', label: 'Status' },
 ];
 
 const LineSelectionModal = React.memo(function LineSelectionModal({ visible, lines, selectedLine, onSelectLine, onClose, isDark }) {
@@ -62,10 +69,11 @@ const LineSelectionModal = React.memo(function LineSelectionModal({ visible, lin
   );
 });
 
-const ReportAccountCard = React.memo(function ReportAccountCard({ item, showClosedDate, isDark }) {
+const ReportAccountCard = React.memo(function ReportAccountCard({ item, showClosedDate, isRenewalCheck, isDark }) {
   const statusUpper = String(item.status || 'ACTIVE').toUpperCase();
   const isActive = statusUpper === 'ACTIVE';
   const isRenewed = statusUpper === 'RENEWED';
+  const statusLabel = isRenewalCheck ? (isActive ? 'Active' : 'Closed') : statusUpper;
 
   return (
     <View
@@ -105,62 +113,83 @@ const ReportAccountCard = React.memo(function ReportAccountCard({ item, showClos
               ? (isDark ? 'text-indigo-300' : 'text-indigo-700')
               : (isDark ? 'text-rose-300' : 'text-red-700')
             }`}>
-            {statusUpper}
+            {statusLabel}
           </Text>
         </View>
       </View>
 
-      <View style={tw`gap-2.5 pt-2.5`}>
+      <View style={tw`gap-3 pt-3`}>
         {showClosedDate ? (
           <>
             <View style={tw`flex-row`}>
               <View style={tw`w-1/2 pr-2`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Open Date</Text>
-                <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Open Date</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                   {formatDateFull(item.openDate)}
                 </Text>
               </View>
               <View style={tw`w-1/2 pl-2`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Closed Date</Text>
-                <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-rose-300' : 'text-rose-600'}`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Closed Date</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-rose-300' : 'text-rose-600'}`}>
                   {item.closedDate ? formatDateFull(item.closedDate) : '—'}
                 </Text>
               </View>
             </View>
 
             <View style={tw`flex-row`}>
-              <View style={tw`w-1/3 pr-1`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loan</Text>
-                <Text style={tw`text-xs font-black mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              <View style={tw`w-1/2 pr-2`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loan</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-black mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   {formatCurrency(item.loanAmount)}
                 </Text>
               </View>
-              <View style={tw`w-1/3 px-1`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Interest</Text>
-                <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>
+              <View style={tw`w-1/2 pl-2`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Interest</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>
                   {formatCurrency(item.interestAmount)}
                 </Text>
               </View>
-              <View style={tw`w-1/3 pl-1`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Processing</Text>
-                <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>
+            </View>
+
+            <View style={tw`flex-row`}>
+              <View style={tw`w-1/2 pr-2`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Processing</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>
                   {formatCurrency(item.processingAmount)}
                 </Text>
               </View>
+              <View style={tw`w-1/2 pl-2`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Dues</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                  {item.noOfDue ?? '—'}
+                </Text>
+              </View>
             </View>
+
+            {!isRenewalCheck && (
+              <View style={tw`flex-row`}>
+                <View style={tw`w-1/2 pr-2`}>
+                  <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Due Amount</Text>
+                  <Text numberOfLines={1} style={tw`text-xs font-black mt-0.5 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                    {formatCurrency(item.dueAmount)}
+                  </Text>
+                </View>
+                <View style={tw`w-1/2 pl-2`} />
+              </View>
+            )}
           </>
         ) : (
           <>
             <View style={tw`flex-row`}>
               <View style={tw`w-1/2 pr-2`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Open Date</Text>
-                <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Open Date</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                   {formatDateFull(item.openDate)}
                 </Text>
               </View>
               <View style={tw`w-1/2 pl-2`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loan</Text>
-                <Text style={tw`text-xs font-black mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loan</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-black mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   {formatCurrency(item.loanAmount)}
                 </Text>
               </View>
@@ -168,35 +197,35 @@ const ReportAccountCard = React.memo(function ReportAccountCard({ item, showClos
 
             <View style={tw`flex-row`}>
               <View style={tw`w-1/2 pr-2`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Interest</Text>
-                <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Interest</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>
                   {formatCurrency(item.interestAmount)}
                 </Text>
               </View>
               <View style={tw`w-1/2 pl-2`}>
-                <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Processing</Text>
-                <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Processing</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>
                   {formatCurrency(item.processingAmount)}
+                </Text>
+              </View>
+            </View>
+
+            <View style={tw`flex-row`}>
+              <View style={tw`w-1/2 pr-2`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Dues</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                  {item.noOfDue ?? '—'}
+                </Text>
+              </View>
+              <View style={tw`w-1/2 pl-2`}>
+                <Text style={tw`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Due Amount</Text>
+                <Text numberOfLines={1} style={tw`text-xs font-black mt-0.5 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                  {formatCurrency(item.dueAmount)}
                 </Text>
               </View>
             </View>
           </>
         )}
-
-        <View style={tw`flex-row`}>
-          <View style={tw`w-1/2 pr-2`}>
-            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Dues</Text>
-            <Text style={tw`text-xs font-bold mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
-              {item.noOfDue ?? '—'}
-            </Text>
-          </View>
-          <View style={tw`w-1/2 pl-2`}>
-            <Text style={tw`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Due Amount</Text>
-            <Text style={tw`text-xs font-black mt-0.5 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
-              {formatCurrency(item.dueAmount)}
-            </Text>
-          </View>
-        </View>
       </View>
     </View>
   );
@@ -223,6 +252,7 @@ export default function AccountReportsScreen() {
   const [pickerField, setPickerField] = useState(null);
   const [sortKey, setSortKey] = useState('accountNo');
   const [sortDir, setSortDir] = useState('asc');
+  const [renewalStatusFilter, setRenewalStatusFilter] = useState('ALL');
 
   useEffect(() => {
     fetchLinesRequest()
@@ -249,6 +279,12 @@ export default function AccountReportsScreen() {
       const list = Array.isArray(res) ? res : (res?.data || []);
       setAccounts(list);
       setAppliedStatus(status);
+      setRenewalStatusFilter('ALL');
+      if (status === 'RENEWED' && sortKey === 'dueAmount') {
+        setSortKey('status');
+      } else if (status !== 'RENEWED' && sortKey === 'status') {
+        setSortKey('accountNo');
+      }
       setHasSearched(true);
     } catch (err) {
       setErrorMsg(formatApiErrorMessage(err));
@@ -257,17 +293,36 @@ export default function AccountReportsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [status, selectedLine, fromDate, toDate]);
+  }, [status, selectedLine, fromDate, toDate, sortKey]);
+
+  const isRenewalCheck = appliedStatus === 'RENEWED';
+
+  const renewalCounts = useMemo(() => {
+    if (!hasSearched || !isRenewalCheck) return { all: 0, active: 0, closed: 0 };
+    let active = 0;
+    let closed = 0;
+    for (const item of accounts) {
+      if (item.status === 'ACTIVE') active += 1;
+      else closed += 1;
+    }
+    return { all: accounts.length, active, closed };
+  }, [accounts, hasSearched, isRenewalCheck]);
 
   const sortedAccounts = useMemo(() => {
     if (!hasSearched) return [];
-    const copy = [...accounts];
+    const base = isRenewalCheck && renewalStatusFilter !== 'ALL'
+      ? accounts.filter((item) => (renewalStatusFilter === 'ACTIVE' ? item.status === 'ACTIVE' : item.status !== 'ACTIVE'))
+      : accounts;
+    const copy = [...base];
     copy.sort((a, b) => {
       let valA;
       let valB;
       if (sortKey === 'openDate') {
         valA = new Date(a.openDate || 0).getTime();
         valB = new Date(b.openDate || 0).getTime();
+      } else if (sortKey === 'status') {
+        valA = a.status === 'ACTIVE' ? 0 : 1;
+        valB = b.status === 'ACTIVE' ? 0 : 1;
       } else if (sortKey === 'loanAmount' || sortKey === 'dueAmount') {
         valA = Number(a[sortKey] || 0);
         valB = Number(b[sortKey] || 0);
@@ -279,7 +334,7 @@ export default function AccountReportsScreen() {
       return sortDir === 'asc' ? (valA > valB ? 1 : -1) : (valA < valB ? 1 : -1);
     });
     return copy;
-  }, [accounts, hasSearched, sortKey, sortDir]);
+  }, [accounts, hasSearched, isRenewalCheck, renewalStatusFilter, sortKey, sortDir]);
 
   const totals = useMemo(() => {
     let totalLoan = 0;
@@ -342,8 +397,8 @@ export default function AccountReportsScreen() {
   const showClosedDate = appliedStatus !== 'ACTIVE';
 
   const renderItem = useCallback(
-    ({ item }) => <ReportAccountCard item={item} showClosedDate={showClosedDate} isDark={isDark} />,
-    [showClosedDate, isDark]
+    ({ item }) => <ReportAccountCard item={item} showClosedDate={showClosedDate} isRenewalCheck={appliedStatus === 'RENEWED'} isDark={isDark} />,
+    [showClosedDate, appliedStatus, isDark]
   );
 
   const keyExtractor = useCallback((item) => String(item.id || item.accountNo), []);
@@ -492,7 +547,7 @@ export default function AccountReportsScreen() {
 
           <View style={tw`flex-row items-center gap-1.5 mb-1`}>
             <ArrowUpDown size={13} color={isDark ? '#94a3b8' : '#64748b'} />
-            {SORT_OPTIONS.map((s) => {
+            {(isRenewalCheck ? RENEWAL_SORT_OPTIONS : BASE_SORT_OPTIONS).map((s) => {
               const active = sortKey === s.key;
               return (
                 <TouchableOpacity
@@ -510,10 +565,47 @@ export default function AccountReportsScreen() {
               );
             })}
           </View>
+
+          {isRenewalCheck && (
+            <View style={tw`flex-row items-center gap-1.5 mt-1.5 mb-1`}>
+              {[
+                { key: 'ALL', label: `All (${renewalCounts.all})` },
+                { key: 'ACTIVE', label: `Active (${renewalCounts.active})` },
+                { key: 'CLOSED', label: `Closed (${renewalCounts.closed})` },
+              ].map((opt) => {
+                const active = renewalStatusFilter === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    onPress={() => setRenewalStatusFilter(opt.key)}
+                    style={tw`px-2.5 py-1 rounded-lg border ${active
+                      ? (opt.key === 'ACTIVE'
+                        ? (isDark ? 'bg-emerald-950/70 border-emerald-600' : 'bg-emerald-50 border-emerald-300')
+                        : opt.key === 'CLOSED'
+                          ? (isDark ? 'bg-rose-950/70 border-rose-600' : 'bg-rose-50 border-rose-300')
+                          : (isDark ? 'bg-indigo-950/60 border-indigo-600' : 'bg-indigo-50 border-indigo-300'))
+                      : (isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
+                      }`}
+                  >
+                    <Text style={tw`text-[10px] font-bold ${active
+                      ? (opt.key === 'ACTIVE'
+                        ? (isDark ? 'text-emerald-300' : 'text-emerald-700')
+                        : opt.key === 'CLOSED'
+                          ? (isDark ? 'text-rose-300' : 'text-rose-700')
+                          : (isDark ? 'text-indigo-300' : 'text-indigo-700'))
+                      : (isDark ? 'text-slate-400' : 'text-slate-600')
+                      }`}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
         </>
       )}
     </View>
-  ), [isDark, status, selectedLineLabel, fromDate, toDate, loading, hasSearched, sortedAccounts.length, totals, sortKey, sortDir, handleSearch, handleShareReport, handleSortToggle]);
+  ), [isDark, status, selectedLineLabel, fromDate, toDate, loading, hasSearched, sortedAccounts.length, totals, sortKey, sortDir, isRenewalCheck, renewalStatusFilter, renewalCounts, handleSearch, handleShareReport, handleSortToggle]);
 
   const listEmpty = useMemo(() => {
     if (loading) return null;

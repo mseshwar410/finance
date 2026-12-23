@@ -832,6 +832,95 @@ export class AccountsService {
                     }
                 ];
             }
+        } else if (status === 'RENEWED') {
+            const baseWhere: any = { clientId, deletedAt: null };
+            if (lineNumber !== undefined && !isNaN(lineNumber)) {
+                baseWhere.lineNumber = lineNumber;
+            }
+
+            const closedWhere: any = {
+                ...baseWhere,
+                status: { in: ['CLOSED', 'RENEWED'] },
+            };
+            if (hasDateRange) {
+                closedWhere.OR = [
+                    { closedDate: dateRangeFilter },
+                    {
+                        status: 'RENEWED',
+                        renewedToHistory: {
+                            some: {
+                                renewalDate: dateRangeFilter,
+                            },
+                        },
+                    },
+                ];
+            }
+
+            const openedWhere: any = {
+                ...baseWhere,
+                ...(hasDateRange ? { openDate: dateRangeFilter } : {}),
+            };
+
+            const [closedAccounts, openedAccounts] = await Promise.all([
+                this.prisma.loanAccount.findMany({
+                    where: closedWhere,
+                    include: {
+                        customer: true,
+                        collections: true,
+                        renewedToHistory: {
+                            include: {
+                                newLoanAccount: true,
+                            },
+                        },
+                        renewedFromHistory: {
+                            include: {
+                                previousLoanAccount: true,
+                            },
+                        },
+                    },
+                    orderBy: [{ collectionOrder: 'asc' }, { accountNo: 'asc' }],
+                }),
+                this.prisma.loanAccount.findMany({
+                    where: openedWhere,
+                    select: {
+                        id: true,
+                        customerCode: true,
+                        accountNo: true,
+                        openDate: true,
+                    },
+                }),
+            ]);
+
+            const openedByCustomerAccount = new Map<string, { id: number; openDate: Date }[]>();
+            for (const opened of openedAccounts) {
+                const key = `${String(opened.customerCode || '').trim().toUpperCase()}::${opened.accountNo}`;
+                const list = openedByCustomerAccount.get(key) || [];
+                list.push({ id: opened.id, openDate: new Date(opened.openDate) });
+                openedByCustomerAccount.set(key, list);
+            }
+
+            const toDayKey = (d?: Date | null) => (d ? new Date(d).toISOString().split('T')[0] : '');
+
+            return closedAccounts.map((acc) => {
+                const key = `${String(acc.customerCode || '').trim().toUpperCase()}::${acc.accountNo}`;
+                const matchingOpened = openedByCustomerAccount.get(key) || [];
+                const closedDay = toDayKey(acc.closedDate || acc.openDate);
+
+                const isReopened = matchingOpened.some((opened) => {
+                    if (opened.id === acc.id) return false;
+                    const openedDay = toDayKey(opened.openDate);
+                    if (openedDay > closedDay) return true;
+                    if (openedDay === closedDay && opened.id > acc.id) return true;
+                    return false;
+                });
+
+                return {
+                    ...acc,
+                    originalStatus: acc.status,
+                    isReopened,
+                    status: isReopened ? 'ACTIVE' : 'CLOSED',
+                };
+            });
         } else if (status === 'ACTIVE') {
             if (hasDateRange) {
                 whereClause.status = { in: ['ACTIVE', 'RENEWED'] };
