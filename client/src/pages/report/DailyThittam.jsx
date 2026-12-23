@@ -1,15 +1,42 @@
 import React, { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { Calendar, Layers, RefreshCw } from 'lucide-react';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { useGetDailyThittamMonthlyQuery, useGetLinesQuery } from '~services/apiSlice';
 
 const fmt = (val) => Number(val || 0).toLocaleString('en-IN');
 
 const formatDisplayDate = (iso) => {
   if (!iso) return '—';
-  const parts = String(iso).split('-');
-  if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
-  return iso;
+  const clean = String(iso).split('T')[0];
+  const parts = clean.split('-');
+  if (parts.length === 3 && parts[0].length === 4) return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  const parsed = dayjs(iso);
+  return parsed.isValid() ? parsed.format('DD-MM-YYYY') : String(iso);
+};
+
+const datePickerSlotProps = {
+  actionBar: { actions: ['today'] },
+  textField: {
+    size: 'small',
+    fullWidth: true,
+    sx: {
+      '& .MuiOutlinedInput-root': {
+        borderRadius: '12px',
+        height: '38px',
+        backgroundColor: '#fff',
+        fontSize: '0.75rem',
+        fontWeight: 600,
+        color: '#334155',
+        '& fieldset': { borderColor: '#cbd5e1' },
+        '&:hover fieldset': { borderColor: '#94a3b8' },
+        '&.Mui-focused fieldset': { borderColor: '#6366f1', borderWidth: '1.5px' },
+      },
+      '& .MuiOutlinedInput-input': { padding: '6px 10px' },
+    },
+  },
 };
 
 export default function DailyThittamMonthwise() {
@@ -40,92 +67,210 @@ export default function DailyThittamMonthwise() {
   const totals = report.totals || {};
 
   return (
-    <div className="bg-slate-50 p-3 sm:p-4 md:p-6 min-h-screen">
-      <div className="max-w-[1440px] mx-auto space-y-4">
-        {/* Header & Filter Bar */}
-        <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2.5 rounded-xl text-white shadow-sm">
-                <Layers size={20} />
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <div className="bg-slate-50 p-2.5 sm:p-4 md:p-6 min-h-screen overflow-x-hidden">
+        <div className="max-w-[1440px] mx-auto space-y-3 sm:space-y-4">
+          {/* Header & Filter Bar */}
+          <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-3.5 sm:p-5 space-y-3 sm:space-y-4">
+            <div className="flex items-start sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2 sm:p-2.5 rounded-xl text-white shadow-sm shrink-0">
+                  <Layers size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-sm sm:text-lg font-extrabold text-slate-800 truncate">Thittam Analytics</h1>
+                  <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2">
+                    Daily collections, disbursements, expenses, chit fund &amp; rest amount
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-base sm:text-lg font-extrabold text-slate-800">Thittam Analytics</h1>
-                <p className="text-xs text-slate-500">
-                  Daily collections, disbursements, expenses, chit fund &amp; rest amount by line and date range
-                </p>
-              </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={() => refetch()}
-              disabled={isFetching || !isRangeValid}
-              className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all disabled:opacity-50 cursor-pointer self-start sm:self-auto"
-            >
-              <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
-              <span>Refresh</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Line No</label>
-              <select
-                value={lineNumber}
-                onChange={(e) => setLineNumber(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500"
+              <button
+                type="button"
+                onClick={() => refetch()}
+                disabled={isFetching || !isRangeValid}
+                className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
               >
-                <option value="all">All Lines</option>
-                {linesList.map((l) => (
-                  <option key={l.lineNumber} value={String(l.lineNumber)}>
-                    Line #{l.lineNumber} — {l.lineName}
-                  </option>
-                ))}
-              </select>
+                <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
+                <span>Refresh</span>
+              </button>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Days</label>
-              <div className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 flex items-center justify-between text-xs sm:text-sm font-bold text-indigo-700">
-                <span className="text-slate-600 font-semibold">Selected Range</span>
-                <span>{totalDayCount} {totalDayCount === 1 ? 'Day' : 'Days'}</span>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-3 border-t border-slate-100">
+              <div className="flex flex-col gap-1 min-w-0">
+                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">Line No</label>
+                <select
+                  value={lineNumber}
+                  onChange={(e) => setLineNumber(e.target.value)}
+                  className="w-full h-[38px] px-2.5 sm:px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 truncate"
+                >
+                  <option value="all">All Lines</option>
+                  {linesList.map((l) => (
+                    <option key={l.lineNumber} value={String(l.lineNumber)}>
+                      Line #{l.lineNumber} — {l.lineName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1 min-w-0">
+                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Days</label>
+                <div className="w-full h-[38px] px-2.5 sm:px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 flex items-center justify-between text-xs sm:text-sm font-bold text-indigo-700">
+                  <span className="text-slate-600 font-semibold truncate mr-1">Range</span>
+                  <span className="shrink-0">{totalDayCount} {totalDayCount === 1 ? 'Day' : 'Days'}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1 min-w-0">
+                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <Calendar size={12} className="text-indigo-500 shrink-0" />
+                  <span>From Date</span>
+                </label>
+                <DatePicker
+                  value={fromDate ? dayjs(fromDate, 'YYYY-MM-DD') : null}
+                  format="DD-MM-YYYY"
+                  maxDate={toDate ? dayjs(toDate, 'YYYY-MM-DD') : dayjs()}
+                  onChange={(val) => {
+                    if (val && val.isValid()) setFromDate(val.format('YYYY-MM-DD'));
+                  }}
+                  slotProps={datePickerSlotProps}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 min-w-0">
+                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <Calendar size={12} className="text-indigo-500 shrink-0" />
+                  <span>To Date</span>
+                </label>
+                <DatePicker
+                  value={toDate ? dayjs(toDate, 'YYYY-MM-DD') : null}
+                  format="DD-MM-YYYY"
+                  minDate={fromDate ? dayjs(fromDate, 'YYYY-MM-DD') : undefined}
+                  maxDate={dayjs()}
+                  onChange={(val) => {
+                    if (val && val.isValid()) setToDate(val.format('YYYY-MM-DD'));
+                  }}
+                  slotProps={datePickerSlotProps}
+                />
               </div>
             </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <Calendar size={12} className="text-indigo-500" />
-                <span>From Date</span>
-              </label>
-              <input
-                type="date"
-                value={fromDate}
-                max={toDate || dayjs().format('YYYY-MM-DD')}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <Calendar size={12} className="text-indigo-500" />
-                <span>To Date</span>
-              </label>
-              <input
-                type="date"
-                value={toDate}
-                min={fromDate}
-                max={dayjs().format('YYYY-MM-DD')}
-                onChange={(e) => setToDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500"
-              />
-            </div>
           </div>
-        </div>
 
-        {/* Horizontal Scrolling Data Table */}
-        <div className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+          {/* Mobile Card View */}
+          <div className="block sm:hidden space-y-2.5">
+            {!isRangeValid ? (
+              <div className="bg-white rounded-2xl border border-rose-200 p-6 text-center text-xs font-semibold text-rose-500">
+                From Date must be less than or equal to To Date.
+              </div>
+            ) : isFetching ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs font-semibold text-slate-500">
+                Loading Thittam analytics...
+              </div>
+            ) : days.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs font-semibold text-slate-400">
+                No data available for selected date range.
+              </div>
+            ) : (
+              <>
+                <div className="bg-indigo-50/90 rounded-2xl border border-indigo-200 p-3.5 space-y-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-slate-500 truncate">Total Coll.</p>
+                      <p className="text-sm font-black text-emerald-700 truncate">₹{fmt(totals.totalCollection)}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-slate-500 truncate">Loan Amt</p>
+                      <p className="text-sm font-black text-rose-700 truncate">₹{fmt(totals.loanAmount)}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-slate-500 truncate">Rest Amt</p>
+                      <p className={`text-sm font-black truncate ${(totals.restAmt || 0) >= 0 ? 'text-indigo-800' : 'text-rose-700'}`}>
+                        ₹{fmt(totals.restAmt)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-indigo-200/70">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-slate-500 truncate">Expense</p>
+                      <p className="text-xs font-extrabold text-rose-600 truncate">₹{fmt(totals.expenseAmount)}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-slate-500 truncate">Proc. Fees</p>
+                      <p className="text-xs font-extrabold text-teal-700 truncate">₹{fmt(totals.processingFees)}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-slate-500 truncate">Chit Fund</p>
+                      <p className="text-xs font-extrabold text-purple-700 truncate">₹{fmt(totals.chitFund)}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {days.map((row) => {
+                  const restPositive = (row.restAmt || 0) >= 0;
+                  return (
+                    <div key={row.date} className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Date</p>
+                          <p className="text-sm font-black text-slate-800">{formatDisplayDate(row.date)}</p>
+                        </div>
+                        <div className={`px-2.5 py-1 rounded-xl border text-right ${restPositive ? 'bg-indigo-50 border-indigo-200' : 'bg-rose-50 border-rose-200'}`}>
+                          <p className={`text-[9px] font-bold uppercase ${restPositive ? 'text-indigo-500' : 'text-rose-500'}`}>Rest Amt</p>
+                          <p className={`text-sm font-black ${restPositive ? 'text-indigo-700' : 'text-rose-700'}`}>₹{fmt(row.restAmt)}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Total Coll.</p>
+                          <p className="text-sm font-black text-emerald-700">₹{fmt(row.totalCollection)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Current Coll.</p>
+                          <p className="text-sm font-bold text-slate-800">₹{fmt(row.currentCollection)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Overdue Coll.</p>
+                          <p className="text-sm font-bold text-amber-700">₹{fmt(row.overdueCollection)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Loan Amt</p>
+                          <p className="text-sm font-black text-rose-700">₹{fmt(row.loanAmount)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Interest Amt</p>
+                          <p className="text-sm font-bold text-indigo-700">₹{fmt(row.interestAmount)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Proc. Fees</p>
+                          <p className="text-sm font-bold text-teal-700">₹{fmt(row.processingFees)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Expense Amt</p>
+                          <p className="text-sm font-bold text-rose-600">₹{fmt(row.expenseAmount)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Chit Fund</p>
+                          <p className="text-sm font-bold text-purple-700">₹{fmt(row.chitFund)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Line Plus</p>
+                          <p className="text-sm font-bold text-emerald-600">₹{fmt(row.linePlus)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Line Minus</p>
+                          <p className="text-sm font-bold text-orange-600">₹{fmt(row.lineMinus)}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </div>
+
+          {/* Desktop Horizontal Scrolling Data Table */}
+          <div className="hidden sm:block bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[1220px]">
               <thead>
@@ -210,6 +355,7 @@ export default function DailyThittamMonthwise() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </LocalizationProvider>
   );
 }
