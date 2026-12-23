@@ -69,17 +69,17 @@ export default function DailyThittamMonthwise() {
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <div className="bg-slate-50 p-2.5 sm:p-4 md:p-6 min-h-screen overflow-x-hidden">
-        <div className="max-w-[1440px] mx-auto space-y-3 sm:space-y-4">
+        <div className="max-w-7xl mx-auto space-y-3 sm:space-y-4">
           {/* Header & Filter Bar */}
-          <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-3.5 sm:p-5 space-y-3 sm:space-y-4">
-            <div className="flex items-start sm:items-center justify-between gap-2.5">
+          <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-3.5 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2 sm:p-2.5 rounded-xl text-white shadow-sm shrink-0">
+                <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2 rounded-xl text-white shadow-sm shrink-0">
                   <Layers size={18} />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-sm sm:text-lg font-extrabold text-slate-800 truncate">Thittam Analytics</h1>
-                  <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2">
+                  <h1 className="text-base sm:text-lg font-extrabold text-slate-800 truncate">Thittam Analytics</h1>
+                  <p className="text-xs text-slate-500 truncate">
                     Daily collections, disbursements, expenses, chit fund &amp; rest amount
                   </p>
                 </div>
@@ -89,20 +89,20 @@ export default function DailyThittamMonthwise() {
                 type="button"
                 onClick={() => refetch()}
                 disabled={isFetching || !isRangeValid}
-                className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
+                className="flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
               >
                 <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
                 <span>Refresh</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-3 border-t border-slate-100">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-3 border-t border-slate-100">
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">Line No</label>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Line No</label>
                 <select
                   value={lineNumber}
                   onChange={(e) => setLineNumber(e.target.value)}
-                  className="w-full h-[38px] px-2.5 sm:px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 truncate"
+                  className="w-full h-[38px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500 truncate"
                 >
                   <option value="all">All Lines</option>
                   {linesList.map((l) => (
@@ -114,15 +114,15 @@ export default function DailyThittamMonthwise() {
               </div>
 
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Days</label>
-                <div className="w-full h-[38px] px-2.5 sm:px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 flex items-center justify-between text-xs sm:text-sm font-bold text-indigo-700">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Days</label>
+                <div className="w-full h-[38px] px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 flex items-center justify-between text-xs font-bold text-indigo-700">
                   <span className="text-slate-600 font-semibold truncate mr-1">Range</span>
                   <span className="shrink-0">{totalDayCount} {totalDayCount === 1 ? 'Day' : 'Days'}</span>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
                   <Calendar size={12} className="text-indigo-500 shrink-0" />
                   <span>From Date</span>
                 </label>
@@ -138,7 +138,7 @@ export default function DailyThittamMonthwise() {
               </div>
 
               <div className="flex flex-col gap-1 min-w-0">
-                <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
                   <Calendar size={12} className="text-indigo-500 shrink-0" />
                   <span>To Date</span>
                 </label>
