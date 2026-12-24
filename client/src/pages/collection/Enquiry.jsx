@@ -7,20 +7,10 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 
 dayjs.extend(customParseFormat);
 
-import {
-  Search,
-  AlertCircle,
-  Printer,
-  FileText,
-  Activity,
-  ArrowUpDown
-} from 'lucide-react';
+import { Search, AlertCircle, Printer, FileText, Activity, ArrowUpDown } from 'lucide-react';
 
 import { FormContainer, SelectField, LineSelect } from '~components/forms';
-import {
-  useLazyGetAccountsQuery,
-  useLazyGetCollectionsByDateQuery
-} from '~services/apiSlice';
+import { useLazyGetAccountsQuery, useLazyGetCollectionsByDateQuery } from '~services/apiSlice';
 
 import DatePickerField from '../account/components/DatePickerField';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -141,9 +131,8 @@ export default function CollectionEnquiry() {
         );
       }
       setHasSearched(true);
-      toast.success(t('reorder-success') || 'Search completed successfully.');
     } catch (err) {
-      toast.error(t('collection-save-failed') || 'Search failed. Please try again.');
+      toast.error('Failed to load report. Please try again.');
       console.error(err);
     }
   };
@@ -174,7 +163,8 @@ export default function CollectionEnquiry() {
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       {/* Styles for clean PDF printing */}
-      <style dangerouslySetInnerHTML={{__html: `
+      <style dangerouslySetInnerHTML={{
+        __html: `
         @media print {
           /* Hide all UI layout elements */
           aside, nav, header, .no-print, button, input, select, .topbar-class {
@@ -268,17 +258,8 @@ export default function CollectionEnquiry() {
                 defaultValues={defaultValues}
                 onSubmit={handleSearchSubmit}
               >
-                <div className="flex flex-col sm:flex-row items-end gap-3">
-                  <div className="flex-1 w-full">
-                    <SelectField
-                      name="searchType"
-                      label={t('search-type') || 'Search Type'}
-                      options={searchTypeOptions}
-                      compact
-                      required
-                    />
-                  </div>
-                  <div className="flex-1 w-full">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                  <div className="w-full min-w-0">
                     <LineSelect
                       name="lineNo"
                       label={t('line-number') || 'Line Number'}
@@ -287,18 +268,27 @@ export default function CollectionEnquiry() {
                       required
                     />
                   </div>
-                  <div className="flex-1 w-full">
+                  <div className="w-full min-w-0">
+                    <SelectField
+                      name="searchType"
+                      label={t('search-type') || 'Search Type'}
+                      options={searchTypeOptions}
+                      compact
+                      required
+                    />
+                  </div>
+                  <div className="w-full min-w-0">
                     <DatePickerField
                       name="date"
                       label={t('select-date') || 'Select Date'}
                       compact
                     />
                   </div>
-                  <div className="flex-shrink-0">
+                  <div className="w-full min-w-0">
                     <button
                       type="submit"
                       disabled={isSearching}
-                      className="flex items-center gap-2 px-5 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold hover:from-blue-600 hover:to-indigo-700 transition-all shadow-md text-sm disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                      className="w-full h-[38px] flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold hover:from-blue-600 hover:to-indigo-700 transition-all shadow-md text-sm disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                     >
                       <Search size={15} />
                       {isSearching ? (t('saving') || 'Searching...') : (t('search') || 'Search')}
@@ -329,40 +319,84 @@ export default function CollectionEnquiry() {
                 </div>
               ) : (
                 <>
-                  {/* Table */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm border-collapse whitespace-nowrap md:whitespace-normal">
+                  {/* Mobile Card/Row View (No horizontal clipping or text overflow) */}
+                  <div className="block sm:hidden divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden bg-white no-print">
+                    {sortedResults.map((row, index) => (
+                      <div key={index} className="px-3.5 py-3 hover:bg-slate-50/70 transition space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span className="text-[11px] font-semibold text-slate-400 tabular-nums shrink-0">
+                              #{index + 1}
+                            </span>
+                            <span className="font-mono text-sm font-bold text-slate-900 shrink-0">
+                              {row.accountNo}
+                            </span>
+                            {searchParams.lineNo === 'all' && (
+                              <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 whitespace-nowrap shrink-0">
+                                {t('line')} {row.lineNumber}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 ${row.status === 'ACTIVE'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-red-50 text-red-700 border-red-200'
+                              }`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${row.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
+                            {row.status === 'ACTIVE' ? t('active') : row.status === 'CLOSED' ? t('inactive') : row.status}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 min-w-0">
+                          <p className="text-sm font-semibold text-slate-800 break-words leading-snug min-w-0 flex-1">
+                            {row.customerName}
+                          </p>
+                          <span className="text-sm font-extrabold text-emerald-600 tabular-nums whitespace-nowrap shrink-0">
+                            {row.collectionAmt > 0 ? `₹${row.collectionAmt.toLocaleString('en-IN')}` : '₹0'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop / Print Responsive Table */}
+                  <div
+                    className="hidden sm:block w-full max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200/80"
+                    style={{ WebkitOverflowScrolling: 'touch' }}
+                  >
+                    <table className="w-full min-w-[680px] text-left text-sm border-collapse">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                          <th className="p-4 border-r border-slate-200">{t('sno') || 'S.No'}</th>
-                          
+                          <th className="px-3 py-3 sm:px-4 sm:py-3.5 border-r border-slate-200 w-16 whitespace-nowrap">{t('sno') || 'S.No'}</th>
+
                           {searchParams.lineNo === 'all' && (
-                            <th className="p-4 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('lineNumber')}>
+                            <th className="px-3 py-3 sm:px-4 sm:py-3.5 cursor-pointer hover:bg-slate-100 border-r border-slate-200 whitespace-nowrap" onClick={() => handleSort('lineNumber')}>
                               <div className="flex items-center gap-1">
                                 {t('line') || 'Line'} <ArrowUpDown size={12} className="no-print" />
                               </div>
                             </th>
                           )}
-                          
-                          <th className="p-4 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('accountNo')}>
+
+                          <th className="px-3 py-3 sm:px-4 sm:py-3.5 cursor-pointer hover:bg-slate-100 border-r border-slate-200 whitespace-nowrap" onClick={() => handleSort('accountNo')}>
                             <div className="flex items-center gap-1">
                               {t('account-number') || 'Account No'} <ArrowUpDown size={12} className="no-print" />
                             </div>
                           </th>
 
-                          <th className="p-4 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('customerName')}>
+                          <th className="px-3 py-3 sm:px-4 sm:py-3.5 cursor-pointer hover:bg-slate-100 border-r border-slate-200" onClick={() => handleSort('customerName')}>
                             <div className="flex items-center gap-1">
                               {t('name') || 'Customer Name'} <ArrowUpDown size={12} className="no-print" />
                             </div>
                           </th>
 
-                          <th className="p-4 cursor-pointer hover:bg-slate-100 text-right border-r border-slate-200" onClick={() => handleSort('collectionAmt')}>
+                          <th className="px-3 py-3 sm:px-4 sm:py-3.5 cursor-pointer hover:bg-slate-100 text-right border-r border-slate-200 whitespace-nowrap" onClick={() => handleSort('collectionAmt')}>
                             <div className="flex items-center gap-1 justify-end">
                               {t('total-collected-label') || 'Amount'} <ArrowUpDown size={12} className="no-print" />
                             </div>
                           </th>
 
-                          <th className="p-4 cursor-pointer hover:bg-slate-100 text-center" onClick={() => handleSort('status')}>
+                          <th className="px-3 py-3 sm:px-4 sm:py-3.5 cursor-pointer hover:bg-slate-100 text-center whitespace-nowrap" onClick={() => handleSort('status')}>
                             <div className="flex items-center gap-1 justify-center">
                               {t('status') || 'Status'} <ArrowUpDown size={12} className="no-print" />
                             </div>
@@ -372,22 +406,21 @@ export default function CollectionEnquiry() {
                       <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
                         {sortedResults.map((row, index) => (
                           <tr key={index} className="hover:bg-slate-50/50 transition">
-                            <td className="p-4 border-r border-slate-200 font-medium text-slate-500">{index + 1}</td>
+                            <td className="px-3 py-3 sm:px-4 sm:py-3.5 border-r border-slate-200 font-medium text-slate-500 tabular-nums whitespace-nowrap">{index + 1}</td>
                             {searchParams.lineNo === 'all' && (
-                              <td className="p-4 border-r border-slate-200 font-medium text-slate-700">{t('line')} {row.lineNumber}</td>
+                              <td className="px-3 py-3 sm:px-4 sm:py-3.5 border-r border-slate-200 font-medium text-slate-700 whitespace-nowrap">{t('line')} {row.lineNumber}</td>
                             )}
-                            <td className="p-4 border-r border-slate-200 font-mono font-bold text-slate-900">{row.accountNo}</td>
-                            <td className="p-4 border-r border-slate-200 font-semibold text-slate-800">{row.customerName}</td>
-                            <td className="p-4 border-r border-slate-200 text-right font-bold text-emerald-600">
-                              {row.collectionAmt > 0 ? `₹${row.collectionAmt.toLocaleString('en-IN')}` : '0'}
+                            <td className="px-3 py-3 sm:px-4 sm:py-3.5 border-r border-slate-200 font-mono font-bold text-slate-900 whitespace-nowrap">{row.accountNo}</td>
+                            <td className="px-3 py-3 sm:px-4 sm:py-3.5 border-r border-slate-200 font-semibold text-slate-800 max-w-[260px] break-words">{row.customerName}</td>
+                            <td className="px-3 py-3 sm:px-4 sm:py-3.5 border-r border-slate-200 text-right font-bold text-emerald-600 tabular-nums whitespace-nowrap">
+                              {row.collectionAmt > 0 ? `₹${row.collectionAmt.toLocaleString('en-IN')}` : '₹0'}
                             </td>
-                            <td className="p-4 text-center">
+                            <td className="px-3 py-3 sm:px-4 sm:py-3.5 text-center whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  row.status === 'ACTIVE'
-                                    ? 'bg-emerald-55 text-emerald-700 border-emerald-200'
-                                    : 'bg-red-50 text-red-700 border-red-200'
-                                }`}
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${row.status === 'ACTIVE'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-red-50 text-red-700 border-red-200'
+                                  }`}
                               >
                                 <span className={`h-1.5 w-1.5 rounded-full ${row.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
                                 {row.status === 'ACTIVE' ? t('active') : row.status === 'CLOSED' ? t('inactive') : row.status}
@@ -396,33 +429,35 @@ export default function CollectionEnquiry() {
                           </tr>
                         ))}
                       </tbody>
-                      {results.length > 0 && (
-                        <tfoot className="bg-slate-100 font-bold text-slate-800 border-t border-slate-200">
-                          <tr>
-                            <td className="p-4" colSpan={searchParams.lineNo === 'all' ? 4 : 3}>{t('total-collected') || 'Total'}</td>
-                            <td className="p-4 text-right text-emerald-700">
-                              ₹{totalCollected.toLocaleString('en-IN')}
-                            </td>
-                            <td className="p-4 text-center">
-                              <div className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                                <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 text-[10px] font-bold">
-                                  {statusCounts.active} {t('active')}
-                                </span>
-                                <span className="text-slate-400 font-normal">+</span>
-                                <span className="text-red-700 bg-red-55 px-1.5 py-0.5 rounded border border-red-200/60 text-[10px] font-bold">
-                                  {statusCounts.closed} {t('inactive')}
-                                </span>
-                                <span className="text-slate-400 font-normal">=</span>
-                                <span className="bg-slate-200 text-slate-850 px-1.5 py-0.5 rounded border border-slate-300 text-[10px] font-bold">
-                                  {results.length}
-                                </span>
-                              </div>
-                            </td>
-                          </tr>
-                        </tfoot>
-                      )}
                     </table>
                   </div>
+
+                  {/* Responsive Bottom Summary Bar (Always visible without clipping) */}
+                  {results.length > 0 && (
+                    <div className="mt-3 rounded-xl bg-slate-100/90 border border-slate-200 px-3.5 py-3 sm:px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                      <div className="flex items-center justify-between sm:justify-start gap-3">
+                        <span className="text-xs sm:text-sm font-bold text-slate-700">
+                          {t('total-collected') || 'Total Collected'}
+                        </span>
+                        <span className="text-sm sm:text-base font-black text-emerald-700 tabular-nums">
+                          ₹{totalCollected.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 text-xs font-semibold pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/80">
+                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/70 text-[11px] font-bold tabular-nums">
+                          {statusCounts.active} {t('active')}
+                        </span>
+                        <span className="text-slate-400 font-normal">+</span>
+                        <span className="text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200/70 text-[11px] font-bold tabular-nums">
+                          {statusCounts.closed} {t('inactive')}
+                        </span>
+                        <span className="text-slate-400 font-normal">=</span>
+                        <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 text-[11px] font-bold tabular-nums">
+                          {results.length}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>

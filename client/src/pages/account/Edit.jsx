@@ -304,12 +304,12 @@ export default function AccountEdit() {
         </div>
 
         {/* Search bar section */}
-        <div className="bg-white rounded-2xl shadow-sm p-5 border border-slate-200">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-                <Hash className="text-slate-400" size={13} />
-                <span>{t('line-number')}</span>
+        <div className="bg-white rounded-2xl shadow-sm p-3 sm:p-5 border border-slate-200">
+          <div className="grid grid-cols-12 gap-2 sm:gap-3 items-end">
+            <div className="col-span-5 flex flex-col gap-1 min-w-0">
+              <label className="text-[11px] sm:text-xs font-semibold text-slate-600 flex items-center gap-1 whitespace-nowrap truncate">
+                <Hash className="text-slate-400 shrink-0" size={12} />
+                <span className="truncate">{t('line-number')}</span>
                 <span className="text-red-500">*</span>
               </label>
               <LineSelect
@@ -320,48 +320,39 @@ export default function AccountEdit() {
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-                <CreditCard className="text-slate-400" size={13} />
-                <span>{t('account-number') || 'Account Number'}</span>
+            <div className="col-span-4 flex flex-col gap-1 min-w-0">
+              <label className="text-[11px] sm:text-xs font-semibold text-slate-600 flex items-center gap-1 whitespace-nowrap truncate">
+                <CreditCard className="text-slate-400 shrink-0" size={12} />
+                <span className="truncate">A/C Number</span>
                 <span className="text-red-500">*</span>
               </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={searchAccountNo}
-                  disabled={!searchLineNo}
-                  maxLength={3}
-                  placeholder={searchLineNo ? t('enter-ac-number') : t('select-line-first')}
-                  onChange={(e) => {
-                    setSearchAccountNo(e.target.value.replace(/\D/g, ''));
-                    setSearchError('');
-                    setAccountDetails(null);
-                    clearFormFields();
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                  className={`w-full px-3 py-2 pr-10 rounded-lg border text-slate-800 text-sm outline-none focus:ring-2 focus:border-transparent ${!searchLineNo ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed select-none' :
-                      searchError ? 'border-red-300 bg-red-50 focus:ring-red-400' : 'border-slate-300 bg-white focus:ring-blue-500'
-                    }`}
-                />
-                <button
-                  type="button"
-                  onClick={handleSearch}
-                  disabled={isSearching || !searchLineNo}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors disabled:opacity-50"
-                >
-                  <Search size={14} />
-                </button>
-              </div>
+              <input
+                type="text"
+                value={searchAccountNo}
+                disabled={!searchLineNo}
+                maxLength={3}
+                placeholder={searchLineNo ? t('enter-ac-number') : t('select-line-first')}
+                onChange={(e) => {
+                  setSearchAccountNo(e.target.value.replace(/\D/g, ''));
+                  setSearchError('');
+                  setAccountDetails(null);
+                  clearFormFields();
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                className={`w-full h-[38px] px-2.5 sm:px-3 rounded-lg border text-slate-800 text-xs sm:text-sm outline-none focus:ring-2 focus:border-transparent ${!searchLineNo ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed select-none' :
+                    searchError ? 'border-red-300 bg-red-50 focus:ring-red-400' : 'border-slate-300 bg-white focus:ring-blue-500'
+                  }`}
+              />
             </div>
 
             <button
               type="button"
               onClick={handleSearch}
               disabled={isSearching || !searchLineNo}
-              className="px-5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition-all shadow-md disabled:bg-slate-300 disabled:cursor-not-allowed cursor-pointer"
+              className="col-span-3 w-full h-[38px] px-2 sm:px-4 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm transition-all shadow-md disabled:bg-slate-300 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              {isSearching ? t('searching') : t('search')}
+              <Search size={14} className="shrink-0" />
+              <span className="truncate">{isSearching ? t('searching') : t('search')}</span>
             </button>
           </div>
           {searchError && <p className="text-xs text-red-500 mt-2 font-semibold flex items-center gap-1">⚠ {searchError}</p>}

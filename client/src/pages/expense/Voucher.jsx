@@ -1,27 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
-import {
-  Calendar,
-  Clock,
-  Plus,
-  Trash2,
-  Edit2,
-  RefreshCw,
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
-  AlertCircle
-} from 'lucide-react';
+import { Calendar, Clock, Plus, Trash2, Edit2, RefreshCw, TrendingUp, TrendingDown, DollarSign, AlertCircle } from 'lucide-react';
 import dayjs from 'dayjs';
-import {
-  useGetLinesQuery,
-  useGetUsersQuery,
-  useGetExpenseMastersQuery,
-  useGetVouchersQuery,
-  useCreateVoucherMutation,
-  useUpdateVoucherMutation,
-  useDeleteVoucherMutation
-} from '~services/apiSlice';
+import { useGetLinesQuery, useGetUsersQuery, useGetExpenseMastersQuery, useGetVouchersQuery, useCreateVoucherMutation, useUpdateVoucherMutation, useDeleteVoucherMutation } from '~services/apiSlice';
 
 export default function VoucherPage() {
   // --- Local State for Form ---
@@ -481,85 +462,162 @@ export default function VoucherPage() {
 
                 {isLoadingVouchers ? (
                   <div className="p-8 text-center text-slate-500 text-sm">Loading ledger...</div>
+                ) : vouchersList.length === 0 ? (
+                  <div className="p-8 text-center text-slate-400 text-xs font-semibold">No vouchers submitted today.</div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                          <th className="py-3 px-4">Date</th>
-                          <th className="py-3 px-4">Type</th>
-                          <th className="py-3 px-4">Category</th>
-                          <th className="py-3 px-4">Details</th>
-                          <th className="py-3 px-4 text-right">Amount</th>
-                          <th className="py-3 px-4 text-center">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
-                        {vouchersList.map((v) => (
-                          <tr key={v.id} className="hover:bg-slate-50/50 transition-colors">
-                            <td className="py-3.5 px-4 font-semibold whitespace-nowrap text-slate-700">
-                              {dayjs(v.voucherDate).format('DD/MM/YYYY')}
-                            </td>
-                            <td className="py-3.5 px-4 whitespace-nowrap">
-                              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                v.voucherType === 'RECEIPT'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                                  : 'bg-rose-50 text-rose-700 border border-rose-100'
-                              }`}>
-                                {v.voucherType}
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 font-semibold whitespace-nowrap">
-                              {formatCategoryLabel(v.category)}
-                            </td>
-                            <td className="py-3.5 px-4 max-w-[200px] truncate">
-                              <div className="space-y-0.5">
+                  <>
+                    {/* Mobile Card/Row View (No horizontal scroll) */}
+                    <div className="block md:hidden divide-y divide-slate-100">
+                      {vouchersList.map((v) => (
+                        <div key={v.id} className="p-3.5 space-y-2 hover:bg-slate-50/60 transition-colors">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  v.voucherType === 'RECEIPT'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-100'
+                                }`}>
+                                  {v.voucherType}
+                                </span>
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  {dayjs(v.voucherDate).format('DD/MM/YYYY')}
+                                </span>
+                              </div>
+                              <p className="text-xs font-bold text-slate-800 truncate">
+                                {formatCategoryLabel(v.category)}
+                              </p>
+                            </div>
+                            <span className="text-sm font-extrabold text-slate-900 font-mono shrink-0">
+                              {formatAmount(v.amount)}
+                            </span>
+                          </div>
+
+                          <div className="flex items-end justify-between gap-2 pt-1">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
                                 {v.lineNumber && (
-                                  <div className="text-[10px] font-bold text-slate-600">Line: {v.lineNumber}</div>
+                                  <span className="font-bold text-slate-600">Line: {v.lineNumber}</span>
                                 )}
                                 {v.employee && (
-                                  <div className="text-[10px] text-amber-700 font-semibold">
-                                    Emp: {v.employee.name}
-                                  </div>
+                                  <span className="text-amber-700 font-semibold">Emp: {v.employee.name}</span>
                                 )}
                                 {v.expense && (
-                                  <div className="text-[10px] text-purple-700 font-semibold">
-                                    Exp: {v.expense.expenseName}
-                                  </div>
-                                )}
-                                {v.remarks && (
-                                  <div className="text-[9px] text-slate-400 italic" title={v.remarks}>
-                                    "{v.remarks}"
-                                  </div>
+                                  <span className="text-purple-700 font-semibold">Exp: {v.expense.expenseName}</span>
                                 )}
                               </div>
-                            </td>
-                            <td className="py-3.5 px-4 text-right font-extrabold text-slate-900 font-mono">
-                              {formatAmount(v.amount)}
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center justify-center gap-1">
-                                <button
-                                  onClick={() => handleEdit(v)}
-                                  className="p-1 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded transition-all cursor-pointer"
-                                  title="Edit Entry"
-                                >
-                                  <Edit2 size={13} />
-                                </button>
-                                <button
-                                  onClick={() => handleDelete(v.id)}
-                                  className="p-1 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded transition-all cursor-pointer"
-                                  title="Delete Entry"
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              </div>
-                            </td>
+                              {v.remarks && (
+                                <p className="text-[11px] text-slate-400 italic truncate" title={v.remarks}>
+                                  "{v.remarks}"
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleEdit(v)}
+                                className="p-2 text-slate-600 hover:text-blue-600 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-lg transition-all cursor-pointer"
+                                title="Edit Entry"
+                                aria-label="Edit Entry"
+                              >
+                                <Edit2 size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(v.id)}
+                                className="p-2 text-slate-600 hover:text-rose-600 bg-slate-50 hover:bg-rose-50 border border-slate-200 rounded-lg transition-all cursor-pointer"
+                                title="Delete Entry"
+                                aria-label="Delete Entry"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table View */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                            <th className="py-3 px-4">Date</th>
+                            <th className="py-3 px-4">Type</th>
+                            <th className="py-3 px-4">Category</th>
+                            <th className="py-3 px-4">Details</th>
+                            <th className="py-3 px-4 text-right">Amount</th>
+                            <th className="py-3 px-4 text-center">Actions</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+                          {vouchersList.map((v) => (
+                            <tr key={v.id} className="hover:bg-slate-50/50 transition-colors">
+                              <td className="py-3.5 px-4 font-semibold whitespace-nowrap text-slate-700">
+                                {dayjs(v.voucherDate).format('DD/MM/YYYY')}
+                              </td>
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  v.voucherType === 'RECEIPT'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-100'
+                                }`}>
+                                  {v.voucherType}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 font-semibold whitespace-nowrap">
+                                {formatCategoryLabel(v.category)}
+                              </td>
+                              <td className="py-3.5 px-4 max-w-[200px] truncate">
+                                <div className="space-y-0.5">
+                                  {v.lineNumber && (
+                                    <div className="text-[10px] font-bold text-slate-600">Line: {v.lineNumber}</div>
+                                  )}
+                                  {v.employee && (
+                                    <div className="text-[10px] text-amber-700 font-semibold">
+                                      Emp: {v.employee.name}
+                                    </div>
+                                  )}
+                                  {v.expense && (
+                                    <div className="text-[10px] text-purple-700 font-semibold">
+                                      Exp: {v.expense.expenseName}
+                                    </div>
+                                  )}
+                                  {v.remarks && (
+                                    <div className="text-[9px] text-slate-400 italic" title={v.remarks}>
+                                      "{v.remarks}"
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-4 text-right font-extrabold text-slate-900 font-mono">
+                                {formatAmount(v.amount)}
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <div className="flex items-center justify-center gap-1">
+                                  <button
+                                    onClick={() => handleEdit(v)}
+                                    className="p-1 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded transition-all cursor-pointer"
+                                    title="Edit Entry"
+                                  >
+                                    <Edit2 size={13} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDelete(v.id)}
+                                    className="p-1 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded transition-all cursor-pointer"
+                                    title="Delete Entry"
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
 
