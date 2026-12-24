@@ -512,14 +512,14 @@ export default function MobileCollectionCard({
               <div className="flex-1 min-w-0">
                 <DatePicker
                   value={collectionDate ? dayjs(collectionDate) : null}
-                  format="DD/MM/YYYY"
+                  format="DD-MM-YYYY"
                   disabled={isSearching}
                   onChange={(v) => onCollectionDateChange?.(v)}
                   slotProps={{
                     textField: {
                       size: 'small',
                       fullWidth: true,
-                      placeholder: 'DD/MM/YYYY',
+                      placeholder: 'DD-MM-YYYY',
                       sx: {
                         '& .MuiOutlinedInput-root': {
                           borderRadius: '0.75rem',

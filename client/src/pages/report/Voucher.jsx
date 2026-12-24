@@ -200,23 +200,39 @@ export default function VoucherReports() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             <div>
               <label className="text-[10px] font-bold text-slate-500 uppercase">Date From</label>
-              <input
-                type="date"
-                value={filterDateFrom}
-                onChange={(e) => setFilterDateFrom(e.target.value)}
-                max={dayjs().format('YYYY-MM-DD')}
-                className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 bg-white focus:outline-none"
-              />
+              <div className="relative w-full mt-1 h-[34px] px-2.5 border border-slate-200 rounded-lg bg-white flex items-center justify-between">
+                <span className="text-xs text-slate-700 font-medium tabular-nums truncate">
+                  {filterDateFrom ? dayjs(filterDateFrom, 'YYYY-MM-DD').format('DD-MM-YYYY') : 'DD-MM-YYYY'}
+                </span>
+                <input
+                  type="date"
+                  value={filterDateFrom}
+                  onChange={(e) => {
+                    if (e.target.value) setFilterDateFrom(e.target.value);
+                  }}
+                  max={dayjs().format('YYYY-MM-DD')}
+                  aria-label="Date From"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </div>
             </div>
             <div>
               <label className="text-[10px] font-bold text-slate-500 uppercase">Date To</label>
-              <input
-                type="date"
-                value={filterDateTo}
-                onChange={(e) => setFilterDateTo(e.target.value)}
-                max={dayjs().format('YYYY-MM-DD')}
-                className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 bg-white focus:outline-none"
-              />
+              <div className="relative w-full mt-1 h-[34px] px-2.5 border border-slate-200 rounded-lg bg-white flex items-center justify-between">
+                <span className="text-xs text-slate-700 font-medium tabular-nums truncate">
+                  {filterDateTo ? dayjs(filterDateTo, 'YYYY-MM-DD').format('DD-MM-YYYY') : 'DD-MM-YYYY'}
+                </span>
+                <input
+                  type="date"
+                  value={filterDateTo}
+                  onChange={(e) => {
+                    if (e.target.value) setFilterDateTo(e.target.value);
+                  }}
+                  max={dayjs().format('YYYY-MM-DD')}
+                  aria-label="Date To"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </div>
             </div>
             <div>
               <label className="text-[10px] font-bold text-slate-500 uppercase">Line</label>

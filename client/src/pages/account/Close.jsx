@@ -243,7 +243,7 @@ export default function AccountClose() {
                 </label>
                 <DatePicker
                   value={closeDate ? dayjs(closeDate, 'DD-MM-YYYY') : null}
-                  format="DD/MM/YYYY"
+                  format="DD-MM-YYYY"
                   onChange={(v) => {
                     setCloseDate(v ? v.format('DD-MM-YYYY') : '');
                   }}

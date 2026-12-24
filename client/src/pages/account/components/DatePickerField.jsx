@@ -25,7 +25,7 @@ export default function DatePickerField({ name, label, disabled, compact = false
             <DatePicker
               value={dayjsValue}
               disabled={disabled}
-              format="DD/MM/YYYY"
+              format="DD-MM-YYYY"
               disableFuture={disableFuture}
               onChange={(newValue) => {
                 if (newValue && newValue.isValid()) {

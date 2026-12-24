@@ -381,14 +381,23 @@ export default function VoucherPage() {
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5 flex items-center gap-1">
                   <Calendar size={12} className="text-slate-400" /> Date
                 </label>
-                <input
-                  type="date"
-                  value={voucherDate}
-                  onChange={(e) => setVoucherDate(e.target.value)}
-                  max={dayjs().format('YYYY-MM-DD')}
-                  required
-                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-medium text-slate-700 bg-white"
-                />
+                <div className="relative w-full h-[42px] px-3.5 border border-slate-200 rounded-xl bg-white flex items-center justify-between focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500">
+                  <span className="text-sm font-medium text-slate-700 tabular-nums">
+                    {voucherDate ? dayjs(voucherDate, 'YYYY-MM-DD').format('DD-MM-YYYY') : 'DD-MM-YYYY'}
+                  </span>
+                  <Calendar size={15} className="text-slate-400 shrink-0" />
+                  <input
+                    type="date"
+                    value={voucherDate}
+                    onChange={(e) => {
+                      if (e.target.value) setVoucherDate(e.target.value);
+                    }}
+                    max={dayjs().format('YYYY-MM-DD')}
+                    required
+                    aria-label="Date"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
               </div>
 
               {/* Amount input */}

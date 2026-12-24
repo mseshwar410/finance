@@ -272,7 +272,7 @@ export default function CashInHand() {
                 <FieldWrapper label="Date" icon={Calendar} required error={errors.collectionDate}>
                   <DatePicker
                     value={collectionDate}
-                    format="DD/MM/YYYY"
+                    format="DD-MM-YYYY"
                     onChange={(v) => {
                       setCollectionDate(v);
                       setErrors((p) => ({ ...p, collectionDate: undefined }));

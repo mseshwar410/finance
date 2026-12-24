@@ -878,7 +878,7 @@ export default function CollectionEntry() {
                         ) : (
                           <DatePicker
                             value={collectionDate}
-                            format="DD/MM/YYYY"
+                            format="DD-MM-YYYY"
                             disabled={isSaving || !accountDetails}
                             onChange={(v) => {
                               setCollectionDate(v);
