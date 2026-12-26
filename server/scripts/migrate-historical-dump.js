@@ -12,11 +12,7 @@ const { PrismaClient } = require('@prisma/client');
  * - Inserts in foreign-key dependency order and syncs AUTO_INCREMENT values.
  */
 
-const TABLE_NAME_MAP = {
-  Customer: 'customer',
-  Document: 'document',
-  Subscription: 'subscription',
-};
+const TABLE_NAME_MAP = {};
 
 const SKIP_TABLES = new Set(['_prisma_migrations']);
 
@@ -29,9 +25,9 @@ const TRUNCATE_ORDER = [
   'loan_renewal_history',
   'loan_accounts',
   'expense_masters',
-  'document',
-  'subscription',
-  'customer',
+  'Document',
+  'Subscription',
+  'Customer',
   'line_areas',
   'lines',
   'organztion',
@@ -48,7 +44,7 @@ const MIGRATION_ORDER = [
   'organztion_users',
   'organztion',
   'lines',
-  'customer',
+  'Customer',
   'expense_masters',
   'loan_accounts',
   'collections',
@@ -56,8 +52,8 @@ const MIGRATION_ORDER = [
   'vouchers',
   'chits',
   'chits_entry',
-  'document',
-  'subscription',
+  'Document',
+  'Subscription',
   'loan_renewal_history',
 ];
 
@@ -65,7 +61,7 @@ const AUTO_INCREMENT_TABLES = new Set([
   'organztion_users',
   'organztion',
   'lines',
-  'customer',
+  'Customer',
   'expense_masters',
   'loan_accounts',
   'collections',
@@ -73,8 +69,8 @@ const AUTO_INCREMENT_TABLES = new Set([
   'vouchers',
   'chits',
   'chits_entry',
-  'document',
-  'subscription',
+  'Document',
+  'Subscription',
   'loan_renewal_history',
 ]);
 
@@ -223,7 +219,7 @@ function parseSqlDump(filePath) {
 }
 
 function transformTableRows(targetTable, rows) {
-  if (targetTable === 'customer') {
+  if (targetTable === 'Customer') {
     return rows.map((r) => ({
       ...r,
       pan: r.pan === '' ? null : r.pan,
@@ -349,7 +345,7 @@ async function runMigration() {
     if (!args.dryRun) {
       const syncedAreas = await prisma.$executeRawUnsafe(
         "INSERT IGNORE INTO `line_areas` (`clientId`, `name`, `isActive`, `createdAt`, `updatedAt`) " +
-        "SELECT DISTINCT `clientId`, TRIM(`area`), 1, NOW(), NOW() FROM `customer` " +
+        "SELECT DISTINCT `clientId`, TRIM(`area`), 1, NOW(), NOW() FROM `Customer` " +
         "WHERE `status` = 'ACTIVE' AND `area` IS NOT NULL AND TRIM(`area`) NOT IN ('', '—', '-')"
       );
       const areaCountRows = await prisma.$queryRawUnsafe('SELECT COUNT(*) AS total FROM `line_areas`');
