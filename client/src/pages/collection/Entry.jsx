@@ -1082,7 +1082,7 @@ export default function CollectionEntry() {
                             className="flex items-center gap-2 px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:scale-[1.02] active:scale-[0.98]"
                           >
                             <Save size={16} />
-                            {isSaving ? t('saving') || 'Saving...' : t('save') || 'Save'}
+                            {isSaving ? t('saving') || 'Saving...' : 'Save'}
                           </button>
                         </div>
                       </>
